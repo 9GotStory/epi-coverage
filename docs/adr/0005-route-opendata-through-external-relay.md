@@ -14,7 +14,7 @@ This decision never went into production use and is no longer recommended (Issue
 * No GAS transport adapter or Script Property cutover was ever made; the backend has no relay handling.
 * The GAS → MOPH HTTP 403 that began on 2026-09-12 cleared without any EPI Coverage transport change, and direct GAS acquisition was verified again under Issue #34 (closed 2026-09-28).
 
-OpenData acquisition is direct GAS → MOPH under [ADR-0004](0004-rate-limit-safe-moph-opendata-sync.md). If MOPH blocks GAS egress again, ADR-0004's fail-closed retention of the last-known-good cache applies; an external relay would require fresh evidence and a new ADR, as ADR-0004 already states. The relay code was merged in PR #40; retiring the canary Worker and removing that code are tracked in Issue #39.
+OpenData acquisition is direct GAS → MOPH under [ADR-0004](0004-rate-limit-safe-moph-opendata-sync.md). If MOPH blocks GAS egress again, ADR-0004's fail-closed retention of the last-known-good cache applies; an external relay would require fresh evidence and a new ADR, as ADR-0004 already states. The relay code was merged in PR #40; retiring the canary Worker and removing that code were completed in Issue #39 (PR #202).
 
 The decision text below is kept unchanged as history.
 

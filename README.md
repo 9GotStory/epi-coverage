@@ -2,7 +2,7 @@
 
 ระบบติดตามและวิเคราะห์ความครอบคลุมการได้รับวัคซีนเด็ก สำหรับสนับสนุนการดำเนินงานระดับพื้นที่และสำนักงานสาธารณสุขอำเภอ
 
-EPI Coverage แสดงผลข้อมูลรายบุคคลจากแหล่งข้อมูล EPI ที่นำเข้า ส่วนข้อมูลสถิติรวมจาก MOPH/HDC OpenData ยังคงจัดเก็บใน Backend cache แยกต่างหากและไม่มีหน้าแสดงผล OpenData บน Frontend
+EPI Coverage แสดงผลข้อมูลรายบุคคลจากแหล่งข้อมูล EPI ที่นำเข้า โดยประเมินตามเกณฑ์วัคซีนที่เจ้าหน้าที่ตั้งค่าในชีต `vaccine_rules` ส่วนข้อมูลสถิติรวมจาก MOPH/HDC OpenData จัดเก็บใน Backend cache แยกต่างหาก (ADR-0002) และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน GAS action `getOpenData` โดยไม่มีแท็บ OpenData บนหน้า EPI Tracking
 
 ---
 
@@ -10,9 +10,9 @@ EPI Coverage แสดงผลข้อมูลรายบุคคลจา�
 
 ระบบสนับสนุนงานหลัก ได้แก่:
 
-* ติดตามการได้รับวัคซีนรายบุคคล;
-* แสดงผล Fully Immunized ตามข้อมูล HDC ที่นำเข้า;
-* จัดเก็บข้อมูลสถิติรวมจาก MOPH/HDC OpenData ใน Backend cache เพื่อใช้กับงานข้อมูลที่แยกต่างหาก;
+* ติดตามการได้รับวัคซีนรายบุคคล (View 1) ตามเกณฑ์ที่ตั้งค่าใน `vaccine_rules`;
+* ประเมินผล Fully Immunized (View 2) ตามเกณฑ์ View 2 ที่ตั้งค่าเป็นหลัก พร้อมแสดงค่า `result` ที่นำเข้าจาก HDC ประกอบและป้ายแจ้งผลไม่ตรงกับ HDC (ADR-0006);
+* ซิงค์และจัดเก็บข้อมูลสถิติรวมจาก MOPH/HDC OpenData ใน Backend cache แยกต่างหาก และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า `/dashboard` ผ่าน GAS action `getOpenData` (ADR-0002, ADR-0004, `docs/features.md` §3.5);
 * นำเข้าข้อมูล EPI ตามกลุ่มอายุ;
 * จัดการหน่วยบริการและผู้ใช้งาน;
 * จัดการเกณฑ์วัคซีนแบบ configurable;
@@ -32,9 +32,9 @@ EPI Coverage แสดงผลข้อมูลรายบุคคลจา�
 
 ### View 2 — Individual Fully Immunized
 
-ใช้ข้อมูลรายบุคคลที่นำเข้า โดยผล Fully Immunized ที่แสดงในพฤติกรรมปัจจุบันยึดตามค่า `result` จาก HDC ที่นำเข้า
+ใช้ข้อมูลรายบุคคลที่นำเข้า โดยตัดสินผล Fully Immunized ตามกฎ View 2 ที่เจ้าหน้าที่ตั้งค่าในชีต `vaccine_rules` เป็นหลัก (Accepted [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md)) และแสดงค่า `result` ที่นำเข้าจาก HDC ประกอบเคียงข้างพร้อมป้าย **“ผลไม่ตรงกับ HDC”** เมื่อคำตัดสินผ่าน/ไม่ผ่านขัดกัน เพื่อให้เจ้าหน้าที่ตรวจสอบ
 
-ข้อมูล MOPH/HDC OpenData เป็นข้อมูลรวม (aggregate) ที่ยังคงซิงค์และจัดเก็บใน Backend cache โดยไม่มี View 3 บนหน้า EPI Tracking หรือ Frontend OpenData dashboard
+ข้อมูล MOPH/HDC OpenData เป็นข้อมูลรวม (aggregate) ที่ซิงค์และจัดเก็บใน Backend cache แยกต่างหาก (ADR-0002, ADR-0004) ไม่มีแท็บ OpenData / View 3 บนหน้า EPI Tracking แต่แสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน GAS action `getOpenData` (`docs/features.md` §3.5, `docs/spec.md` §3.1) โดยไม่เปลี่ยนแปลงผลประเมินรายบุคคลหรือคะแนน EPI
 
 รายละเอียด business behavior ที่เป็น canonical source ดูที่ `docs/features.md`
 
@@ -64,7 +64,7 @@ Google Apps Script
 * **Backend/API:** Google Apps Script
 * **Persistence:** Google Sheets
 * **Authentication:** Google OAuth
-* **External aggregate data:** MOPH/HDC OpenData ผ่าน backend proxy
+* **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
 
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 
@@ -89,6 +89,8 @@ Google Apps Script
 * SheetJS
 * jsPDF
 * Vitest
+* Playwright (`@playwright/test`)
+* Oxlint
 
 ### Backend
 
@@ -104,21 +106,28 @@ Google Apps Script
 ```text
 epi-coverage/
 ├── frontend/
-│   └── React application
+│   ├── src/              # React application (Feature-Sliced Design)
+│   └── e2e/              # Offline Playwright E2E specs (mocked GAS boundary)
 │
 ├── backend/
-│   ├── src/
-│   └── tests/
+│   ├── src/              # Google Apps Script backend
+│   └── tests/            # Offline node --test unit & contract suites
+│
+├── scripts/              # Offline verification orchestrator & GAS deploy guard tests
 │
 ├── docs/
+│   ├── agent-workflow.md # Layer 3 read-on-demand execution & UI workflow playbook
+│   ├── agents/           # Issue tracker, triage label & domain doc metadata
 │   ├── features.md
 │   ├── schema.md
 │   ├── spec.md
-│   └── adr/
+│   └── adr/              # ADR-0001 – ADR-0015
 │
-├── DESIGN.md
-├── CONTEXT.md
-├── CLAUDE.md
+├── AGENTS.md             # Layer 2 canonical project agent rules (SSOT)
+├── CLAUDE.md             # Single-line Claude adapter (@AGENTS.md)
+├── CONTEXT.md            # Domain vocabulary SSOT
+├── DESIGN.md             # UI & design system SSOT
+├── task.md               # Historical Phase 1 archive (non-canonical)
 └── README.md
 ```
 
@@ -128,13 +137,11 @@ The frontend follows Feature-Sliced Design principles. Existing boundaries shoul
 
 ## Prerequisites
 
-Local frontend development requires:
+Local development and verification require:
 
 * Git
-* Node.js
-* npm
-
-Use the Node.js version supported by the current project dependencies.
+* Node.js 26 Active LTS (`.nvmrc`, `engines.node`: `>=26.0.0 <27.0.0`)
+* npm 11 (`engines.npm`: `>=11.0.0 <12.0.0`)
 
 Do not commit credentials, tokens, private health data, or production `.env` files.
 
@@ -149,16 +156,22 @@ git clone https://github.com/9GotStory/epi-coverage.git
 cd epi-coverage
 ```
 
-Install frontend dependencies:
+Install frontend and backend dependencies (online setup step, strictly separated from offline verification):
 
 ```bash
-cd frontend
-npm install
+npm run setup:deps
+```
+
+Install the Playwright Chromium browser binary for E2E tests (online setup step, required once per machine/Playwright version):
+
+```bash
+npm run setup:browsers
 ```
 
 Start the frontend development server:
 
 ```bash
+cd frontend
 npm run dev
 ```
 
@@ -168,7 +181,7 @@ For a production build:
 npm run build
 ```
 
-Run frontend linting:
+Run frontend linting (Oxlint):
 
 ```bash
 npm run lint
@@ -249,62 +262,76 @@ See `docs/schema.md` for the canonical data contract.
 
 ## Testing and Verification
 
-The repository has automated test suites for both frontend and backend code.
+The repository uses a unified, **100% offline Verification Gate** at the root (`npm run verify`) on Node.js 26 Active LTS (`.nvmrc`) and npm 11, strictly separated from online setup commands (`npm run setup:deps` and `npm run setup:browsers`).
 
-### Frontend
+### Unified Offline Verification Gate
 
-Run the canonical frontend test suite:
+Run all eight checks in fail-closed order from the repository root:
 
 ```bash
-cd frontend
-npm test
+npm run verify
 ```
 
-For interactive development, Vitest watch mode is available:
+`npm run verify` executes:
+
+1. Node.js 26 / npm 11 toolchain check (`.nvmrc` and root `package.json` `engines`)
+2. Frontend TypeScript typecheck (`npm --prefix frontend run typecheck`)
+3. Frontend canonical Oxlint across full scope (`npm --prefix frontend run lint`, ignoring `.impeccable/`)
+4. Frontend Vitest unit & integration suite (`npm --prefix frontend test`)
+5. Frontend production build (`npm --prefix frontend run build`)
+6. Backend GAS unit & contract tests (`npm --prefix backend test`)
+7. GAS deployment guard tests, mock-only and non-circular (`npm run test:deploy-guards`)
+8. Frontend Playwright E2E under fail-closed loopback-only network isolation (`npm --prefix frontend run test:e2e`, 3 specs)
+
+To test the verification orchestrator itself:
 
 ```bash
-cd frontend
-npm run test:watch
+npm run test:verify
 ```
 
-`test:watch` is a developer convenience and is not a completion gate.
+### Fast Inner-Loop Suites
 
-For frontend changes, the standard verification commands are:
+#### Frontend
 
 ```bash
 cd frontend
-npm test
+npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
 
-### Backend
+For interactive development, Vitest watch mode is available (`npm run test:watch`); `test:watch` is a developer convenience and is not a completion gate.
 
-Run the canonical backend test suite:
+#### Backend
 
 ```bash
 cd backend
 npm test
 ```
 
-Backend tests use Node's built-in test runner.
+Backend tests use Node's built-in test runner (`node --test`).
 
-### End-to-End (browser, mocked auth)
+#### End-to-End (browser, mocked auth, loopback-only isolation)
 
-E2E tests exercise post-login flows without a real Google account (Issue #93). Auth is mocked at the browser (`localStorage` seeding through the app's own boot path) and every GAS API call is intercepted with synthetic fixtures — production backend and credentials are never touched. Run them with:
+E2E tests exercise post-login flows without a real Google account (Issue #93). Auth is mocked at the browser (`localStorage` seeding through the app's own boot path) and every GAS API call is intercepted with synthetic fixtures — production backend and credentials are never touched, and non-loopback network requests fail closed. Run them with:
 
 ```bash
 cd frontend
 npm run test:e2e
 ```
 
-The first run needs the Playwright browser binary (`npx playwright install chromium`). Spec files live in `frontend/e2e/` and use the `.e2e.ts` suffix so Vitest does not pick them up.
+The first run requires `npm run setup:browsers` (Playwright Chromium binary). Spec files live in `frontend/e2e/` and use the `.e2e.ts` suffix so Vitest does not pick them up.
+
+### Private Repository & Lean CI
+
+**Local Offline Verification (`npm run verify`) is the primary Quality Gate.** GitHub Actions CI (`.github/workflows/ci.yml`) is a secondary lean safeguard configured to conserve Private Repository minutes quota (single job pinned to `.nvmrc` Node 26, PR concurrency cancellation, npm and Playwright Chromium caching, and conservative `paths-ignore` for docs and `.gitleaksignore`). If GitHub Actions minutes quota is exhausted or CI does not run, report the exact status truthfully and request separate PO Acceptance — never claim CI passed.
 
 ### Verification Rule
 
-Testing, linting, and building are separate checks.
+Typechecking, linting, unit testing, building, deploy-guard testing, and E2E testing are separate checks.
 
-A successful build does not imply that tests passed, and a successful test run does not imply that linting or the production build passed.
+A successful build does not imply that tests passed, and a successful test run does not imply that linting, typechecking, or E2E passed.
 
 Do not claim a check passed unless that specific command was actually executed successfully.
 
@@ -314,15 +341,16 @@ Do not claim a check passed unless that specific command was actually executed s
 
 EPI Coverage uses explicit documentation ownership to reduce duplicated or conflicting rules.
 
-| Question                                       | Canonical Source   |
-| ---------------------------------------------- | ------------------ |
-| What does a domain term mean?                  | `CONTEXT.md`       |
-| What should the system do?                     | `docs/features.md` |
-| What does the data mean?                       | `docs/schema.md`   |
-| How is the system architected?                 | `docs/spec.md`     |
-| Why was an architecture chosen?                | `docs/adr/`        |
-| How should the UI look?                        | `DESIGN.md`        |
-| How must coding agents work?                   | `CLAUDE.md`        |
+| Question                                 | Canonical Source                              |
+| ---------------------------------------- | --------------------------------------------- |
+| What does a domain term mean?            | `CONTEXT.md`                                  |
+| What should the system do?               | `docs/features.md`                            |
+| What does the data mean?                 | `docs/schema.md`                              |
+| How is the system architected?           | `docs/spec.md`                                |
+| Why was an architecture chosen?          | `docs/adr/`                                   |
+| How should the UI look?                  | `DESIGN.md`                                   |
+| How must coding agents work?             | `AGENTS.md` (`CLAUDE.md` imports `@AGENTS.md`) |
+| What is the agent workflow & UI overlay? | `docs/agent-workflow.md`                      |
 
 Do not duplicate canonical rules into several documents.
 
@@ -336,25 +364,38 @@ Significant architectural decisions are recorded under:
 docs/adr/
 ```
 
-Current accepted ADRs include:
+Complete ADR Index (`ADR-0001`–`ADR-0015`):
 
-* ADR-0001 — Google Apps Script and Google Sheets backend architecture
-* ADR-0002 — separation of individual EPI data and aggregate HDC OpenData
-* ADR-0003 — centralized config-driven Vaccine Rules Engine
+* [ADR-0001](docs/adr/0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend (**Accepted**)
+* [ADR-0002](docs/adr/0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData (**Accepted**)
+* [ADR-0003](docs/adr/0003-centralize-config-driven-vaccine-rules.md) — Centralize configurable vaccine-rule ownership in the backend (**Accepted**)
+* [ADR-0004](docs/adr/0004-rate-limit-safe-moph-opendata-sync.md) — Use paced, bounded retries for MOPH OpenData synchronization (**Accepted**)
+* [ADR-0005](docs/adr/0005-route-opendata-through-external-relay.md) — Route OpenData acquisition through an external fetch relay (**Deprecated** — Workers runtime rejected at Issue #39 canary; acquisition is direct GAS → MOPH under ADR-0004)
+* [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md) — The staff-configured `vaccine_rules` sheet is the primary source for follow-up; rule evaluation is authoritative for View 2 (**Accepted**)
+* [ADR-0007](docs/adr/0007-mandatory-import-preflight.md) — Every EPI import runs a read-only, server-enforced preflight; risky imports need typed confirmation (**Accepted**)
+* [ADR-0008](docs/adr/0008-vaccine-rule-birth-window-keyed-on-birth-date.md) — A schedule change between cohorts is a per-rule Birth Window keyed on birth date (**Accepted**)
+* [ADR-0009](docs/adr/0009-import-undo-is-exact-or-refused.md) — Import Undo reverses only record activity, exact or refused (**Accepted**)
+* [ADR-0010](docs/adr/0010-import-undo-finishes-or-stays-unfinished.md) — Import Undo records an `undoing` plan first, becomes `undone` only when every step completes, and blocks Imports while unfinished (**Accepted**)
+* [ADR-0011](docs/adr/0011-last-chunk-finalizes-the-import.md) — Writing the last missing chunk finalizes the Batch in the same request (**Accepted**)
+* [ADR-0012](docs/adr/0012-finalize-audit-is-rebuilt-from-the-receipt.md) — Exactly one `cleanup_epi_data` audit event per finalized Batch, rebuilt from the `finalize` receipt marker (**Accepted**)
+* [ADR-0013](docs/adr/0013-superadmin-alone-manages-roles.md) — Only `superadmin` changes a Role; `admin` changes only `user` rows; no one changes their own row (**Accepted**)
+* [ADR-0014](docs/adr/0014-facility-breakdown-is-not-public.md) — Facility Breakdown on `/dashboard` is returned only to authenticated callers; summary actions stay public and return 401 to rejected tokens (**Accepted**)
+* [ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md) — Adopt 3-layer Global-First multi-agent governance (`AGENTS.md`, single-line `CLAUDE.md`, read-on-demand `docs/agent-workflow.md`), retire bundled repository skills, align GitHub Issues as sole SSOT, and configure `.impeccable/` ignore hygiene (**Accepted**)
 
-See `docs/adr/README.md` for ADR policy and lifecycle.
+See `docs/adr/README.md` for ADR policy, lifecycle, and full summaries.
 
 ---
 
 ## AI-Assisted Development
 
-The repository supports AI-assisted engineering.
+The repository follows a **3-Layer Global-First Multi-Agent Governance** model ([ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md)) across **Claude Code**, **Codex CLI**, and **Antigravity**:
 
-Agent entry point: `CLAUDE.md`, the single project-wide agent operating contract. The development workflow is in `docs/agents/workflow.md`.
+* **Layer 1 (Host Global — Untouched):** Host-level Global Rules, Global Skills, Global Design Hooks, and user-local settings live outside repository control. The repository bundles zero local skills (no `.agents/skills/`, `.claude/skills/`, or `skills-lock.json`).
+* **Layer 2 (Project Rules SSOT):** Root `AGENTS.md` is the canonical project-wide agent operating contract; `CLAUDE.md` is strictly a single-line adapter (`@AGENTS.md`).
+* **Layer 3 (Read-on-Demand Playbook):** `docs/agent-workflow.md` defines task-proportional workflows, the Impact-Driven Impeccable 3-Tier UI Overlay (with mandatory PO Design Approval before Tier 2/Tier 3 implementation), GAS browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), and Two-Layer Acceptance Verification.
+* **Issue Tracker SSOT:** GitHub Issues (`9GotStory/epi-coverage`) via the `gh` CLI is the sole SSOT for specs, tickets, and tracking (`docs/agents/issue-tracker.md`, no `.scratch/` fallback).
 
-Agents must also follow the canonical domain, architecture, data, design, and ADR documentation applicable to each change.
-
-Project-specific engineering skills may be installed separately. Skills do not override the repository's canonical rules.
+Agents must also follow the canonical domain, architecture, data, design, and ADR documentation applicable to each change. Skills do not override the repository's canonical rules.
 
 ---
 
@@ -378,11 +419,9 @@ Correctness, data integrity, security, and traceability take priority over imple
 
 ## Legacy Planning
 
-`task.md` contains historical project planning and completed roadmap information.
+`task.md` is retained at the repository root as a **historical Phase 1 archive** (marked with an Archive Banner) and is not a canonical tracker.
 
-It remains useful as historical context but should not become the canonical tracker for new engineering work.
-
-New development work may progressively move to the repository's configured issue-tracking workflow.
+All active specs, tickets, decisions, and tracking live in GitHub Issues (`9GotStory/epi-coverage`, see `docs/agents/issue-tracker.md`).
 
 ---
 

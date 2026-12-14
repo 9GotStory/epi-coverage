@@ -40,9 +40,12 @@
   - ฝั่ง GAS จะใช้คำสั่ง `range.setNumberFormat("@")` (Plain Text format) ก่อน `setValues()` เสมอ เป็น Best Practice ของ Google API
 
 ### 3.3 โครงสร้างโค้ด (Code Structure)
-- นำหลักการ **Feature-Sliced Design (FSD)** มาใช้ในการจัดโครงสร้างโปรเจกต์ React:
+- นำหลักการ **Feature-Sliced Design (FSD)** มาใช้ในการจัดโครงสร้างโปรเจกต์ React (`frontend/src/app/`, `pages/`, `widgets/`, `features/`, `shared/`):
   - `src/features/auth` (จัดการ Login, OAuth, สิทธิ์ผู้ใช้งาน)
-  - `src/features/vaccine-1yr` (Dashboard ติดตามวัคซีน 1 ปี — มุมมองที่ 1 และ 2)
-  - `src/features/upload` (จัดการการอัปโหลดไฟล์ Excel และ Batch Sync)
-  - `src/features/admin` (จัดการผู้ใช้, อนุมัติสมาชิก)
-- โครงสร้างนี้จะช่วยให้สามารถต่อยอดระบบวัคซีน 2 ปี, 3 ปี และ 5 ปี ได้อย่างเป็นระเบียบในอนาคต
+  - `src/features/vaccine-1yr` (EPI Tracking วัคซีน 1 ปี — มุมมองที่ 1 และ 2)
+  - `src/features/vaccine-2yr` (EPI Tracking วัคซีน 2 ปี — มุมมองที่ 1 และ 2)
+  - `src/features/vaccine-3yr` (EPI Tracking วัคซีน 3 ปี — มุมมองที่ 1 และ 2)
+  - `src/features/vaccine-5yr` (EPI Tracking วัคซีน 5 ปี — มุมมองที่ 1 และ 2)
+  - `src/features/upload` (จัดการการนำเข้าไฟล์ Excel/JSON, Import Preflight, Batch Sync และ Import Undo)
+  - `src/features/admin` (จัดการผู้ใช้, หน่วยบริการ, Vaccine Rules Engine และ Audit Logs)
+- ขอบเขตเลเยอร์ FSD ดังกล่าวช่วยแยกความรับผิดชอบของแต่ละกลุ่มอายุและงานระบบอย่างเป็นระเบียบโดยไม่พึ่งพา GAS/backend โดยตรง
