@@ -22,7 +22,7 @@ Select the lightest workflow justified by impact, complexity, and risk. Core ste
 | **Maintenance** | Routine chores / docs / governance | Direct scoped execution → Gate | Skip grilling, specs, tickets, and UI tools unless introducing breaking/architectural change |
 
 - **Gate** refers to EPI Coverage's offline **Verification Gate** (Existing Verification Gates: `frontend` `npm test`, `npm run lint`, `npm run build` + `backend` `npm test`; transitioning to unified root `npm run verify` once activated under Parent Spec `#203`).
-- **User-invoked vs. model-invocable skills:** Stage skills such as `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/implement`, and `/setup-matt-pocock-skills` are user-invoked. When work reaches one of those stages, stop and give the user the exact command (for example `/implement #204`) and wait for them to invoke it. Model-invocable skills (`tdd`, `code-review`, `domain-modeling`, `research`, `diagnosing-bugs`, `codebase-design`, `resolving-merge-conflicts`) run inside their stage or directly for proportional scoped tasks.
+- **User-invoked vs. model-invocable skills:** Stage skills such as `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/implement`, and `/setup-matt-pocock-skills` are user-invoked. When work reaches one of those stages, stop and give the user the exact command (for example `/implement #204`) and wait for them to invoke it. Model-invocable core skills (`tdd`, `code-review`, `domain-modeling`, `research`, `diagnosing-bugs`, `codebase-design`) run inside their stage or directly for proportional scoped tasks.
 
 ---
 
@@ -54,7 +54,7 @@ Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / 
 
 - **Advisory-Only Global Design Hooks:** Host-level Global Design Hooks (such as Impeccable hooks) are self-correcting advisory aids only—they are **never a quality gate** and **never a substitute** for EPI Coverage's offline Verification Gate.
 - **Never Weaken the Verification Gate:** Every code, config, or governance change must pass the active offline Verification Gate before completion. Never delete or weaken test assertions to pass a check.
-- **Private Repository & CI Quota Honesty:** Local Offline Verification is the primary Quality Gate; Lean CI is a secondary safeguard. If GitHub Actions minutes quota is exhausted, report the exact status truthfully and request separate PO Acceptance—never claim CI passed.
+- **Private Repository & CI Quota Honesty:** Follow `AGENTS.md` §6—treat Local Offline Verification as the primary Quality Gate and never claim CI passed if quota is exhausted.
 - **Cross-Agent Skill Compatibility:** Shared workflows rely only on skills active across Claude Code, Codex CLI, and Antigravity:
   - **Core engineering skills (all 3 agents):** `grill-with-docs`, `grilling`, `domain-modeling`, `to-spec`, `to-tickets`, `triage`, `codebase-design`, `tdd`, `implement`, `diagnosing-bugs`, `code-review`, `pr`, `prototype`, `research`, `retro`, `wizard`, `writing-for-agents`, `setup-matt-pocock-skills`.
   - **Core frontend design 4-tool matrix (all 3 agents):** `impeccable`, `frontend-design`, `web-design-guidelines`, `playwright-cli`.
@@ -102,7 +102,7 @@ Major governance, toolchain, or baseline alignment releases complete **Two-Layer
 
 Run all 3 scenarios under real **Network Isolation permitting Loopback only** (zero external egress):
 
-1. **Standard Offline Verification:** Full offline Verification Gate (`npm run verify`) passes cleanly with network isolated to loopback only.
+1. **Standard Offline Verification:** Full offline Verification Gate (`npm run verify`, activated in Ticket 3 under Parent Spec `#203`) passes cleanly with network isolated to loopback only.
 2. **No-Global-Skills / Agent Homes Isolation:** Full offline Verification Gate passes cleanly with agent home and host Global Skills paths isolated/unavailable—proving zero runtime or verification dependence on AI agents or Global Skills.
 3. **`.impeccable/` Artifact Resilience:** Full offline Verification Gate passes cleanly when synthetic `.impeccable/` runtime artifacts are present locally—proving Git, Oxlint, build, and test ignore resilience.
 

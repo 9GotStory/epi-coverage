@@ -12,7 +12,7 @@ EPI Coverage is a district-level childhood immunization coverage and follow-up s
 - **Layer 2 (Project Rules SSOT):** Root `AGENTS.md` (this file) is the single source of truth for EPI Coverage project rules across all supported agents.
 - **Single-Line Claude Adapter (`CLAUDE.md`):** Root `CLAUDE.md` must remain strictly a single-line cross-platform import (`@AGENTS.md`).
 - **Explicit `setup-matt-pocock-skills` Override Rule:** Whenever `setup-matt-pocock-skills` or any agent-instruction update runs, it **must edit only `AGENTS.md` and must never edit or overwrite `CLAUDE.md`**.
-- **Layer 3 (Read-on-Demand Playbook):** Proportional execution workflows, the 3-Tier Impeccable UI Overlay, GAS browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), Two-Layer Acceptance Verification, Graceful Degradation, and the optional manual Global Skills bootstrap guide live in [docs/agent-workflow.md](docs/agent-workflow.md). Read it on demand rather than duplicating it here.
+- **Layer 3 (Read-on-Demand Playbook):** Task-proportional workflows, frontend design tiers, release boundaries, and acceptance verification live in [docs/agent-workflow.md](docs/agent-workflow.md). Read it on demand rather than duplicating it here.
 - **Zero-Bundled Skills & Artifact Hygiene:** Rely on host-level Global Skills; keep the repository free of bundled repository skills (`.agents/skills/`), `.claude/skills/` symlinks, `skills-lock.json`, project-level hooks, and duplicate `PRODUCT.md`. Keep `.impeccable/` ignored in Git and frontend Oxlint and never commit `.impeccable/` runtime artifacts without explicit project approval.
 
 ---
@@ -112,7 +112,7 @@ Security-sensitive behavior must fail closed:
 - **Role Management (`ADR-0013`):** Only `superadmin` changes a Role; `admin` changes only rows whose Role is `user`; no user changes their own row.
 - **Public `/dashboard` & Facility Breakdown Authorization (`ADR-0014`):** The Summary Dashboard (`/dashboard`) stays public for district totals, district per-vaccine counts, and Coverage Goals. Facility Breakdown (`facilityBreakdownV1` / `facilityBreakdownV2`) is returned only to a caller with a valid token (an approved account, any Role). `getDashboardSummaries` and `getDashboardSummariesMultiYear` withhold Facility Breakdown when unauthenticated and return `401` (Session End) for a rejected token; the browser clears its query cache whenever signed-in state changes (sign-in, Sign-out, Session End).
 - **POST-Only JWT & Fail-Closed `doGet` 405 (`Issue #156`, `docs/spec.md` §3.1):** Every API action executes through `doPost` with server-side JWT verification. `doGet` always returns static status `405` without checking tokens, dispatching actions, or opening the spreadsheet (fail closed). The frontend treats `405` as Lost Response (`CONTEXT.md` §50), never as Session End (`401`).
-- **Session Storage (`Issue #80`):** The backend persists a one-way digest of the session token, never the raw credential at rest.
+- **Session Storage (`Issue #80`, `docs/schema.md` §8, `docs/spec.md` §3.1):** Authentication verifies `session_id`; the `sessions.token` column persists only an audit-only SHA-256 hex digest of the login Google access token—never a usable raw credential at rest.
 
 ### 5.6 Governance vs Production Release Separation
 
