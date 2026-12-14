@@ -71,7 +71,8 @@ typings/
 
 # dotenv environment variables file (CRITICAL RULE: MUST IGNORE .env)
 .env
-.env.test
+.env.*
+!.env.example
 .env*.local
 
 # parcel-bundler cache (https://parceljs.org/)
@@ -112,8 +113,10 @@ Thumbs.db
 # Vite
 *.local
 
-# GAS (Google Apps Script) build/temp files
-.clasp.json
+# GAS (Google Apps Script) build/temp/remote-check files
+.clasp*.json
+.clasprc.json
+.remote-check/
 
 # Untracked deploy config holds the production GAS deployment ID (Issue #73)
 backend/deploy.config.sh
