@@ -11,6 +11,7 @@
     "setup:deps": "npm --prefix frontend ci && npm --prefix backend ci",
     "setup:browsers": "npm --prefix frontend exec -- playwright install chromium",
     "verify": "node scripts/verify.mjs",
-    "test:verify": "node --test scripts/verify.test.mjs"
+    "test:verify": "node --test scripts/verify.test.mjs",
+    "test:deploy-guards": "node --test scripts/gas-deploy-guards.test.mjs"
   }
 }

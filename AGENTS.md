@@ -133,7 +133,7 @@ Run the unified root verification gate on **Node.js 26 Active LTS** (`.nvmrc`) a
 npm run verify
 ```
 
-`npm run verify` executes **100% offline** (strictly separated from online setup commands `npm run setup:deps` and `npm run setup:browsers`) across all seven checks in fail-closed order:
+`npm run verify` executes **100% offline** (strictly separated from online setup commands `npm run setup:deps` and `npm run setup:browsers`) across all eight checks in fail-closed order:
 
 1. Node.js 26 / npm 11 toolchain check (`.nvmrc` and root `package.json` `engines`)
 2. Frontend TypeScript typecheck (`npm --prefix frontend run typecheck`)
@@ -141,7 +141,8 @@ npm run verify
 4. Frontend Vitest unit & integration suite (`npm --prefix frontend test`)
 5. Frontend production build (`npm --prefix frontend run build`)
 6. Backend GAS unit & contract tests (`npm --prefix backend test`)
-7. Frontend Playwright E2E under fail-closed loopback-only network isolation (`npm --prefix frontend run test:e2e`, 3 specs)
+7. GAS deployment guard tests, mock-only and non-circular (`npm run test:deploy-guards`)
+8. Frontend Playwright E2E under fail-closed loopback-only network isolation (`npm --prefix frontend run test:e2e`, 3 specs)
 
 For fast inner-loop checks while developing (or testing the orchestrator itself via `npm run test:verify`):
 
