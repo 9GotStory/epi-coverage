@@ -59,6 +59,7 @@ export function buildOfflineEnv(baseEnv = process.env) {
     npm_config_offline: 'true',
     npm_config_update_notifier: 'false',
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1',
+    EPI_VERIFY_ACTIVE: '1',
   };
 }
 
@@ -93,6 +94,12 @@ export function createVerifySteps({ npmCommand = getNpmCommand() } = {}) {
       label: 'Backend GAS unit & contract tests (node --test)',
       command: npmCommand,
       args: ['--prefix', 'backend', 'test'],
+    },
+    {
+      id: 'deploy-guards-test',
+      label: 'GAS deployment guard tests (mock-only, non-circular)',
+      command: npmCommand,
+      args: ['run', 'test:deploy-guards'],
     },
     {
       id: 'frontend-e2e',
@@ -149,7 +156,10 @@ export function runVerify({
     ? getNpmVersion({ npmCommand, env, cwd: repoRoot })
     : defaultGetNpmVersion({ npmCommand, env, cwd: repoRoot });
 
-  log(`[verify] 1/7 Checking toolchain (expected Node.js ${expectedNodeMajor}.x, npm ${expectedNpmMajor}.x)...`);
+  const resolvedSteps = steps ?? createVerifySteps({ npmCommand });
+  const total = resolvedSteps.length + 1;
+
+  log(`[verify] 1/${total} Checking toolchain (expected Node.js ${expectedNodeMajor}.x, npm ${expectedNpmMajor}.x)...`);
   assertToolchainVersions({
     nodeVersion,
     npmVersion,
@@ -157,9 +167,6 @@ export function runVerify({
     expectedNpmMajor,
   });
   log(`[verify] Toolchain OK: Node.js ${nodeVersion}, npm ${npmVersion}`);
-
-  const resolvedSteps = steps ?? createVerifySteps({ npmCommand });
-  const total = resolvedSteps.length + 1;
 
   for (let index = 0; index < resolvedSteps.length; index += 1) {
     const step = resolvedSteps[index];

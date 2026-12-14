@@ -57,6 +57,7 @@ test('createVerifySteps preserves exact offline verification order without insta
       'frontend-test',
       'frontend-build',
       'backend-test',
+      'deploy-guards-test',
       'frontend-e2e',
     ]
   );
@@ -74,7 +75,9 @@ test('buildOfflineEnv enforces offline npm and skips Playwright downloads withou
   assert.equal(offlineEnv.npm_config_offline, 'true');
   assert.equal(offlineEnv.npm_config_update_notifier, 'false');
   assert.equal(offlineEnv.PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD, '1');
+  assert.equal(offlineEnv.EPI_VERIFY_ACTIVE, '1');
   assert.equal(baseEnv.npm_config_offline, undefined);
+  assert.equal(baseEnv.EPI_VERIFY_ACTIVE, undefined);
 });
 
 test('runVerify checks toolchain first and executes every step in order with offline env', () => {
@@ -100,10 +103,13 @@ test('runVerify checks toolchain first and executes every step in order with off
       'frontend-test',
       'frontend-build',
       'backend-test',
+      'deploy-guards-test',
       'frontend-e2e',
     ]
   );
   assert.ok(executed.every((entry) => entry.env.npm_config_offline === 'true'));
+  assert.ok(executed.every((entry) => entry.env.EPI_VERIFY_ACTIVE === '1'));
+  assert.ok(logs.some((line) => line.includes('[verify] 1/8 Checking toolchain')));
   assert.ok(logs.some((line) => line.includes('Node.js 26.13.0') && line.includes('npm 11.20.0')));
 });
 
