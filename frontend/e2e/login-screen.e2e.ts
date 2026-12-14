@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { mockGasApi } from './helpers';
 
 test.describe('หน้า login (ไม่มีตัวตน)', () => {

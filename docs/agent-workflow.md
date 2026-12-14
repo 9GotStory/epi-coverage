@@ -21,7 +21,7 @@ Select the lightest workflow justified by impact, complexity, and risk. Core ste
 | **Refactoring** | Minor / localized | Behavior-preserving cleanup with existing tests green → Gate | **Explicitly skip `codebase-design`** for minor structural cleanups |
 | **Maintenance** | Routine chores / docs / governance | Direct scoped execution → Gate | Skip grilling, specs, tickets, and UI tools unless introducing breaking/architectural change |
 
-- **Gate** refers to EPI Coverage's offline **Verification Gate** (Existing Verification Gates: `frontend` `npm test`, `npm run lint`, `npm run build` + `backend` `npm test`; transitioning to unified root `npm run verify` once activated under Parent Spec `#203`).
+- **Gate** refers to EPI Coverage's active offline **Verification Gate**: unified root `npm run verify` on Node.js 26 Active LTS and npm 11 (`.nvmrc`, strictly separated from `npm run setup:deps` / `npm run setup:browsers`).
 - **User-invoked vs. model-invocable skills:** Stage skills such as `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/implement`, and `/setup-matt-pocock-skills` are user-invoked. When work reaches one of those stages, stop and give the user the exact command (for example `/implement #204`) and wait for them to invoke it. Model-invocable core skills (`tdd`, `code-review`, `domain-modeling`, `research`, `diagnosing-bugs`, `codebase-design`) run inside their stage or directly for proportional scoped tasks.
 
 ---
@@ -102,7 +102,7 @@ Major governance, toolchain, or baseline alignment releases complete **Two-Layer
 
 Run all 3 scenarios under real **Network Isolation permitting Loopback only** (zero external egress):
 
-1. **Standard Offline Verification:** Full offline Verification Gate (`npm run verify`, activated in Ticket 3 under Parent Spec `#203`) passes cleanly with network isolated to loopback only.
+1. **Standard Offline Verification:** Full offline Verification Gate (`npm run verify`) passes cleanly with network isolated to loopback only.
 2. **No-Global-Skills / Agent Homes Isolation:** Full offline Verification Gate passes cleanly with agent home and host Global Skills paths isolated/unavailable—proving zero runtime or verification dependence on AI agents or Global Skills.
 3. **`.impeccable/` Artifact Resilience:** Full offline Verification Gate passes cleanly when synthetic `.impeccable/` runtime artifacts are present locally—proving Git, Oxlint, build, and test ignore resilience.
 
