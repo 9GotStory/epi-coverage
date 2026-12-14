@@ -1,0 +1,187 @@
+# EPI Coverage — Project Agent Rules (Layer 2 SSOT)
+
+This file is the canonical Layer 2 operating contract for AI coding agents working in EPI Coverage across **Claude Code**, **Codex CLI**, and **Antigravity**.
+
+EPI Coverage is a district-level childhood immunization coverage and follow-up system containing public-health business rules and potentially sensitive health-related data. Correctness, data integrity, security, privacy, and traceability take priority over implementation speed.
+
+---
+
+## 1. 3-Layer Governance & Single-Source Contract
+
+- **Layer 1 (Host Global — Untouched):** Host-level Global Rules, Global Skills, Global Design Hooks, and user-local settings (for example `.claude/settings.local.json`) live outside repository control. Never modify Host Global Configurations, Global Skills, Global Design Hooks, or user-local settings during repository work.
+- **Layer 2 (Project Rules SSOT):** Root `AGENTS.md` (this file) is the single source of truth for EPI Coverage project rules across all supported agents.
+- **Single-Line Claude Adapter (`CLAUDE.md`):** Root `CLAUDE.md` must remain strictly a single-line cross-platform import (`@AGENTS.md`).
+- **Explicit `setup-matt-pocock-skills` Override Rule:** Whenever `setup-matt-pocock-skills` or any agent-instruction update runs, it **must edit only `AGENTS.md` and must never edit or overwrite `CLAUDE.md`**.
+- **Layer 3 (Read-on-Demand Playbook):** Task-proportional workflows, frontend design tiers, release boundaries, and acceptance verification live in [docs/agent-workflow.md](docs/agent-workflow.md). Read it on demand rather than duplicating it here.
+- **Zero-Bundled Skills & Artifact Hygiene:** Rely on host-level Global Skills; keep the repository free of bundled repository skills (`.agents/skills/`), `.claude/skills/` symlinks, `skills-lock.json`, project-level hooks, and duplicate `PRODUCT.md`. Keep `.impeccable/` ignored in Git and frontend Oxlint and never commit `.impeccable/` runtime artifacts without explicit project approval.
+
+---
+
+## 2. Canonical Source of Truth
+
+Do not duplicate canonical information between documents. When sources appear to conflict, stop and identify the conflict rather than silently choosing one.
+
+| Topic | Canonical Document | Notes |
+| --- | --- | --- |
+| Project agent rules & hard guardrails | `AGENTS.md` | Layer 2 SSOT (`CLAUDE.md` imports `@AGENTS.md`) |
+| Execution workflow & UI overlay | `docs/agent-workflow.md` | Layer 3 read-on-demand playbook |
+| Domain vocabulary | `CONTEXT.md` | Sole Domain Vocabulary SSOT — **do not rename to `GLOSSARY.md`** and **do not create `PRODUCT.md`** |
+| Business behavior & vaccine rules | `docs/features.md` | Vaccine evaluation, age groups, coverage views, business rules, field mappings |
+| Data contract & Google Sheets schema | `docs/schema.md` | Sheets structure, column names, field types, identifiers, storage constraints |
+| Technical architecture & security | `docs/spec.md` | Frontend/backend architecture, integration boundaries, auth, deployment constraints |
+| UI & design system | `DESIGN.md` | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
+| Architectural decisions | `docs/adr/` | `ADR-0001`–`ADR-0015` (see `docs/adr/README.md`); never silently override an Accepted ADR |
+
+### Required Reading Before Editing
+
+At minimum, inspect:
+
+1. this `AGENTS.md`;
+2. the relevant existing implementation;
+3. the tests around the affected behavior;
+4. the applicable canonical documents (`DESIGN.md` for UI, `docs/features.md` for vaccine/business rules, `docs/schema.md` for data/schema, `docs/spec.md` for architecture/security, `CONTEXT.md` for domain terminology, relevant `docs/adr/*` for architectural constraints).
+
+Do not mechanically read unrelated documents merely to satisfy a checklist.
+
+---
+
+## 3. Quick Routing
+
+For task-proportional workflows across the 6 task types, Impact-Driven Impeccable 3-Tier UI Overlay (`None` / `Tier 1` / `Tier 2` / `Tier 3` with mandatory PO Design Approval before Tier 2/Tier 3 implementation), Advisory-only Global Design Hooks policy, Graceful Degradation when skills are unavailable, GAS browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), Two-Layer Acceptance Verification, or optional host Global Skills bootstrap, read [docs/agent-workflow.md](docs/agent-workflow.md) on demand.
+
+---
+
+## 4. Repository Architecture & Boundaries
+
+```text
+frontend/   React + TypeScript + Vite (Feature-Sliced Design)
+backend/    Plain JS Google Apps Script + Google Sheets (ADR-0001)
+docs/       Canonical business, schema, spec, ADR, workflow, and agent metadata docs
+```
+
+- **Frontend (Feature-Sliced Design):** `frontend/src/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `frontend/` free of GAS/backend imports.
+- **Backend (GAS + Sheets, `ADR-0001`):** Preserve plain JS GAS constraints, batch Sheets I/O (`getValues()` / `setValues()`, never `setValue()` inside loops), and the existing `backend/deploy.sh` + untracked `DEPLOYMENT_ID` (`backend/deploy.config.sh`) deployment contract.
+- **Generated & Protected Paths:** Never manually edit `node_modules/` or `dist/`. Keep local untracked datasets (`EPI-*YEAR.json`) untouched.
+
+---
+
+## 5. Non-Negotiable EPI Hard Guardrails
+
+### 5.1 PDPA & Sensitive Data Rules
+
+Treat individual-level health and identity data as sensitive. Never:
+
+- commit production health records, credentials, tokens, or `.env*` files;
+- include real personal data in test fixtures, logs, documentation, or screenshots;
+- bypass `.gitignore` using `git add -f` for ignored production-data files;
+- delete or commit local untracked `EPI-*YEAR.json` datasets.
+
+Use synthetic or irreversibly anonymized fixtures exclusively in automated tests. If any real personal data or real secret is discovered in tracked files or Git history, **halt immediately and report to the Product Owner as a separate Security Incident** without disclosing raw sensitive values.
+
+### 5.2 Identifier Integrity (`hoscode` & Leading Zeroes)
+
+Healthcare facility codes (`hoscode`, `bcg_hospcode`, and similar identifiers) may contain leading zeroes. They are identifiers, not quantities:
+
+- preserve them as strings at every layer;
+- never intentionally coerce them to numbers or strip leading zeroes;
+- convert to string immediately on frontend Excel import;
+- apply `range.setNumberFormat("@")` before `setValues()` when writing them to Google Sheets (`docs/schema.md`, `docs/spec.md` §3.2).
+
+Do not change field meaning, identifiers, mappings, or vaccine-field semantics without confirming `docs/schema.md`, `docs/features.md`, and tests.
+
+### 5.3 Vaccine Rules Engine, Birth Window, HDC Semantics & Data Separation
+
+Do not infer public-health business rules from general medical knowledge when repository-defined rules exist:
+
+- **Individual vs Aggregate Separation (`ADR-0002`):** Keep Individual EPI Records strictly separate from aggregate MOPH/HDC OpenData.
+- **Vaccine Rules Authority (`ADR-0003`, `ADR-0006`):** The staff-configured `vaccine_rules` sheet is owned by the backend and is the authoritative primary source for follow-up and View 2 Fully Immunized evaluation. Imported HDC `result` values are displayed alongside for comparison and never override configured View 2 rules.
+- **Birth Window (`ADR-0008`):** Schedule changes between cohorts are modeled as a per-rule Birth Window keyed on birth date.
+- **MOPH/HDC OpenData Sync & CORS Boundary (`ADR-0004`, `ADR-0005` Deprecated):** MOPH/HDC OpenData synchronization runs directly from GAS with sequential pacing and bounded transient retries (429/5xx). The browser reads aggregate OpenData strictly through GAS action `getOpenData` (never directly from MOPH). **Never revive the retired Cloudflare Worker Relay (`Issue #39` / `ADR-0005`).**
+
+### 5.4 Import Preflight, Undo, Finalize & Audit Integrity
+
+- **Mandatory Import Preflight (`ADR-0007`):** Every EPI import runs a read-only, server-enforced preflight; risky imports require typed confirmation.
+- **Exact-or-Refused & Resumable Import Undo (`ADR-0009`, `ADR-0010`):** Import Undo reverses only record activity, exact or refused (batches that updated existing records cannot be undone). Undo records an `undoing` plan first, becomes `undone` only when every step completes, and blocks new Imports into its table and Fiscal Year while unfinished.
+- **Last-Chunk Finalize & Receipt-Rebuilt Audit (`ADR-0011`, `ADR-0012`):** Writing the last missing chunk finalizes the Batch repeatably in the same request. Every finalized Batch yields exactly one `cleanup_epi_data` audit event, rebuilt from the `finalize` receipt marker's `actor` and `at`.
+
+### 5.5 Authentication, RBAC, Public `/dashboard`, POST-Only JWT & Fail-Closed `doGet` 405
+
+Security-sensitive behavior must fail closed:
+
+- Never hardcode secrets, OAuth credentials, deployment IDs, or private endpoint configuration; never remove authentication/authorization checks; never trust client-provided authorization state; never expose privileged functionality through UI-only checks.
+- **Role Management (`ADR-0013`):** Only `superadmin` changes a Role; `admin` changes only rows whose Role is `user`; no user changes their own row.
+- **Public `/dashboard` & Facility Breakdown Authorization (`ADR-0014`):** The Summary Dashboard (`/dashboard`) stays public for district totals, district per-vaccine counts, and Coverage Goals. Facility Breakdown (`facilityBreakdownV1` / `facilityBreakdownV2`) is returned only to a caller with a valid token (an approved account, any Role). `getDashboardSummaries` and `getDashboardSummariesMultiYear` withhold Facility Breakdown when unauthenticated and return `401` (Session End) for a rejected token; the browser clears its query cache whenever signed-in state changes (sign-in, Sign-out, Session End).
+- **POST-Only JWT & Fail-Closed `doGet` 405 (`Issue #156`, `docs/spec.md` §3.1):** Every API action executes through `doPost` with server-side JWT verification. `doGet` always returns static status `405` without checking tokens, dispatching actions, or opening the spreadsheet (fail closed). The frontend treats `405` as Lost Response (`CONTEXT.md` §50), never as Session End (`401`).
+- **Session Storage (`Issue #80`, `docs/schema.md` §8, `docs/spec.md` §3.1):** Authentication verifies `session_id`; the `sessions.token` column persists only an audit-only SHA-256 hex digest of the login Google access token—never a usable raw credential at rest.
+
+### 5.6 Governance vs Production Release Separation
+
+- Never deploy the GAS backend for Governance-only, documentation, or CI-only changes, and never run live `clasp push`/`deploy` without explicit PO authorization.
+- Inspect Cloudflare Pages configuration read-only and obtain explicit PO approval before changing any Cloudflare Pages configuration or pushing/merging changes that could trigger Cloudflare Pages production deployment.
+
+---
+
+## 6. Verification & Private Repository / CI Quota Honesty
+
+Do not claim a change is complete without running the relevant automated checks.
+
+### Canonical Verification Commands
+
+For frontend changes:
+
+```bash
+cd frontend
+npm test
+npm run lint
+npm run build
+```
+
+For backend changes:
+
+```bash
+cd backend
+npm test
+```
+
+- `npm run test:watch` is for interactive development only and is not a completion gate.
+- Run the full relevant verification set whenever a change can affect shared behavior, data handling, wiring, or production builds.
+- Testing, linting, and building are independent verification signals—never report one as evidence that another passed, and never treat manual inspection as equivalent to an available automated check.
+- If an expected verification command is missing, broken, skipped, or cannot be executed, report that explicitly rather than claiming verification succeeded.
+- *(Transition note: once root `npm run verify` is introduced on Node.js 26 Active LTS under Parent Spec `#203`, it becomes the unified offline Verification Gate.)*
+
+### Private Repository & CI Quota Honesty
+
+- **Local Offline Verification is the primary Quality Gate; GitHub Actions CI is a secondary safeguard** configured to conserve Private Repository minutes quota.
+- If GitHub Actions minutes quota is exhausted or CI does not run, report the exact status truthfully and request separate PO Acceptance—**never claim CI passed**.
+
+---
+
+## 7. Engineering Discipline
+
+- **External Docs & Research:** Do not rely on remembered library behavior when correctness depends on a specific installed version; inspect the repository's actual version and consult primary documentation before changing library-dependent behavior.
+- **Change Discipline:** Make the smallest coherent change that satisfies the requirement; preserve unrelated behavior; avoid opportunistic refactoring or unrelated file edits; never weaken validation or test assertions to make tests pass; surface conflicts with documented invariants immediately.
+- **Testing Principles:** Verify externally observable behavior through stable public seams rather than internals. Prefer regression tests for confirmed bugs, known-good expected values from canonical business rules, and synthetic fixtures only.
+- **Documentation Discipline:** Update canonical documents only when source-of-truth facts change; link instead of duplicating.
+- **Git Discipline:** Run `git status --short --branch` before editing; keep commits focused; never overwrite unrelated local changes; never force-push, rewrite shared history, delete branches, run destructive resets, commit ignored production data, or mix unrelated cleanup into a scoped change without explicit authorization. Keep ad-hoc scripts outside committed source.
+- **Working With Uncertainty:** Never silently guess on vaccine evaluation, public-health calculations, data mappings, facility identifiers, authentication/authorization, privacy, destructive operations, or external API contracts. Investigate canonical docs first and surface contradictions before changing behavior.
+- **Engineering Priorities:** When trade-offs arise, prefer in order: (1) Correctness, (2) Data integrity, (3) Security and privacy, (4) Simplicity, (5) Maintainability, (6) Testability, (7) Performance based on demonstrated need.
+
+---
+
+## 8. Agent Skills & Metadata
+
+### Workflow
+
+Proportional execution workflows, the 3-Tier Impeccable UI Overlay, and acceptance gates live in [docs/agent-workflow.md](docs/agent-workflow.md) (read on demand).
+
+### Issue Tracker
+
+GitHub Issues (`9GotStory/epi-coverage`) via the `gh` CLI is the **sole SSOT** (no `.scratch/` local fallback), with mandatory Target Repository verification, explicit `--repo 9GotStory/epi-coverage` targeting, and GitHub Native Blocking Dependencies. See [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
+
+### Triage Labels
+
+Five canonical Matt Pocock triage roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), with no automatic remote label creation during bootstrap. See [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
+
+### Domain Docs
+
+Single-context layout using root `CONTEXT.md` (sole Domain Vocabulary SSOT—never renamed to `GLOSSARY.md`) and `docs/adr/`. See [docs/agents/domain.md](docs/agents/domain.md).

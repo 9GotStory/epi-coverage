@@ -138,3 +138,6 @@ EPI-*YEAR.json
 
 # Playwright MCP session artifacts (screenshots/snapshots from agent browser sessions)
 /.playwright-mcp/
+
+# Impeccable runtime artifacts
+.impeccable/

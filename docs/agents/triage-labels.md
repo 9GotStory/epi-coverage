@@ -1,17 +1,22 @@
 # Triage Labels
 
-Issue-producing skills use five canonical workflow roles. This file maps those roles to the actual label strings used in this repo's issue tracker.
+The Matt Pocock engineering skills speak in terms of five canonical triage roles. This file maps those roles to the actual label strings used in EPI Coverage's GitHub Issues tracker (`9GotStory/epi-coverage`).
 
-The `triage` skill itself is not installed. This vocabulary is retained because installed skills such as `to-spec` and `to-tickets` use labels including `ready-for-agent`.
+| Label in mattpocock/skills | Label in our tracker | Meaning |
+| --- | --- | --- |
+| `needs-triage` | `needs-triage` | Maintainer needs to evaluate this issue |
+| `needs-info` | `needs-info` | Waiting on reporter for more information |
+| `ready-for-agent` | `ready-for-agent` | Fully specified, ready for an AFK agent |
+| `ready-for-human` | `ready-for-human` | Requires human implementation |
+| `wontfix` | `wontfix` | Will not be actioned |
 
-| Label in mattpocock/skills | Label in our tracker | Meaning                                  |
-| -------------------------- | -------------------- | ---------------------------------------- |
-| `needs-triage`             | `needs-triage`       | Maintainer needs to evaluate this issue  |
-| `needs-info`               | `needs-info`         | Waiting on reporter for more information |
-| `ready-for-agent`          | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
-| `ready-for-human`          | `ready-for-human`    | Requires human implementation            |
-| `wontfix`                  | `wontfix`            | Will not be actioned                     |
+When a skill mentions a role (for example, "apply the AFK-ready triage label"), use the corresponding label string from the **Label in our tracker** column.
 
-When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
+## Bootstrap & Remote Label Safety
 
-Edit the right-hand column to match whatever vocabulary you actually use.
+- **No automatic remote creation during bootstrap:** Governance setup or repository initialization must never automatically create or modify labels on the remote GitHub repository.
+- **Explicit creation with Target Repository verification:** Before creating any missing label, verify the Target Repository (`gh repo view --json nameWithOwner` → `9GotStory/epi-coverage`) and pass `--repo 9GotStory/epi-coverage` explicitly:
+
+  ```bash
+  gh label create <name> --repo 9GotStory/epi-coverage
+  ```
