@@ -1,3 +1,12 @@
+> **HISTORICAL ARCHIVE — DO NOT USE AS A CANONICAL TRACKER OR SPEC**
+>
+> This file is preserved at the repository root strictly as a **historical archive** of early Phase 1 planning and roadmap notes. Many entries below (including unchecked boxes, legacy `doGet` action dispatch, and `features/opendata`) have been superseded by subsequent releases and Accepted ADRs.
+>
+> For authoritative documentation and active tracking, use:
+> - **Active Issues & Specs (Sole SSOT):** GitHub Issues (`9GotStory/epi-coverage`, see `docs/agents/issue-tracker.md`)
+> - **Project Rules & Workflow:** `AGENTS.md` and `docs/agent-workflow.md`
+> - **Canonical Docs:** `CONTEXT.md`, `DESIGN.md`, `docs/features.md`, `docs/schema.md`, `docs/spec.md`, `docs/adr/`
+
 # Task List — EPI Coverage System (Phase 1: วัคซีน 1 ปี)
 
 ---
