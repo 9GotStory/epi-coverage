@@ -1,0 +1,2 @@
+# Synthetic Google access token fixture in backend/tests/minor-hardening.test.cjs (Issue #80, verified non-secret)
+2996b05cf02ace758dba7dd6c3896b318c00aea1:backend/tests/minor-hardening.test.cjs:generic-api-key:185
