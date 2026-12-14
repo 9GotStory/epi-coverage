@@ -12,12 +12,12 @@ export default defineConfig({
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   use: {
-    baseURL: 'http://localhost:5199',
+    baseURL: 'http://127.0.0.1:5199',
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run dev -- --port 5199 --strictPort',
-    url: 'http://localhost:5199',
+    command: 'npm run dev -- --host 127.0.0.1 --port 5199 --strictPort',
+    url: 'http://127.0.0.1:5199',
     reuseExistingServer: !process.env.CI,
     env: { VITE_GAS_API_URL: 'https://e2e-mock.invalid/exec' },
   },

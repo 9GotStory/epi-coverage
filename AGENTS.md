@@ -125,29 +125,35 @@ Security-sensitive behavior must fail closed:
 
 Do not claim a change is complete without running the relevant automated checks.
 
-### Canonical Verification Commands
+### Active Offline Verification Gate
 
-For frontend changes:
+Run the unified root verification gate on **Node.js 26 Active LTS** (`.nvmrc`) and **npm 11** before claiming any change complete:
 
 ```bash
-cd frontend
-npm test
-npm run lint
-npm run build
+npm run verify
 ```
 
-For backend changes:
+`npm run verify` executes **100% offline** (strictly separated from online setup commands `npm run setup:deps` and `npm run setup:browsers`) across all seven checks in fail-closed order:
+
+1. Node.js 26 / npm 11 toolchain check (`.nvmrc` and root `package.json` `engines`)
+2. Frontend TypeScript typecheck (`npm --prefix frontend run typecheck`)
+3. Frontend canonical Oxlint across full scope (`npm --prefix frontend run lint`, ignoring `.impeccable/`)
+4. Frontend Vitest unit & integration suite (`npm --prefix frontend test`)
+5. Frontend production build (`npm --prefix frontend run build`)
+6. Backend GAS unit & contract tests (`npm --prefix backend test`)
+7. Frontend Playwright E2E under fail-closed loopback-only network isolation (`npm --prefix frontend run test:e2e`, 3 specs)
+
+For fast inner-loop checks while developing (or testing the orchestrator itself via `npm run test:verify`):
 
 ```bash
-cd backend
-npm test
+cd frontend && npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e
+cd backend && npm test
 ```
 
 - `npm run test:watch` is for interactive development only and is not a completion gate.
-- Run the full relevant verification set whenever a change can affect shared behavior, data handling, wiring, or production builds.
-- Testing, linting, and building are independent verification signals—never report one as evidence that another passed, and never treat manual inspection as equivalent to an available automated check.
+- Run the full offline `npm run verify` gate whenever a change can affect shared behavior, data handling, wiring, verification/CI scripts, or production builds.
+- Testing, linting, typechecking, building, and E2E are independent verification signals—never report one as evidence that another passed, and never treat manual inspection as equivalent to an available automated check.
 - If an expected verification command is missing, broken, skipped, or cannot be executed, report that explicitly rather than claiming verification succeeded.
-- *(Transition note: once root `npm run verify` is introduced on Node.js 26 Active LTS under Parent Spec `#203`, it becomes the unified offline Verification Gate.)*
 
 ### Private Repository & CI Quota Honesty
 
