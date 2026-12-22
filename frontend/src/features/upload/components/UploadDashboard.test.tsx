@@ -81,6 +81,45 @@ describe('Issue #134 — import result when no summary was created', () => {
   });
 });
 
+describe('Issue #217 — import result when the summary step fails after Finalize', () => {
+  it('says the records are imported and the summary needs regenerating, never that the Import failed', async () => {
+    const rows = [{ hoscode: '00001', pid: '1', cid: '0000000000001', sex: '1', birth: '2024-11-15', check_vhid: '00000101', name: 'สมมติ', lname: 'ทดสอบ' }];
+    parser.parseHdcFile.mockResolvedValue({ rows, columns: Object.keys(rows[0]) });
+    api.fetchApi.mockImplementation(async (action: string) => {
+      if (action === 'preflightEpiImport') return { data: {
+        success: true, batchId: 'server-echo', targetTable: 'Epi_1_Year', fiscalYear: '2569', mode: 'merge',
+        matched: 0, newRows: 1, wouldDeactivate: 0, activeBefore: 0, outsideCohort: 0,
+        byHoscode: [{ hoscode: '00001', activeBefore: 0, matched: 0, newRows: 1, wouldDeactivate: 0, outsideCohort: 0 }],
+        risk: { zeroMatchHoscodes: [], shrinkOverThreshold: false, outsideCohortBirthRange: false },
+        cohortBirthRange: { start: '2024-10-01', end: '2025-09-30' }, outsideCohortFiscalYear: null,
+        requiredConfirmations: null, shrinkThreshold: 0.2,
+      } };
+      if (action === 'upsertEpiData') return { data: { success: true, inserted: 1, updated: 0, finalized: true, deactivated: 0 } };
+      if (action === 'getEpiData') return { data: rows };
+      if (action === 'getVaccineRules') return { data: [] };
+      if (action === 'saveDashboardSummary') return { data: { success: false, error: 'write failed' } };
+      return { data: { success: true } };
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { container } = renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'ปีงบประมาณ' }), { target: { value: '2569' } });
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement,
+      { target: { files: [new File(['x'], 'EPI-1YEAR.json', { type: 'application/json' })] } });
+    fireEvent.click(await screen.findByRole('button', { name: /ตรวจสอบก่อนนำเข้า/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /ยืนยันนำเข้า/ }));
+
+    await screen.findByText('นำเข้าข้อมูลสำเร็จ');
+    const notice = screen.getByText(/นำเข้าข้อมูลแล้ว แต่/);
+    expect(notice.textContent).toContain('สร้างสรุป Dashboard ไม่สำเร็จ');
+    expect(notice.textContent).toContain('ประมวลผล Dashboard ใหม่');
+    expect(screen.queryByText('เกิดข้อผิดพลาด')).toBeNull();
+    expect(screen.queryByText('write failed')).toBeNull();
+    // The way to retry the step: Summary Regeneration for the same Fiscal Year stays available.
+    expect((screen.getByRole('button', { name: 'ประมวลผล Dashboard ใหม่ทั้งหมด' }) as HTMLButtonElement).disabled).toBe(false);
+    vi.restoreAllMocks();
+  });
+});
+
 describe('Issue #136 — no default Fiscal Year on the upload page', () => {
   const chooseFile = (container: HTMLElement) => fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement,
     { target: { files: [new File(['x'], 'EPI-1YEAR.json', { type: 'application/json' })] } });
