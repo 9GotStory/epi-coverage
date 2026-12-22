@@ -115,35 +115,81 @@ function getUserByGoogleId(googleId) {
 }
 
 /**
+ * Script Property ที่เก็บ OAuth Client ID ของแอปนี้ (ค่าเดียวกับ VITE_GOOGLE_CLIENT_ID ของ frontend)
+ * ไม่ hardcode ในซอร์ส (docs/spec.md §3.1) — ตั้งใน Project Settings ของ GAS ก่อน deploy
+ */
+const GOOGLE_CLIENT_ID_PROPERTY_ = 'GOOGLE_CLIENT_ID';
+
+/**
+ * ตัวตน Google ที่ยืนยันแล้วของ access token — คืน { googleData } หรือ { error }
+ *
+ * access token ของ Google ใช้เรียก userinfo ได้ไม่ว่าออกให้แอปใด token ที่ผู้ใช้ให้เว็บอื่นจึง
+ * ล็อกอินที่นี่เป็นคนนั้นได้ถ้าไม่ตรวจผู้รับ (confused deputy) จึงตรวจกับ tokeninfo ก่อนว่า `aud`
+ * คือ Client ID ของแอปนี้ แล้วจึงอ่านตัวตนจาก userinfo — Fail closed: ไม่มี Client ID บนเซิร์ฟเวอร์
+ * = ตรวจผู้รับไม่ได้ = ปฏิเสธทุกคน โดยไม่ส่ง token ไปที่ใด
+ * token ส่งใน body/header เท่านั้น ไม่อยู่ใน URL (ข้อความ exception ของ UrlFetchApp มี URL)
+ */
+function verifiedGoogleIdentity_(accessToken) {
+  if (!accessToken || typeof accessToken !== 'string') return { error: 'No access token provided' };
+
+  const clientId = PropertiesService.getScriptProperties().getProperty(GOOGLE_CLIENT_ID_PROPERTY_);
+  if (!clientId) return { error: 'Google sign-in is not configured on the server' };
+
+  const tokenInfo = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', {
+    method: 'post',
+    payload: { access_token: accessToken },
+    muteHttpExceptions: true
+  });
+  if (tokenInfo.getResponseCode() !== 200) return { error: 'Invalid Google Access Token' };
+  if (JSON.parse(tokenInfo.getContentText()).aud !== clientId) return { error: 'Invalid Google Access Token' };
+
+  const response = UrlFetchApp.fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() !== 200) return { error: 'Invalid Google Access Token' };
+
+  const googleData = JSON.parse(response.getContentText());
+  if (!googleData.sub) return { error: 'Invalid user info from Google' };
+  return { googleData };
+}
+
+/**
+ * Facility ที่ลงทะเบียนเข้าได้: เฉพาะที่เปิดใช้งาน อ่านแบบ fail closed เหมือน is_active ของข้อมูล EPI
+ * (TRUE ชัด ๆ เท่านั้น) คืนเฉพาะรหัสและชื่อ รหัสเป็นข้อความเสมอ (leading zero)
+ */
+function registrationFacilities_() {
+  const sheet = getSpreadsheet().getSheetByName('facilities');
+  if (!sheet) return [];
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0];
+  const hoscodeCol = headers.indexOf('hoscode');
+  const hosnameCol = headers.indexOf('hosname');
+  const activeCol = headers.indexOf('is_active');
+  const facilities = [];
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][activeCol]).toUpperCase() !== 'TRUE') continue;
+    facilities.push({ hoscode: String(data[i][hoscodeCol]), hosname: String(data[i][hosnameCol]) });
+  }
+  return facilities;
+}
+
+/**
  * Endpoint สำหรับการล็อกอินด้วย Google Access Token
  * ทำการยืนยันกับ Google, ค้นหา User, และออก Session ให้หากได้รับอนุมัติ
  */
 function loginWithGoogle(accessToken, ipAddress, userAgent) {
-  if (!accessToken) {
-    return { success: false, error: 'No access token provided' };
-  }
-
   try {
-    const url = 'https://www.googleapis.com/oauth2/v3/userinfo';
-    const response = UrlFetchApp.fetch(url, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      muteHttpExceptions: true
-    });
-    
-    if (response.getResponseCode() !== 200) {
-      return { success: false, error: 'Invalid Google Access Token' };
-    }
-    
-    const googleData = JSON.parse(response.getContentText());
-    if (!googleData.sub) {
-      return { success: false, error: 'Invalid user info from Google' };
-    }
+    const identity = verifiedGoogleIdentity_(accessToken);
+    if (identity.error) return { success: false, error: identity.error };
+    const googleData = identity.googleData;
 
     const user = getUserByGoogleId(googleData.sub);
     
     if (!user) {
-      // User doesn't exist, return googleData to frontend so they can register
-      return { success: true, isNewUser: true, googleData: googleData };
+      // User doesn't exist, return googleData to frontend so they can register. The Facility list
+      // comes with it: an unregistered account has no Session to call getFacilities with.
+      return { success: true, isNewUser: true, googleData: googleData, facilities: registrationFacilities_() };
     }
 
     if (user.status === 'pending') {
@@ -197,39 +243,63 @@ function getAllUsers() {
 }
 
 /**
- * สร้างผู้ใช้ใหม่ (สถานะ pending)
+ * สร้างผู้ใช้ใหม่ (สถานะ pending) — endpoint สาธารณะ จึงไม่เชื่อค่าใดจาก client นอกจาก
+ * Facility ที่เลือก ซึ่งต้องเป็น Facility ที่เปิดใช้งาน:
+ * - ตัวตน (google_id/email/name) อ่านจาก Google ด้วย access token ที่ออกให้แอปนี้ ไม่รับจากคำขอ
+ *   (admin อนุมัติจากอีเมลที่เห็น จึงต้องเป็นอีเมลที่ Google ยืนยัน)
+ * - id และ created_at เซิร์ฟเวอร์สร้างเอง: id ที่ client เลือกได้ชนกับ id ของ User อื่น แล้ว Session
+ *   ของบัญชีใหม่จะถูกอ่านเป็นแถวของ User นั้น (admin กลายเป็น superadmin ได้ — ขัด ADR-0013)
+ * - Issue #72: role/status เป็นสิ่งที่เซิร์ฟเวอร์ตัดสินใจเท่านั้น ผู้สมัครใหม่เข้าเป็น user สถานะ
+ *   pending เสมอ แล้ว admin จึงอนุมัติผ่าน updateUserStatus (docs/features.md §1)
+ * - บัญชี Google หนึ่งบัญชีลงทะเบียนได้ครั้งเดียว ตรวจและเขียนภายใต้ lock เดียวกัน
+ * การปฏิเสธทุกกรณีไม่เขียนแถวและไม่ลง audit log
  */
-function createUser(userData) {
-  const ss = getSpreadsheet();
-  const sheet = ss.getSheetByName('Users');
-  
-  // แปลง object ให้ตรงกับลำดับ headers
-  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const newRow = headers.map(header => {
-    // Issue #72: endpoint นี้เป็นสาธารณะ — role/status เป็นสิ่งที่เซิร์ฟเวอร์ตัดสินใจเท่านั้น
-    // (ห้ามเชื่อ authorization state จาก client — CLAUDE.md §7) ผู้สมัครใหม่เข้าเป็น
-    // user ปกติสถานะ pending เสมอ แล้ว admin จึงอนุมัติผ่าน updateUserStatus (docs/features.md §1)
-    if (header === 'role') return 'user';
-    if (header === 'status') return 'pending';
-    let val = userData[header] || "";
-    if (header === 'hoscode' && val) {
-      val = "'" + val; // Prepend apostrophe to strictly enforce string type
+function createUser(accessToken, hoscode) {
+  const identity = verifiedGoogleIdentity_(accessToken);
+  if (identity.error) return { success: false, error: identity.error };
+  const googleData = identity.googleData;
+
+  if (typeof hoscode !== 'string' || !registrationFacilities_().some(facility => facility.hoscode === hoscode)) {
+    return { success: false, error: 'Unknown facility.' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sheet = getSpreadsheet().getSheetByName('Users');
+    const data = sheet.getDataRange().getValues();
+    const headers = data[0];
+    const googleIdCol = headers.indexOf('google_id');
+    if (data.some((row, i) => i > 0 && row[googleIdCol] === googleData.sub)) {
+      return { success: false, error: 'This Google account is already registered.' };
     }
-    // Issue #77: this endpoint is public — escape formula triggers (=, +, -, @) in the
-    // self-declared name/email before persisting (the manual hoscode apostrophe is safe:
-    // an escaped or apostrophe-first value never starts with a trigger).
-    return sanitizeSheetText(val);
-  });
-  
-  const nextRow = sheet.getLastRow() + 1;
-  const range = sheet.getRange(nextRow, 1, 1, headers.length);
-  
-  range.setNumberFormat("@");
-  range.setValues([newRow]);
-  
-  logAction('SYSTEM', userData.email || 'Unknown', 'create_user', `Created new user ${userData.email}`);
-  
-  return { success: true, message: "User created and pending approval." };
+
+    const email = String(googleData.email || '');
+    const values = {
+      id: Utilities.getUuid(),
+      google_id: googleData.sub,
+      email: email,
+      name: String(googleData.name || ''),
+      hoscode: "'" + hoscode, // Prepend apostrophe to strictly enforce string type
+      role: 'user',
+      status: 'pending',
+      created_at: new Date().toISOString()
+    };
+    // Issue #77: escape formula triggers (=, +, -, @) in the Google profile name/email before
+    // persisting (the manual hoscode apostrophe is safe: an escaped or apostrophe-first value
+    // never starts with a trigger).
+    const newRow = headers.map(header => sanitizeSheetText(values[header] === undefined ? '' : values[header]));
+
+    const range = sheet.getRange(data.length + 1, 1, 1, headers.length);
+    range.setNumberFormat("@");
+    range.setValues([newRow]);
+
+    logAction('SYSTEM', email || 'Unknown', 'create_user', `Created new user ${email}`);
+
+    return { success: true, message: "User created and pending approval." };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /**

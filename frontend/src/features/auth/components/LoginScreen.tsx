@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useGoogleLogin, type TokenResponse } from '@react-oauth/google';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { fetchApi } from '../../../shared/lib/api';
+import { clearRegistrationToken, holdRegistrationToken } from '../registrationToken';
 
 // Issue #159: one message for every Session End, whatever its cause (CONTEXT.md §51)
 const SESSION_END_NOTICE = 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
@@ -19,6 +20,8 @@ export function LoginScreen() {
     onSuccess: async (tokenResponse: TokenResponse) => {
       setIsLoading(true);
       setError('');
+      // A token held for First-Time Setup belongs to the sign-in that found no account, never to an earlier one
+      clearRegistrationToken();
       
       try {
         const accessToken = tokenResponse.access_token;
@@ -33,8 +36,10 @@ export function LoginScreen() {
 
         if (res.data?.success) {
           if (res.data.isNewUser) {
-            // New user -> navigate to First-Time Setup and pass google data
-            navigate('/setup', { state: { googleData: res.data.googleData }, replace: true });
+            // New user -> First-Time Setup. An unregistered account has no Session, so the Facility list
+            // comes with this answer and the Google token is held to prove the account again at createUser.
+            holdRegistrationToken(accessToken);
+            navigate('/setup', { state: { facilities: res.data.facilities }, replace: true });
           } else if (res.data.status === 'pending') {
             navigate('/pending', { replace: true });
           } else if (res.data.status === 'approved') {

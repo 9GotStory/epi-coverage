@@ -16,6 +16,10 @@
  *   - A refused sign-in names `rejected` ("ระงับสิทธิ์") only for `rejected`; a stored
  *     value outside the Approval Statuses gets a refusal that names no status
  *     (Issue #175, docs/features.md §1).
+ *   - Sign-in accepts only a Google access token issued to THIS app: the token's audience
+ *     must equal the server's GOOGLE_CLIENT_ID, and a server without one refuses everyone.
+ *   - An unknown account is offered the active Facilities to register into, since it has
+ *     no Session to read them with (docs/features.md §1).
  *
  * All fixtures are synthetic; no real accounts, tokens, or person data.
  */
@@ -31,8 +35,9 @@ const INVALID_STATUS_REFUSAL = 'ไม่สามารถเข้าสู่
 
 const USERS_HEADER = ['id', 'google_id', 'email', 'name', 'hoscode', 'role', 'status', 'created_at', 'last_login'];
 const SESSIONS_HEADER = ['session_id', 'user_id', 'token_digest', 'ip_address', 'user_agent', 'expires_at', 'created_at'];
+const CLIENT_ID = 'synthetic-client.apps.example.test';
 
-function setup(users) {
+function setup(users, { tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokeninfoStatus = 200 } = {}) {
   const sheets = new Map();
   function createSheet(name, initial) {
     const cells = initial.map(row => [...row]);
@@ -45,15 +50,29 @@ function setup(users) {
   }
   createSheet('Users', [USERS_HEADER, ...users.map(u => USERS_HEADER.map(field => u[field] ?? ''))]);
   createSheet('sessions', [SESSIONS_HEADER]);
+  createSheet('facilities', [['hoscode', 'hosname', 'is_active'],
+    ['00588', 'สสอ. จำลอง', true],
+    ['06422', 'รพ.สต. จำลอง', 'TRUE'],
+    ['06499', 'รพ.สต. ปิดแล้ว', false],
+    ['06498', 'รพ.สต. ค่าว่าง', ''],
+  ]);
 
   let googleSub = null;
   let uuid = 0;
+  const fetched = [];
   const context = vm.createContext({
     getSpreadsheet: () => ({ getSheetByName: name => sheets.get(name) }),
     console: { error() {}, log() {} },
     logAction() {},
+    PropertiesService: { getScriptProperties: () => ({ getProperty: name => (name === 'GOOGLE_CLIENT_ID' ? clientId : null) }) },
     UrlFetchApp: {
-      fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ sub: googleSub }) }),
+      fetch(url) {
+        fetched.push(url);
+        if (url.includes('tokeninfo')) {
+          return { getResponseCode: () => tokeninfoStatus, getContentText: () => JSON.stringify({ aud: tokenAudience, azp: tokenAudience }) };
+        }
+        return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ sub: googleSub }) };
+      },
     },
     Utilities: {
       getUuid: () => `session-${++uuid}`,
@@ -74,6 +93,7 @@ function setup(users) {
       return token;
     },
     sessionRows: () => sheets.get('sessions').cells.slice(1),
+    fetched,
   };
 }
 
@@ -178,4 +198,60 @@ test('an unknown Google account still gets the registration path (Issue #158)', 
   assert.equal(result.success, true);
   assert.equal(result.isNewUser, true);
   assert.equal(h.sessionRows().length, 0);
+});
+
+test('a Google access token issued to another app signs no one in', () => {
+  const h = setup([user('superadmin', 'approved')], { tokenAudience: 'another-app.apps.example.test' });
+
+  const result = h.signIn('sub-superadmin');
+
+  assert.equal(result.success, false);
+  assert.equal(result.error, 'Invalid Google Access Token');
+  assert.equal(result.session_id, undefined);
+  assert.equal(h.sessionRows().length, 0);
+  assert.ok(h.fetched.every(url => url.includes('tokeninfo')), 'userinfo is never asked for a token that is not ours');
+});
+
+test('a token Google does not accept signs no one in', () => {
+  const h = setup([user('user', 'approved')], { tokeninfoStatus: 400 });
+
+  const result = h.signIn('sub-user');
+
+  assert.equal(result.success, false);
+  assert.equal(h.sessionRows().length, 0);
+});
+
+test('sign-in fails closed while the server has no GOOGLE_CLIENT_ID', () => {
+  for (const clientId of [null, '']) {
+    const h = setup([user('admin', 'approved')], { clientId });
+
+    const result = h.signIn('sub-admin');
+
+    assert.equal(result.success, false);
+    assert.equal(result.session_id, undefined);
+    assert.equal(h.sessionRows().length, 0);
+    assert.deepEqual(h.fetched, [], 'no token is sent anywhere while the audience cannot be checked');
+  }
+});
+
+test('an unknown account is offered the active Facilities to register into, as text codes', () => {
+  const h = setup([user('user', 'approved')]);
+
+  const result = h.signIn('sub-nobody-yet');
+
+  assert.equal(result.success, true);
+  assert.equal(result.isNewUser, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.facilities)), [
+    { hoscode: '00588', hosname: 'สสอ. จำลอง' },
+    { hoscode: '06422', hosname: 'รพ.สต. จำลอง' },
+  ]);
+  assert.equal(h.sessionRows().length, 0);
+});
+
+test('a known account is never sent the Facility list at sign-in', () => {
+  for (const status of ['approved', 'pending', 'rejected']) {
+    const h = setup([user('user', status)]);
+
+    assert.equal(h.signIn('sub-user').facilities, undefined, status);
+  }
 });
