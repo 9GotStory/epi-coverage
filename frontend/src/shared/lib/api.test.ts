@@ -54,6 +54,28 @@ describe('Issue #156 — fetchApi and the Lost Response', () => {
     expect(unauthorized).toBe(1);
   });
 
+  it('Issue #217: an error status in the answer rejects with a ServerAnswerError carrying the server\'s text', async () => {
+    const { fetchApi, ServerAnswerError, LostResponseError } = await loadApi({ status: 500, data: { error: 'Invalid import scope.' } });
+    const error = await fetchApi('upsertEpiData', { chunk: [] }).catch(err => err);
+    expect(error).toBeInstanceOf(ServerAnswerError);
+    expect(error).not.toBeInstanceOf(LostResponseError);
+    expect(error.message).toBe('Invalid import scope.');
+    expect(unauthorized).toBe(0);
+  });
+
+  it('Issue #217: a 401 is an answer from the server too', async () => {
+    const { fetchApi, ServerAnswerError } = await loadApi({ status: 401, data: { error: 'Unauthorized: Session expired' } });
+    expect(await fetchApi('upsertEpiData', { chunk: [] }).catch(err => err)).toBeInstanceOf(ServerAnswerError);
+  });
+
+  it('Issue #217: a request whose answer never arrived is not a ServerAnswerError', async () => {
+    const { fetchApi, ServerAnswerError } = await loadApi({});
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    const error = await fetchApi('upsertEpiData', { chunk: [] }).catch(err => err);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ServerAnswerError);
+  });
+
   it('a 200 resolves with the data', async () => {
     const { fetchApi } = await loadApi({ status: 200, data: { success: true, inserted: 2 } });
     await expect(fetchApi('upsertEpiData', { chunk: [] })).resolves.toEqual({ status: 200, data: { success: true, inserted: 2 } });

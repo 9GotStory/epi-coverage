@@ -151,6 +151,28 @@ describe('Issue #140 — Unfinished Import Undo in useUploadManager', () => {
     expect(calls('previewEpiImportUndo')).toHaveLength(2);
   });
 
+  it('Issue #217: an undo whose answer is lost refreshes the summary queries once the preview shows the Batch\'s state', async () => {
+    stubApi();
+    const { result, invalidate } = await hookWithPreview();
+    const fetchApi = api.fetchApi.getMockImplementation()!;
+    let previewAnswered = false;
+    api.fetchApi.mockImplementation(async (action: string, payload: unknown) => {
+      if (action === 'undoEpiImport') throw new TypeError('Failed to fetch');
+      if (action === 'previewEpiImportUndo') {
+        expect(invalidate).not.toHaveBeenCalled(); // not before the Batch's state is known
+        previewAnswered = true;
+        return { data: { success: true, eligible: false, reason: 'already_undone', targetTable: 'Epi_1_Year', fiscalYear: '2569', batchId: 'wrong-file' } };
+      }
+      return fetchApi(action, payload);
+    });
+    await act(async () => { await result.current.confirmUndo(); });
+    expect(previewAnswered).toBe(true);
+    for (const queryKey of [['dashboardSummaries'], ['dashboardSummariesMultiYear'], ['dashboardSummaryYears'], ['epiData']]) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey });
+    }
+    expect(calls('undoEpiImport')).toHaveLength(1); // never resent
+  });
+
   it('says in Thai to contact the system owner when the records no longer match the unfinished undo', async () => {
     stubApi({ preview: unfinished, undo: { success: false, reason: 'unfinished_mismatch', error: 'The records no longer match the unfinished undo.' } });
     const { result } = await hookWithPreview();

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { parseHdcFile } from '../utils/parseHdcFile';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
-import { fetchApi, LostResponseError, LOST_RESPONSE_MESSAGE } from '../../../shared/lib/api';
+import { fetchApi, ServerAnswerError, LOST_RESPONSE_MESSAGE } from '../../../shared/lib/api';
 import { calcGroupSummary } from '../../../shared/utils/dashboardLogic';
 
 import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '../../../shared/utils/vaccine/ruleEngine';
@@ -139,8 +139,8 @@ export type ImportUndoPreview = UndoScope & (
 export interface ImportUndoResult extends UndoScope { deactivated: number; reactivated: number; summariesRemoved: boolean; summaryFailed: boolean }
 
 /**
- * Issue #156: after a Lost Response (CONTEXT.md §50) on a chunk, the Import Undo preview's latest written receipt
- * tells whether the server finalized this Batch. Only `batchId` and `importedAt` are read; nothing is resent.
+ * Issue #156, #217: when the answer to a chunk did not arrive (a Lost Response, CONTEXT.md §50, or a network
+ * failure), the Import Undo preview's latest written receipt tells whether the server finalized this Batch. Only `batchId` and `importedAt` are read; nothing is resent.
  */
 async function isBatchFinalized(batchId: string, targetTable: TargetTable, fiscalYear: string): Promise<boolean> {
   try {
@@ -180,6 +180,8 @@ export function useUploadManager() {
   const [summarySkipped, setSummarySkipped] = useState(false);
   /** Issue #156: the last import succeeded, but a Lost Response means its counts never arrived. */
   const [countsNotReceived, setCountsNotReceived] = useState(false);
+  /** Issue #217: the last import is finalized, but its Dashboard Summary step failed; Summary Regeneration retries it. */
+  const [summaryFailed, setSummaryFailed] = useState(false);
   const [preflight, setPreflight] = useState<ImportPreflight | null>(null);
   // The parsed rows and the scope they were preflighted for; the import uses exactly these.
   const pendingRef = useRef<{ batchId: string; rows: any[]; fiscalYear: string; targetTable: TargetTable; importMode: 'merge' | 'sync' } | null>(null);
@@ -275,6 +277,7 @@ export function useUploadManager() {
     setResults({inserted: 0, updated: 0, deactivated: 0});
     setSummarySkipped(false);
     setCountsNotReceived(false);
+    setSummaryFailed(false);
     const { batchId, rows: allRows, fiscalYear, targetTable, importMode } = pending;
 
     try {
@@ -292,8 +295,10 @@ export function useUploadManager() {
         try {
           res = await fetchApi('upsertEpiData', { chunk, batchId, fiscalYear, targetTable, options: { mode: importMode, chunkIndex: i / CHUNK_SIZE, totalChunks: Math.ceil(allRows.length / CHUNK_SIZE) } });
         } catch (err) {
-          if (!(err instanceof LostResponseError)) throw err;
-          // Issue #156: stop sending chunks and check this Batch instead; a chunk is never resent automatically.
+          // A refusal is an answer: the Import failed with the server's text.
+          if (err instanceof ServerAnswerError) throw err;
+          // Issue #156, #217: no answer arrived, so the chunk may be written. Stop sending chunks and check this
+          // Batch instead; a chunk is never resent automatically.
           finalized = await isBatchFinalized(batchId, targetTable, fiscalYear);
           lostResponse = true;
           break;
@@ -318,7 +323,13 @@ export function useUploadManager() {
       setStatus('generating_summary');
       setProgress(90);
       // Issue #134: a Full-File Sync that deactivated every record leaves no Active Records, so no summary.
-      setSummarySkipped(!(await writeTableSummaries(targetTable, fiscalYear)));
+      // Issue #217: the Batch is final, so a failure from here on is a failed summary step, never a failed Import.
+      try {
+        setSummarySkipped(!(await writeTableSummaries(targetTable, fiscalYear)));
+      } catch (err) {
+        console.error(err);
+        setSummaryFailed(true);
+      }
 
       setProgress(100);
       setResults({ inserted, updated, deactivated });
@@ -358,6 +369,7 @@ export function useUploadManager() {
     setErrorMsg('');
     setSummarySkipped(false);
     setCountsNotReceived(false);
+    setSummaryFailed(false);
   }, []);
 
   const handleSyncAll = useCallback(async () => {
@@ -463,6 +475,11 @@ export function useUploadManager() {
       console.error(err);
       setUndoError(`ย้อนการนำเข้าไม่สำเร็จ: ${err.message || 'เกิดข้อผิดพลาด'}`);
       await loadUndoPreview(preview.targetTable, preview.fiscalYear); // Issue #140: the undo may now be unfinished
+      // Issue #217: the answer may be lost after the undo ran, so the summaries and records may have changed.
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
+      queryClient.invalidateQueries({ queryKey: ['epiData'] });
     } finally {
       setIsUndoing(false);
     }
@@ -484,6 +501,7 @@ export function useUploadManager() {
     results,
     summarySkipped,
     countsNotReceived,
+    summaryFailed,
     isSyncing,
     handleDrop,
     handleUpload,

@@ -31,6 +31,7 @@ export function UploadDashboard() {
     results,
     summarySkipped,
     countsNotReceived,
+    summaryFailed,
     isSyncing,
     handleDrop,
     handleUpload,
@@ -181,6 +182,8 @@ export function UploadDashboard() {
               ? <p role="status" className="text-[#1d1d1f]">นำเข้าและปิดการนำเข้าเรียบร้อยแล้ว — ไม่ได้รับจำนวนรายการจากเซิร์ฟเวอร์</p>
               : <>ประมวลผลข้อมูลสำเร็จจำนวน <strong className="text-[#1d1d1f] font-semibold">{results.inserted + results.updated}</strong> รายการ</>}
             {summarySkipped && <p role="status" className="mt-2 text-[#1d1d1f]">ไม่ได้สร้างสรุปเพราะไม่มีรายการที่เปิดใช้งาน</p>}
+            {/* Issue #217: the Batch is final; only the summary step failed, and Summary Regeneration retries it. */}
+            {summaryFailed && <p role="status" className="mt-2 text-[#ff3b30]">นำเข้าข้อมูลแล้ว แต่สร้างสรุป Dashboard ไม่สำเร็จ Dashboard จึงยังไม่อัปเดต โปรดกด "ประมวลผล Dashboard ใหม่" ด้านล่าง ไม่ต้องนำเข้าไฟล์ซ้ำ</p>}
             {!countsNotReceived && <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
               <div className="bg-white p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
                 <span className="text-[12px] text-[#7a7a7a] font-medium uppercase tracking-[0.231px]">เพิ่มข้อมูลใหม่</span>

@@ -19,6 +19,17 @@ export class LostResponseError extends Error {
   }
 }
 
+/**
+ * Issue #217: the server answered, and its answer is an error. The request was refused, so its outcome is known.
+ * Any other failure of `fetchApi` means no answer from the server arrived.
+ */
+export class ServerAnswerError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ServerAnswerError';
+  }
+}
+
 export async function fetchApi(action: string, payload: any = {}) {
   if (!GAS_URL) {
     throw new Error('VITE_GAS_API_URL is missing in .env');
@@ -51,11 +62,11 @@ export async function fetchApi(action: string, payload: any = {}) {
       if (data.status === 401) {
         // Dispatch custom event for AuthContext to handle (SPA Best Practice)
         window.dispatchEvent(new Event('auth:unauthorized'));
-        throw new Error(data.data?.error || "Unauthorized");
+        throw new ServerAnswerError(data.data?.error || "Unauthorized");
       }
       // Issue #156: never a session problem, so no auth:unauthorized
       if (data.status === 405) throw new LostResponseError();
-      throw new Error(data.data?.error || `API returned status ${data.status}`);
+      throw new ServerAnswerError(data.data?.error || `API returned status ${data.status}`);
     }
     
     return data;
