@@ -9,7 +9,9 @@ import { z } from 'zod';
  */
 const toGregorianYear = (year: number): number => (year >= 2400 ? year - 543 : year);
 
-export const parseDate = (val: any): string | null => {
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
+
+export const parseDate =(val: any): string | null => {
   if (!val) return null;
   if (typeof val === 'string' && val.match(/^\d{4}-\d{2}-\d{2}$/)) {
     const year = toGregorianYear(parseInt(val.slice(0, 4), 10));
@@ -29,22 +31,19 @@ export const parseDate = (val: any): string | null => {
     }
   }
 
-  // Attempt to parse JS Date (from SheetJS cellDates)
-  try {
-    if (val instanceof Date || typeof val === 'string') {
-      const d = new Date(val);
-      if (!isNaN(d.getTime())) {
-        const year = toGregorianYear(d.getFullYear());
-        const month = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-      }
+  // JS Date (from SheetJS cellDates) or an ISO timestamp string. Issue #216: no other string reaches
+  // new Date(), which reads "01/05/2567" as month/day/year and turns "5" or "2567" into a date.
+  if (val instanceof Date || (typeof val === 'string' && ISO_TIMESTAMP.test(val))) {
+    const d = new Date(val);
+    if (!isNaN(d.getTime())) {
+      const year = toGregorianYear(d.getFullYear());
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
     }
-  } catch {
-    // Ignore parse error
   }
 
-  // แปลงไม่ได้ = ไม่มีข้อมูล (null) — ไม่เก็บ string ขยะไว้ให้การเปรียบเทียบวันที่พัง
+  // แปลงไม่ได้ = รูปแบบวันที่ผิด (null) — cleanData ปฏิเสธไฟล์ ไม่เดาลำดับวัน/เดือน และไม่เก็บ string ขยะ
   return null;
 };
 
