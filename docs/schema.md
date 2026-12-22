@@ -7,14 +7,14 @@
 ## 1. `Users` (จัดการผู้ใช้งาน)
 | Column | Type | Description |
 | :--- | :--- | :--- |
-| `id` | String | รหัสอ้างอิงผู้ใช้ (UUID) |
-| `google_id` | String | รหัสผู้ใช้จาก Google (ได้จาก JWT Payload `sub`) ป้องกันการปลอมแปลงอีเมล |
-| `email` | String | อีเมลผู้ใช้ (Primary Key) |
-| `name` | String | ชื่อ-นามสกุล |
+| `id` | String | รหัสอ้างอิงผู้ใช้ (UUID) เซิร์ฟเวอร์สร้างตอนลงทะเบียน ไม่รับจาก client เซสชันอ้างถึงผู้ใช้ด้วยค่านี้ จึงต้องไม่ซ้ำกัน |
+| `google_id` | String | รหัสผู้ใช้จาก Google (`sub`) เซิร์ฟเวอร์อ่านจาก Google ด้วย token ที่ออกให้แอปนี้ ไม่รับจาก client ป้องกันการปลอมแปลงอีเมล หนึ่งค่าลงทะเบียนได้หนึ่งแถว |
+| `email` | String | อีเมลผู้ใช้ (Primary Key) ตามที่ Google รายงานตอนลงทะเบียน |
+| `name` | String | ชื่อ-นามสกุล ตามที่ Google รายงานตอนลงทะเบียน |
 | `hoscode` | String | รหัสสถานบริการที่สังกัด (เช่น 06422) หากเป็น `00588` (สสอ.สอง) จะเห็นข้อมูลทั้งหมด |
 | `role` | Enum | สิทธิ์ผู้ใช้ (`user`, `admin`, `superadmin`) |
 | `status` | Enum | สถานะการอนุมัติ (`pending`, `approved`, `rejected`) |
-| `created_at` | DateTime | วันที่สมัคร |
+| `created_at` | DateTime | วันที่สมัคร (เวลาของเซิร์ฟเวอร์) |
 | `last_login` | DateTime | วันเวลาที่ล็อกอินล่าสุด |
 
 ## 2. `Epi_1_Year` (ข้อมูลวัคซีนเด็ก 1 ปี)

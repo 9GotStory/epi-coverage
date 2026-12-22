@@ -38,7 +38,7 @@ function handleRequest(method, e) {
       switch (action) {
         case 'verifyToken': return responseJson(verifyGoogleToken(body.idToken));
         case 'loginWithGoogle': return responseJson(loginWithGoogle(body.accessToken, body.ipAddress || '', body.userAgent || ''));
-        case 'createUser': return responseJson(createUser(body.userData));
+        case 'createUser': return responseJson(createUser(body.accessToken, body.hoscode));
         case 'getTargetConfig': return responseJson(getTargetConfig());
         // Issue #200 (ADR-0014): the summary reads stay public, but only a valid token receives the
         // Facility Breakdown. A token the server no longer accepts is a Session End (401), never a

@@ -1,48 +1,37 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { fetchApi } from '../../../shared/lib/api';
+import { clearRegistrationToken, heldRegistrationToken } from '../registrationToken';
 
 import { useAuth } from '../../../shared/contexts/AuthContext';
+
+/** Facility identifiers are strings — never numerically normalized (leading zeroes). */
+interface RegistrationFacility {
+  hoscode: string;
+  hosname: string;
+}
 
 export function FirstTimeSetup() {
   const { user, isLoading: authLoading } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const googleData = location.state?.googleData;
+  // Both come from the sign-in that found no account: an unregistered account has no Session to
+  // read Facilities with, and the server reads the identity from Google with this token.
+  // Read once: releasing the token after a successful registration must not send this page to sign-in.
+  const [accessToken] = useState(heldRegistrationToken);
+  const facilities: RegistrationFacility[] = Array.isArray(location.state?.facilities) ? location.state.facilities : [];
 
-  const [facilities, setFacilities] = useState<any[]>([]);
   const [selectedHoscode, setSelectedHoscode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!googleData) {
-      navigate('/login', { replace: true });
-      return;
-    }
-
-    const loadFacilities = async () => {
-      try {
-        const res = await fetchApi('getFacilities');
-        if (res.data && Array.isArray(res.data)) {
-          setFacilities(res.data);
-        } else {
-          console.error("Invalid facilities format:", res.data);
-          setError("Failed to load facilities list. Please contact admin.");
-        }
-      } catch (err: any) {
-        console.error("Failed to load facilities", err);
-        setError(err.message || "Failed to connect to server.");
-      }
-    };
-    loadFacilities();
-  }, [googleData, navigate]);
+  const [error, setError] = useState(facilities.length > 0 ? '' : 'Failed to load facilities list. Please contact admin.');
 
   // Redirect if already logged in and not in setup phase
   if (!authLoading && user) {
     if (user.status === 'pending') return <Navigate to="/pending" replace />;
     if (user.status === 'approved') return <Navigate to="/dashboard" replace />;
   }
+  // Opened directly or reloaded: there is no token to register with, so sign in again
+  if (!accessToken) return <Navigate to="/login" replace />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,20 +44,10 @@ export function FirstTimeSetup() {
     setError('');
 
     try {
-      const userData = {
-        id: crypto.randomUUID(),
-        google_id: googleData.sub,
-        email: googleData.email,
-        name: googleData.name,
-        hoscode: selectedHoscode,
-        role: 'user',
-        status: 'pending',
-        created_at: new Date().toISOString(),
-        last_login: ''
-      };
-
-      const res = await fetchApi('createUser', { userData });
+      // Only the chosen Facility is the browser's to say; identity, id, role and status are the server's
+      const res = await fetchApi('createUser', { accessToken, hoscode: selectedHoscode });
       if (res.data && res.data.success) {
+        clearRegistrationToken();
         navigate('/pending', { replace: true });
       } else {
         throw new Error(res.data?.error || 'Failed to create account');
@@ -104,7 +83,7 @@ export function FirstTimeSetup() {
               disabled={isLoading}
             >
               <option value="">-- Select Facility --</option>
-              {facilities.map((f: any) => (
+              {facilities.map(f => (
                 <option key={f.hoscode} value={f.hoscode}>
                   [{f.hoscode}] {f.hosname}
                 </option>

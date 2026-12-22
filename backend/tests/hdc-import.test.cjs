@@ -352,7 +352,9 @@ test('standalone updateLastLogin is closed while loginWithGoogle still updates l
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/Router.js'), 'utf8'), c);
   c.responseJson = (data, status = 200) => ({ data, status });
   c.validateTokenAndGetRole = () => ({ valid: false, error: 'No session' });
-  c.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ sub: 'g-1' }) }) };
+  // Sign-in accepts only a token whose audience is the server's GOOGLE_CLIENT_ID.
+  c.PropertiesService = { getScriptProperties: () => ({ getProperty: () => 'synthetic-client-id' }) };
+  c.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ sub: 'g-1', aud: 'synthetic-client-id' }) }) };
   assert.equal(c.handleRequest('POST', { parameter: { action: 'updateLastLogin' }, postData: { contents: JSON.stringify({ action: 'updateLastLogin', googleId: 'g-1' }) } }).status, 401);
   assert.equal(users.cells[1][6], '');
   assert.equal(c.loginWithGoogle('access-token', '127.0.0.1', 'agent').success, true);
