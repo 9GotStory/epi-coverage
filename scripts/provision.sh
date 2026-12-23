@@ -407,6 +407,8 @@ pause
 stage "Worker secrets"
 say "Secrets the running app reads are stored in Cloudflare, never in GitHub."
 say "docs/deployment.md lists the ones the app needs today."
+step "In Google Cloud Console, the OAuth client must allow this redirect address:"
+say "  $APP_URL/api/auth/google/callback"
 existing=$("$CF" workers secrets list --worker "$NAME" | jq -r '[.[].name] | join(", ")')
 say "Already set: ${existing:-none}"
 while ask SECRET_NAME "Name of a secret to set (Enter when done):" && [[ -n "$SECRET_NAME" ]]; do

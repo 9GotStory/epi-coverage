@@ -722,9 +722,9 @@ Do not call the old regimen "OPV-only": it includes one IPV dose.
 
 ## 50. Lost Response
 
-A **Lost Response** is a request that the server received and ran, but whose answer never reached the client, so from the client's side the outcome is unknown (Issue #154). Thai UI wording: "ไม่ได้รับคำตอบจากเซิร์ฟเวอร์".
+A **Lost Response** is a request whose answer never reached the client. The server may have received and run it, so from the client's side the outcome is unknown (Issue #154). No HTTP status stands for it: any answer from the server, even a refusal, is not a Lost Response (ADR-0018). Thai UI wording: "ไม่ได้รับคำตอบจากเซิร์ฟเวอร์".
 
-- It is not a Session End (§51): the User (§33) stays signed in.
+- It is not a Session End (§51): the User (§33) stays signed in. After a Sign-out whose answer was lost, the client also treats the User as still signed in.
 - It is not a server failure: the request may have completed, for example a chunk of an Import (§27) may already be written and its Batch (§28) finalized (§48).
 - How an Import checks its outcome after a Lost Response is defined in `docs/features.md`.
 
@@ -734,10 +734,12 @@ Do not call it a "mangled request", "replayed GET", or "logout".
 
 ## 51. Session
 
-A **Session** is the period a User (§33) is signed in. It begins at sign-in and ends either by Sign-out or by Session End.
+A **Session** is the period a User (§33) is signed in. It begins at sign-in, lasts at most 24 hours, and ends either by Sign-out or by Session End. Only the server knows whether a Session goes on: the browser holds it in a cookie that page scripts cannot read (ADR-0017).
 
 - **Sign-out** ("ออกจากระบบ") is the User choosing to end their own Session.
 - **Session End** ("เซสชันสิ้นสุด") is the server no longer accepting a Session the User did not sign out of: the Session expired, the User's Approval Status (§34) changed, or the Session was removed (Issue #155).
+
+The server says so with `401`, which has no other meaning (ADR-0018). A browser that holds no Session is not a Session End.
 
 A Session End is one outcome whatever its cause. A Sign-out in one browser tab is a Session End for the User's other open tabs. A Lost Response (§50) is never a Session End. What the User sees on a Session End is defined in `docs/features.md`.
 

@@ -42,6 +42,24 @@ describe('cloudflare.config', () => {
     });
   });
 
+  it('requires the Google credentials, and lets only staging make a first superadmin', () => {
+    vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
+    vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);
+    const secretsOf = (mode: string) => {
+      const env = (resolve(mode) as { worker: { env: Record<string, { type?: string }> } }).worker
+        .env;
+      return Object.keys(env).filter((name) => env[name].type === 'secret');
+    };
+
+    expect(secretsOf('staging')).toEqual([
+      'GOOGLE_CLIENT_ID',
+      'GOOGLE_CLIENT_SECRET',
+      'FIRST_SUPERADMIN_EMAIL',
+    ]);
+    // Its Users come from the data migration, which needs an empty database (Issue #229)
+    expect(secretsOf('prod')).toEqual(['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']);
+  });
+
   it.each([
     ['staging', 'STAGING_D1_DATABASE_ID'],
     ['prod', 'PROD_D1_DATABASE_ID'],

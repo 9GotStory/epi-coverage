@@ -160,8 +160,8 @@ export function AdminDashboard() {
                 searchKey="name"
                 searchPlaceholder="ค้นหาชื่อผู้ใช้งาน..."
                 meta={{
-                  currentUserId: currentUser?.google_id || '',
-                  currentUserRole: currentUser?.role,
+                  currentUserId: currentUser?.id || '',
+                  currentUserRole: currentUser?.role ?? undefined,
                   isUpdating,
                   handleUpdateStatus,
                   handleUpdateFacility,

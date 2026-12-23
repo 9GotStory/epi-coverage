@@ -37,11 +37,23 @@ Run it for production signed in to GitHub as the Product Owner, because that acc
 | `STAGING_D1_DATABASE_ID` or `PROD_D1_DATABASE_ID` | GitHub Environment secret            |
 | `APP_URL`, the `workers.dev` address              | GitHub Environment variable          |
 | `ENABLE_CLOUDFLARE_DEPLOY`                        | GitHub repository variable           |
-| Secrets the running app reads (none yet)          | Worker secret, never a GitHub secret |
+| Secrets the running app reads, listed below       | Worker secret, never a GitHub secret |
 
 The database id is not a credential. It is a GitHub secret because workflow logs of a public repository are public, and GitHub hides secrets in them. `APP_URL` does appear in those logs.
 
 Each environment has its own token with two permissions: `Editor` on its own Worker, and `D1 Edit`. Cloudflare cannot limit D1 access to one database, so **the staging token can also reach the production database**. Treat both tokens as production credentials.
+
+### Worker secrets
+
+| Name                     | Environment | Value                                                                              |
+| ------------------------ | ----------- | ---------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`       | Both        | Client ID of the Google OAuth client                                               |
+| `GOOGLE_CLIENT_SECRET`   | Both        | Its client secret                                                                  |
+| `FIRST_SUPERADMIN_EMAIL` | Staging     | Google address that becomes the first `superadmin` while the database has no Users |
+
+Set all of them for an environment before its first deployment; `cloudflare.config.ts` declares them as required. Production has no `FIRST_SUPERADMIN_EMAIL`, because its Users come from the data migration, which needs an empty database.
+
+Use one Google OAuth client (type **Web application**) per environment. Its only authorized redirect address is `$APP_URL/api/auth/google/callback`.
 
 ## Deploy
 

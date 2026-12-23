@@ -1,6 +1,9 @@
+import type { z } from 'zod';
+import type { roleSchema } from '@shared/auth';
+
 export type { EpiRecord, InapplicableRule, VaccineStatus } from '@shared/vaccine/types';
 
-export type UserRole = 'user' | 'admin' | 'superadmin';
+export type UserRole = z.infer<typeof roleSchema>;
 
 export type UserStatus = 'pending' | 'approved' | 'rejected';
 

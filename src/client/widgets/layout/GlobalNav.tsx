@@ -1,15 +1,24 @@
 import { useState } from 'react';
 import { NavLink, Link } from 'react-router';
 import { useAuth } from '../../shared/contexts/AuthContext';
+import { LostResponseError } from '../../shared/lib/api';
 import { LogOut, ShieldAlert, Menu, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { ConfirmModal } from '../../shared/components/ui/confirm-modal';
 
 export function GlobalNav() {
-  const { user, logout } = useAuth();
+  const { user, isLoading, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  // The Session is a cookie only the Worker can remove, so without its answer nobody knows whether it is gone
   const handleLogout = () => {
-    logout();
+    logout().catch((error) => {
+      toast.error(
+        error instanceof LostResponseError
+          ? 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ ยังไม่แน่ใจว่าออกจากระบบแล้ว กรุณาออกจากระบบอีกครั้ง'
+          : 'ออกจากระบบไม่สำเร็จ คุณยังอยู่ในระบบ กรุณาลองใหม่อีกครั้ง',
+      );
+    });
   };
 
   const navLinks = [
@@ -88,7 +97,7 @@ export function GlobalNav() {
                   {user.name} <span className="opacity-50 mx-1">|</span> {user.hoscode}
                 </>
               ) : (
-                <>Public View</>
+                !isLoading && <>Public View</>
               )}
             </span>
 
@@ -107,7 +116,7 @@ export function GlobalNav() {
                   <span className="hidden md:inline">Sign Out</span>
                 </button>
               </ConfirmModal>
-            ) : (
+            ) : isLoading ? null : (
               <Link
                 to="/login"
                 className="opacity-80 hover:opacity-100 transition-opacity flex items-center bg-white/10 px-3 py-1.5 rounded-full"

@@ -5,7 +5,14 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cloudflare()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Playwright keeps its local D1 apart from the developer's (playwright.config.ts)
+    cloudflare({
+      persistState: process.env.E2E_STATE_DIR ? { path: process.env.E2E_STATE_DIR } : true,
+    }),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src/client'),
@@ -15,8 +22,5 @@ export default defineConfig({
   server: {
     // The repository root holds untracked files with health data and deployment ids.
     fs: { allow: ['src', 'node_modules'] },
-    headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
-    },
   },
 });

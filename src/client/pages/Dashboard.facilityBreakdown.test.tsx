@@ -18,11 +18,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { Dashboard } from './Dashboard';
 import { AuthContext, AuthProvider, useAuth } from '../shared/contexts/AuthContext';
+import { fakeWorkerSession, syntheticUser } from '../shared/testing/fakeWorkerSession';
 import { fetchApi } from '../shared/lib/api';
 import { getCurrentFiscalYear } from '../shared/utils/dateUtils';
 import type { DashboardSummaryData, DashboardSummaryRow } from '../shared/types/dashboardSummary';
 
-vi.mock('../shared/lib/api', () => ({
+vi.mock('../shared/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   fetchApi: vi.fn(async () => {
     throw new Error('Unexpected network call in Dashboard contract test');
   }),
@@ -183,20 +185,6 @@ describe('Issue #200 — signed in, the Facility Breakdown shows as before', () 
   });
 });
 
-// The same in-memory stand-in as LoginScreen.sessionEnd.test.tsx.
-function memoryStorage() {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      items.set(key, String(value));
-    },
-    removeItem: (key: string) => {
-      items.delete(key);
-    },
-  };
-}
-
 function SignOutButton() {
   const { logout } = useAuth();
   return (
@@ -207,16 +195,11 @@ function SignOutButton() {
 }
 
 describe('Issue #200 — Sign-out on an open dashboard', () => {
-  it('fetches the summaries again without a token and shows no Facility rows', async () => {
-    vi.stubGlobal('localStorage', memoryStorage());
-    localStorage.setItem(
-      'user',
-      JSON.stringify({ id: 'u1', role: 'user', status: 'approved', hoscode: '00001' }),
-    );
-    localStorage.setItem('token', 'synthetic-token-0200');
-    const calls: { action: string; token: string | null }[] = [];
+  it('fetches the summaries again without a Session and shows no Facility rows', async () => {
+    const worker = fakeWorkerSession(syntheticUser);
+    const calls: { action: string; signedIn: boolean }[] = [];
     vi.mocked(fetchApi).mockImplementation(async (action: string) => {
-      calls.push({ action, token: localStorage.getItem('token') });
+      calls.push({ action, signedIn: worker.session !== null });
       if (action === 'getDashboardSummaries')
         return { data: { success: true, summaries: [row('all', anonymous)] } };
       if (action === 'getDashboardSummaryYears')
@@ -237,15 +220,16 @@ describe('Issue #200 — Sign-out on an open dashboard', () => {
         </AuthProvider>
       </QueryClientProvider>,
     );
-    expect(within(expandAge1()).getByText('(2/3)')).toBeTruthy();
+    const signedInCard = expandAge1();
+    expect(await within(signedInCard).findByText('(2/3)')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'sign out' }));
 
     await waitFor(() =>
-      expect(calls).toContainEqual({ action: 'getDashboardSummaries', token: null }),
+      expect(calls).toContainEqual({ action: 'getDashboardSummaries', signedIn: false }),
     );
     expect(
-      calls.filter((call) => call.action === 'getDashboardSummaries' && call.token !== null),
+      calls.filter((call) => call.action === 'getDashboardSummaries' && call.signedIn),
     ).toEqual([]);
     const card = await waitFor(() => {
       const section = screen.getByText('ภาพรวมเด็กอายุครบ 1 ปี').closest('section')!;

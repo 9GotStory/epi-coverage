@@ -1,76 +1,34 @@
-import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
-import { useGoogleLogin, type TokenResponse } from '@react-oauth/google';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
+import { signInProblemSchema, type SignInProblem } from '@shared/auth';
 import { useAuth } from '../../../shared/contexts/AuthContext';
-import { fetchApi } from '../../../shared/lib/api';
-import { errorMessage } from '../../../shared/utils/errorMessage';
-import { clearRegistrationToken, holdRegistrationToken } from '../registrationToken';
 
 // Issue #159: one message for every Session End, whatever its cause (CONTEXT.md §51)
 const SESSION_END_NOTICE = 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
-// Issue #175: the server's refusal for a status outside the Approval Statuses (docs/features.md §1)
-const INVALID_STATUS_REFUSAL = 'ไม่สามารถเข้าสู่ระบบได้ เนื่องจากสถานะบัญชีไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ';
+
+/** Why the Worker sent the browser back here without a Session (docs/features.md §1). */
+const SIGN_IN_PROBLEMS: Record<SignInProblem, string> = {
+  rejected: 'บัญชีนี้ถูกระงับสิทธิ์การเข้าใช้งาน กรุณาติดต่อผู้ดูแลระบบ',
+  // Issue #175: names no Approval Status, because the stored value is not one
+  invalid_status: 'ไม่สามารถเข้าสู่ระบบได้ เนื่องจากสถานะบัญชีไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ',
+  unregistered: 'บัญชี Google นี้ยังไม่ได้ลงทะเบียนในระบบ กรุณาติดต่อผู้ดูแลระบบ',
+  too_many: 'มีการเข้าสู่ระบบถี่เกินไป กรุณารอสักครู่แล้วลองใหม่',
+  failed: 'Google Sign-In was unsuccessful.',
+};
 
 export function LoginScreen() {
-  const { login, user, isLoading: authLoading, sessionEnded, clearSessionEnded } = useAuth();
-  const navigate = useNavigate();
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const { user, isLoading, sessionEnded } = useAuth();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
 
-  const loginWithGoogle = useGoogleLogin({
-    onSuccess: async (tokenResponse: TokenResponse) => {
-      setIsLoading(true);
-      setError('');
-      // A token held for First-Time Setup belongs to the sign-in that found no account, never to an earlier one
-      clearRegistrationToken();
+  if (!isLoading && user) return <Navigate to="/dashboard" replace />;
 
-      try {
-        const accessToken = tokenResponse.access_token;
-        if (!accessToken) throw new Error('No access token received');
-
-        // Note: For 'implicit' flow, we get an access_token, not an id_token.
-        // We pass this to our secure backend to verify and create a session.
-        const res = await fetchApi('loginWithGoogle', {
-          accessToken,
-          userAgent: navigator.userAgent,
-        });
-
-        if (res.data?.success) {
-          if (res.data.isNewUser) {
-            // New user -> First-Time Setup. An unregistered account has no Session, so the Facility list
-            // comes with this answer and the Google token is held to prove the account again at createUser.
-            holdRegistrationToken(accessToken);
-            navigate('/setup', { state: { facilities: res.data.facilities }, replace: true });
-          } else if (res.data.status === 'pending') {
-            navigate('/pending', { replace: true });
-          } else if (res.data.status === 'approved') {
-            // Issue #172: Approval Status alone signs a User in; a Role never stands in for it (CONTEXT.md §34)
-            login(res.data.user, res.data.session_id);
-            navigate('/dashboard', { replace: true });
-          } else {
-            // Issue #175: the server never answers success with another status; such an answer names no Approval Status
-            setError(INVALID_STATUS_REFUSAL);
-          }
-        } else {
-          setError(res.data?.error || 'Login failed from server.');
-        }
-      } catch (err) {
-        setError(errorMessage(err, 'Login failed. Please try again.'));
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    onError: (errorResponse) => {
-      console.error('Login Failed:', errorResponse);
-      setError('Google Sign-In was unsuccessful.');
-    },
-  });
-
-  // Redirect if already logged in
-  if (!authLoading && user) {
-    if (user.status === 'pending') return <Navigate to="/pending" replace />;
-    if (user.status === 'approved') return <Navigate to="/dashboard" replace />;
-  }
+  const problem = signInProblemSchema.safeParse(searchParams.get('signin')).data;
+  // The Worker brings the page back in the address when a sign-in failed
+  const from: unknown = location.state?.from ?? searchParams.get('returnTo');
+  const signInUrl =
+    typeof from === 'string'
+      ? `/api/auth/google?${new URLSearchParams({ returnTo: from })}`
+      : '/api/auth/google';
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -91,25 +49,17 @@ export function LoginScreen() {
           </div>
         )}
 
-        {error && (
+        {problem && (
           <div className="mb-6 p-4 bg-red-50 text-red-600 rounded-xl text-sm font-medium">
-            {error}
+            {SIGN_IN_PROBLEMS[problem]}
           </div>
         )}
 
-        <div className="flex justify-center relative">
-          {isLoading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-white/80 z-10 rounded-xl">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
-            </div>
-          )}
-          <button
-            onClick={() => {
-              clearSessionEnded();
-              loginWithGoogle();
-            }}
-            disabled={isLoading}
-            className="w-full max-w-[280px] bg-white border border-slate-200 text-slate-700 font-medium py-3 px-4 rounded-full flex items-center justify-center gap-3 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50"
+        <div className="flex justify-center">
+          {/* A link, not a request: the Worker redirects the whole page to Google and back */}
+          <a
+            href={signInUrl}
+            className="w-full max-w-[280px] bg-white border border-slate-200 text-slate-700 font-medium py-3 px-4 rounded-full flex items-center justify-center gap-3 hover:bg-slate-50 transition-colors shadow-sm"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
               <path
@@ -130,7 +80,7 @@ export function LoginScreen() {
               />
             </svg>
             Continue with Google
-          </button>
+          </a>
         </div>
       </div>
     </div>

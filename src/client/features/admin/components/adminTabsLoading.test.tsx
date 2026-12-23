@@ -16,12 +16,11 @@ const renderFacilities = () =>
     <AuthContext.Provider
       value={{
         user: null,
-        token: null,
         isLoading: false,
         sessionEnded: false,
-        clearSessionEnded: () => {},
-        login: () => {},
-        logout: () => {},
+        sessionUnknown: false,
+        retrySession: () => {},
+        logout: async () => {},
       }}
     >
       <FacilitiesTab />

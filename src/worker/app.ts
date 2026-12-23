@@ -1,7 +1,15 @@
+import type { SessionAnswer } from '@shared/auth';
 import type { HealthStatus } from '@shared/health';
 import { Hono } from 'hono';
+import type { AppEnv } from './env';
+import { googleSignIn } from './googleSignIn';
+import { apiHeaders, requireOwnOrigin } from './protections';
+import { endSession, readSession } from './session';
 
-export const app = new Hono<{ Bindings: Cloudflare.Env }>();
+export const app = new Hono<AppEnv>();
+
+app.use(apiHeaders);
+app.use(requireOwnOrigin);
 
 app.get('/api/health', async (c) => {
   try {
@@ -22,5 +30,28 @@ app.get('/api/health', async (c) => {
   });
 });
 
+app.route('/api/auth/google', googleSignIn);
+
+app.get('/api/session', async (c) => {
+  const user = await readSession(c);
+  if (user === 'ended') {
+    return c.json(
+      { error: { code: 'SESSION_ENDED', message: 'This Session is no longer accepted' } },
+      401,
+    );
+  }
+  return c.json<SessionAnswer>({ user });
+});
+
+app.delete('/api/session', async (c) => {
+  await endSession(c);
+  return c.body(null, 204);
+});
+
 // Only /api/* reaches the Worker; static assets answer every other path (cloudflare.config.ts).
 app.notFound((c) => c.json({ error: { code: 'NOT_FOUND', message: 'No such API route' } }, 404));
+
+app.onError((error, c) => {
+  console.error('Unhandled error', error);
+  return c.json({ error: { code: 'INTERNAL', message: 'Unexpected server error' } }, 500);
+});

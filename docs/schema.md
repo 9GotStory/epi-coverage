@@ -6,6 +6,8 @@
 
 ## 1. `Users` (จัดการผู้ใช้งาน)
 
+_ใน D1 คือตาราง `users` (`migrations/0002_create_users_sessions_audit_logs.sql`) คอลัมน์เดียวกันทุกคอลัมน์ `google_id` ไม่ซ้ำ `role` และ `status` ไม่มี CHECK เพราะค่านอกเซตต้องยังอ่านและแก้ได้ (`features.md` §1) การเข้าสู่ระบบใช้ตารางนี้ หน้าจัดการผู้ใช้ยังใช้ชีต_
+
 | Column       | Type     | Description                                                                                                                   |
 | :----------- | :------- | :---------------------------------------------------------------------------------------------------------------------------- |
 | `id`         | String   | รหัสอ้างอิงผู้ใช้ (UUID) เซิร์ฟเวอร์สร้างตอนลงทะเบียน ไม่รับจาก client เซสชันอ้างถึงผู้ใช้ด้วยค่านี้ จึงต้องไม่ซ้ำกัน                                     |
@@ -93,6 +95,8 @@ _หมายเหตุ: มี migration สร้างตารางนี
 
 ## 6. `audit_logs` (บันทึกการทำงาน)
 
+_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused` และ `create_user` ของ superadmin คนแรกลงตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
+
 | Column      | Type     | Description                                                                                                                                      |
 | :---------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `log_id`    | String   | รหัสอ้างอิง (UUID)                                                                                                                                  |
@@ -112,15 +116,18 @@ _หมายเหตุ: มี migration สร้างตารางนี
 
 ## 8. `sessions` (จัดการเซสชันการเข้าสู่ระบบ)
 
-| Column       | Type     | Description                                                                                                                                                                                                                                    |
-| :----------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session_id` | String   | รหัสเซสชัน (UUID)                                                                                                                                                                                                                                |
-| `user_id`    | String   | รหัสผู้ใช้ (Foreign Key เชื่อมโยงกับ `id` ในตาราง `Users`)                                                                                                                                                                                            |
-| `token`      | String   | SHA-256 hex digest ของ Google access token ที่ใช้ล็อกอิน (เก็บเพื่อสอบทานเท่านั้น) — ไม่มี credential ที่ใช้งานได้ถูกเก็บในชีต การยืนยันตัวตนใช้ `session_id` ไม่ได้ใช้คอลัมน์นี้ แถวเดิมที่เคยเก็บ token ดิบเยียวยาครั้งเดียวหลัง deploy ด้วย `migrateSessionsTokenDigest` (GAS editor) |
-| `ip_address` | String   | หมายเลข IP ของผู้ใช้งาน                                                                                                                                                                                                                           |
-| `user_agent` | String   | ข้อมูลเบราว์เซอร์และอุปกรณ์ (User Agent)                                                                                                                                                                                                             |
-| `expires_at` | DateTime | วันเวลาที่เซสชันหมดอายุ                                                                                                                                                                                                                             |
-| `created_at` | DateTime | วันเวลาที่สร้างเซสชัน                                                                                                                                                                                                                               |
+ตารางใน D1 (`migrations/0002_create_users_sessions_audit_logs.sql`, [ADR-0017](adr/0017-google-sign-in-and-cookie-session.md)) ไม่ย้ายข้อมูลจากชีตเดิม
+
+| Column       | Type     | Description                                                  |
+| :----------- | :------- | :----------------------------------------------------------- |
+| `id_hash`    | Text     | SHA-256 hex ของรหัสเซสชันใน cookie (Primary Key) รหัสจริงไม่ถูกเก็บ |
+| `user_id`    | Text     | รหัสผู้ใช้ (Foreign Key ไปที่ `users.id`)                          |
+| `created_at` | DateTime | เวลาที่เข้าสู่ระบบ (ISO 8601 UTC)                                 |
+| `expires_at` | DateTime | 24 ชั่วโมงหลัง `created_at` แถวที่หมดอายุถูกลบเมื่อมีคนเข้าสู่ระบบครั้งถัดไป |
+
+ไม่มีคอลัมน์ใดเก็บ Google token หรือ digest ของ token IP และ User-Agent ของการเข้าสู่ระบบอยู่ใน `audit_logs`
+
+**ชีต `sessions` ของ Pages + GAS เดิม (จนกว่าจะถูกลบ):** `session_id` (UUID), `user_id`, `token`, `ip_address`, `user_agent`, `expires_at`, `created_at` การยืนยันตัวตนใช้ `session_id` ส่วน `token` เก็บเฉพาะ SHA-256 hex digest ของ Google access token เพื่อสอบทาน ห้ามเก็บ token ดิบ แถวเก่าที่มี token ดิบเยียวยาครั้งเดียวด้วย `migrateSessionsTokenDigest` (GAS editor)
 
 ## 9. `vaccine_rules` — การตั้งค่าตรวจวันที่
 
