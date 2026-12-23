@@ -28,6 +28,7 @@ import {
 import { useVaccineRules } from '../../../shared/hooks/useVaccineRules';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { toast } from 'sonner';
 import { RuleEditModal } from './RuleEditModal';
 import {
@@ -175,8 +176,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการสร้างกฎ');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการสร้างกฎ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการสร้างกฎ'));
     } finally {
       setIsProcessing(false);
     }
@@ -201,8 +202,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น'));
     } finally {
       setIsProcessing(false);
     }
@@ -218,8 +219,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการคัดลอกกฎ');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการคัดลอกกฎ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการคัดลอกกฎ'));
     } finally {
       setIsProcessing(false);
     }
@@ -276,9 +277,9 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.info('อายุเป้าหมายทุกเกณฑ์ถูกตั้งค่าไว้ตรงกับค่าเริ่มต้นอยู่แล้ว');
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      toast.error('ดึงค่าเริ่มต้นอายุเป้าหมายไม่สำเร็จ: ' + (err.message || 'Unknown error'));
+      toast.error('ดึงค่าเริ่มต้นอายุเป้าหมายไม่สำเร็จ: ' + errorMessage(err, 'Unknown error'));
     } finally {
       setIsProcessing(false);
     }
@@ -318,8 +319,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.info('คู่เข็มตรวจวันที่ทุกเกณฑ์ตรงกับค่าเริ่มต้นอยู่แล้ว');
       }
-    } catch (err: any) {
-      toast.error('แนะนำคู่เข็มไม่สำเร็จ: ' + (err.message || 'Unknown error'));
+    } catch (err) {
+      toast.error('แนะนำคู่เข็มไม่สำเร็จ: ' + errorMessage(err, 'Unknown error'));
     } finally {
       setIsProcessing(false);
     }
@@ -350,8 +351,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการบันทึก');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการบันทึก');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการบันทึก'));
     } finally {
       setIsProcessing(false);
     }

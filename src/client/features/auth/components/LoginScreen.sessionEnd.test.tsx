@@ -22,9 +22,13 @@ vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
 
 const SESSION_END_NOTICE = 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
 
-const google = vi.hoisted(() => ({ options: undefined as any }));
+type GoogleLoginOptions = {
+  onSuccess: (token: { access_token: string }) => Promise<void>;
+  onError: (error: { error: string }) => void;
+};
+const google = vi.hoisted(() => ({ options: {} as GoogleLoginOptions }));
 vi.mock('@react-oauth/google', () => ({
-  useGoogleLogin: (options: any) => {
+  useGoogleLogin: (options: GoogleLoginOptions) => {
     google.options = options;
     return () => {};
   },

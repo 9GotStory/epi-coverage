@@ -26,7 +26,7 @@ it('a superadmin promoting a row whose stored status is not an Approval Status s
   renderAdminDashboardAs('superadmin', [userWithStoredStatus('broken', 'admin')]);
   // Only this file expects an update: the harness still refuses any other action
   const harnessApi = vi.mocked(fetchApi).getMockImplementation()!;
-  vi.mocked(fetchApi).mockImplementation(async (action: string, payload?: unknown) =>
+  vi.mocked(fetchApi).mockImplementation(async (action: string, payload?: object) =>
     action === 'updateUserStatus' ? { data: { success: true } } : harnessApi(action, payload),
   );
 

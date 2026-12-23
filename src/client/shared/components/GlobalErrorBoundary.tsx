@@ -45,7 +45,7 @@ export function GlobalErrorBoundary({ children }: { children: React.ReactNode })
 }
 
 export function RouteErrorBoundary() {
-  const error = useRouteError() as any;
+  const error = useRouteError() as { message?: string } | undefined;
   const message = isRouteErrorResponse(error)
     ? error.statusText
     : error?.message || 'Unknown error';

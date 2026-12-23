@@ -20,7 +20,7 @@ export async function signInAs(page: Page, user: Record<string, unknown>) {
   );
 }
 
-export type MockHandlers = Record<string, (payload: Record<string, any>) => unknown>;
+export type MockHandlers = Record<string, (payload: Record<string, unknown>) => unknown>;
 
 /** ดักทุก call ไปยัง synthetic GAS endpoint (https://e2e-mock.invalid/exec) แล้วตอบด้วย fixture */
 export async function mockGasApi(page: Page, handlers: MockHandlers) {
@@ -28,7 +28,7 @@ export async function mockGasApi(page: Page, handlers: MockHandlers) {
   await page.route(SYNTHETIC_GAS_URL_PATTERN, (route) => {
     const url = new URL(route.request().url());
     let action = url.searchParams.get('action') || '';
-    let payload: Record<string, any> = {};
+    let payload: Record<string, unknown> = {};
     const body = route.request().postData();
     if (body) {
       try {
@@ -36,7 +36,7 @@ export async function mockGasApi(page: Page, handlers: MockHandlers) {
       } catch {
         /* ไม่ใช่ JSON — ใช้ query เพียงอย่างเดียว */
       }
-      action = action || payload.action || '';
+      action = action || String(payload.action ?? '');
     }
     seenActions.push(action);
     const handler = handlers[action];

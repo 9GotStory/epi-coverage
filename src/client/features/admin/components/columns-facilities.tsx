@@ -1,4 +1,4 @@
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, TableMeta } from '@tanstack/react-table';
 import { Badge } from '../../../shared/components/ui/badge';
 import { Switch } from '../../../shared/components/ui/switch';
 import { useState } from 'react';
@@ -56,12 +56,12 @@ export const facilityColumns: ColumnDef<Facility>[] = [
     cell: ({ row, table }) => {
       const fac = row.original;
       const meta = table.options.meta;
-      return <FacilityCellActions fac={fac} meta={meta as any} />;
+      return <FacilityCellActions fac={fac} meta={meta} />;
     },
   },
 ];
 
-const FacilityCellActions = ({ fac, meta }: { fac: Facility; meta: any }) => {
+const FacilityCellActions = ({ fac, meta }: { fac: Facility; meta?: TableMeta<Facility> }) => {
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const isActive = String(fac.is_active).toUpperCase() === 'TRUE';
 

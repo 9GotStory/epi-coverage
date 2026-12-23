@@ -2,6 +2,7 @@ import { getRuleDateChecks } from '../../../shared/utils/vaccine/dateWarnings';
 import { buildDoseLabeler } from '../../../shared/utils/vaccine/rulePresentation';
 import { beInputToIso, isoToBeInput } from '../../../shared/utils/vaccine/birthWindow';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -235,8 +236,8 @@ export function RuleEditModal({
       form.setValue('date_checks.same_day_pairs', suggestion.same_day_pairs, { shouldDirty: true });
       form.setValue('date_checks.ordered_pairs', suggestion.ordered_pairs, { shouldDirty: true });
       toast.success('เติมคู่เข็มตามค่าเริ่มต้นแล้ว กรุณาตรวจทานก่อนบันทึก');
-    } catch (err: any) {
-      toast.error(err.message || 'แนะนำคู่เข็มไม่สำเร็จ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'แนะนำคู่เข็มไม่สำเร็จ'));
     } finally {
       setSuggesting(false);
     }

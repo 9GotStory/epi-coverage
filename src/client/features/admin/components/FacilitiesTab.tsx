@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { DataTable } from './data-table';
 import { facilityColumns } from './columns-facilities';
@@ -45,8 +46,8 @@ export function FacilitiesTab() {
       if (res.data) {
         setFacilities(res.data);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load facilities');
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to load facilities'));
     } finally {
       setIsLoading(false);
     }
@@ -69,8 +70,8 @@ export function FacilitiesTab() {
       } else {
         toast.error(res.data?.error || 'ไม่สามารถอัปเดตสถานบริการได้');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการอัปเดตสถานบริการ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการอัปเดตสถานบริการ'));
     }
   };
 
@@ -97,8 +98,8 @@ export function FacilitiesTab() {
       } else {
         toast.error(res.data?.error || 'ไม่สามารถเพิ่มสถานบริการได้');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการเพิ่มสถานบริการ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการเพิ่มสถานบริการ'));
     } finally {
       setIsSubmitting(false);
     }
@@ -168,7 +169,7 @@ export function FacilitiesTab() {
 
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
         <DataTable
-          columns={facilityColumns as any}
+          columns={facilityColumns}
           data={facilities}
           isLoading={isLoading}
           searchKey="hosname"

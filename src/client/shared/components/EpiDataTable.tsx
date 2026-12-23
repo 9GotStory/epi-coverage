@@ -7,7 +7,7 @@ import { EmptyState } from './EmptyState';
 
 interface EpiDataTableProps<TData> {
   data: TData[];
-  columns: ColumnDef<TData, any>[];
+  columns: ColumnDef<TData, unknown>[];
 }
 
 export function EpiDataTable<TData>({ data, columns }: EpiDataTableProps<TData>) {

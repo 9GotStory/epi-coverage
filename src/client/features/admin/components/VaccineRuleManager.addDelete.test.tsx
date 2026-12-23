@@ -70,12 +70,20 @@ const peers = [
 // The backend default map (TARGET_AGE_MONTHS_BY_FIELD) answers through suggestRuleTargetAges; a stand-in for the columns used here.
 const suggestedAge: Record<string, number> = { hbv4_date: 4, hbv3_date: 6 };
 
+type SavedBatch = {
+  fiscalYear: number;
+  ageGroup: string;
+  rules: VaccineRule[];
+  deleted_rule_ids: string[];
+};
+
 const mockApi = () => {
-  vi.mocked(fetchApi).mockImplementation(async (action: string, body?: any) => {
+  vi.mocked(fetchApi).mockImplementation(async (action: string, body?: object) => {
+    const { rules } = (body ?? {}) as SavedBatch;
     if (action === 'suggestRuleTargetAges') {
       return {
         data: {
-          suggestions: body.rules.map((r: VaccineRule) => ({
+          suggestions: rules.map((r) => ({
             rule_id: r.rule_id,
             target_age_months:
               r.required_fields.map((f) => suggestedAge[f]).find((age) => age !== undefined) ??
@@ -84,8 +92,7 @@ const mockApi = () => {
         },
       };
     }
-    if (action === 'batchSaveRules')
-      return { data: { success: true, saved_count: body.rules.length } };
+    if (action === 'batchSaveRules') return { data: { success: true, saved_count: rules.length } };
     throw new Error(`unexpected ${action}`);
   });
 };
@@ -256,7 +263,7 @@ describe('Issue #148 — an unsaved addition', () => {
       );
       const body = vi
         .mocked(fetchApi)
-        .mock.calls.find(([action]) => action === 'batchSaveRules')![1] as any;
+        .mock.calls.find(([action]) => action === 'batchSaveRules')![1] as SavedBatch;
       expect(body.rules.map((r: VaccineRule) => r.rule_id)).toEqual(['hbv1']);
       expect(body.deleted_rule_ids).toEqual(['dtp1']);
     },
@@ -313,7 +320,7 @@ describe('Issue #148 — review and Batch Save', () => {
       );
       const body = vi
         .mocked(fetchApi)
-        .mock.calls.find(([action]) => action === 'batchSaveRules')![1] as any;
+        .mock.calls.find(([action]) => action === 'batchSaveRules')![1] as SavedBatch;
       expect(body.fiscalYear).toBe(fiscalYear);
       expect(body.ageGroup).toBe('1yr');
       expect(body.deleted_rule_ids).toEqual(['dtp1']);

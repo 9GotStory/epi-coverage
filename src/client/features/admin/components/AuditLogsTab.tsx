@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { DataTable } from './data-table';
 import { auditColumns } from './columns-audit';
 import { ScrollText } from 'lucide-react';
@@ -18,8 +19,8 @@ export function AuditLogsTab() {
       if (res.data) {
         setLogs(res.data);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load audit logs');
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to load audit logs'));
     } finally {
       setIsLoading(false);
     }

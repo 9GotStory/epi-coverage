@@ -7,7 +7,7 @@ import {
   getFilteredRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import type { ColumnDef, SortingState, ColumnFiltersState } from '@tanstack/react-table';
+import type { ColumnDef, SortingState, ColumnFiltersState, TableMeta } from '@tanstack/react-table';
 
 import {
   Table,
@@ -24,7 +24,7 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   isLoading: boolean;
-  meta: any;
+  meta: TableMeta<TData>;
   searchKey?: string;
   searchPlaceholder?: string;
 }

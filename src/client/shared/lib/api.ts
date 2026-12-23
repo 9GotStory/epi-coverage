@@ -31,14 +31,14 @@ export class ServerAnswerError extends Error {
   }
 }
 
-export async function fetchApi(action: string, payload: any = {}) {
+export async function fetchApi(action: string, payload: object = {}) {
   if (!GAS_URL) {
     throw new Error('VITE_GAS_API_URL is missing in .env');
   }
 
   // ดึง Token จาก LocalStorage อัตโนมัติ (เพื่อความปลอดภัย)
   const token = localStorage.getItem('token');
-  const securePayload = { action, ...payload };
+  const securePayload: Record<string, unknown> = { action, ...payload };
 
   if (token) {
     securePayload.auth_token = token;

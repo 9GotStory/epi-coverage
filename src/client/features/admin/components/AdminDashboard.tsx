@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { DataTable } from './data-table';
 import { columns, type UserRow, type UserRowChange } from './columns';
@@ -38,8 +39,8 @@ export function AdminDashboard() {
       } else {
         toast.error(res.data?.error || 'ไม่สามารถอัปเดตผู้ใช้งานได้');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการอัปเดต');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการอัปเดต'));
     } finally {
       setIsUpdating(null);
     }
@@ -60,8 +61,8 @@ export function AdminDashboard() {
       if (facRes.data) {
         setFacilities(facRes.data);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load users');
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to load users'));
     } finally {
       setIsLoading(false);
     }
@@ -81,8 +82,8 @@ export function AdminDashboard() {
       } else {
         toast.error(res.data?.error || 'ไม่สามารถย้ายสังกัดผู้ใช้งานได้');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการย้ายสังกัด');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการย้ายสังกัด'));
     } finally {
       setIsUpdating(null);
     }

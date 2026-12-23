@@ -8,7 +8,7 @@ interface UseEpiDataResult {
   isLoading: boolean;
   error: string | null;
   asOfDate: string | null;
-  refetch: () => Promise<any>;
+  refetch: () => Promise<unknown>;
 }
 
 export function useEpiData(
@@ -34,7 +34,7 @@ export function useEpiData(
       // Double check active filter just in case — fail closed เหมือน backend (Issue #80):
       // เฉพาะ TRUE ชัด ๆ เท่านั้นที่ active
       const activeRecords = records.filter(
-        (r: any) => String(r.is_active).toUpperCase() === 'TRUE',
+        (r: EpiRecord) => String(r.is_active).toUpperCase() === 'TRUE',
       );
 
       // As-of date ของข้อมูล — ใช้ endpoint สำหรับผู้ใช้ทุกสถานะ (Issue #80)

@@ -22,9 +22,12 @@ import { FirstTimeSetup } from './FirstTimeSetup';
 
 vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
 
-const google = vi.hoisted(() => ({ options: undefined as any }));
+type GoogleLoginOptions = {
+  onSuccess: (token: { access_token: string }) => Promise<void>;
+};
+const google = vi.hoisted(() => ({ options: {} as GoogleLoginOptions }));
 vi.mock('@react-oauth/google', () => ({
-  useGoogleLogin: (options: any) => {
+  useGoogleLogin: (options: GoogleLoginOptions) => {
     google.options = options;
     return () => {};
   },

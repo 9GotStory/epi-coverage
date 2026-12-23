@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { clearRegistrationToken, heldRegistrationToken } from '../registrationToken';
 
 import { useAuth } from '../../../shared/contexts/AuthContext';
@@ -56,8 +57,8 @@ export function FirstTimeSetup() {
       } else {
         throw new Error(res.data?.error || 'Failed to create account');
       }
-    } catch (err: any) {
-      setError(err.message || 'An error occurred.');
+    } catch (err) {
+      setError(errorMessage(err, 'An error occurred.'));
     } finally {
       setIsLoading(false);
     }

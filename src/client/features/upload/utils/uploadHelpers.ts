@@ -11,7 +11,7 @@ const toGregorianYear = (year: number): number => (year >= 2400 ? year - 543 : y
 
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
-export const parseDate = (val: any): string | null => {
+export const parseDate = (val: unknown): string | null => {
   if (!val) return null;
   if (typeof val === 'string' && val.match(/^\d{4}-\d{2}-\d{2}$/)) {
     const year = toGregorianYear(parseInt(val.slice(0, 4), 10));
@@ -47,9 +47,9 @@ export const parseDate = (val: any): string | null => {
   return null;
 };
 
-export const cleanData = (data: any[]): any[] => {
+export const cleanData = (data: Record<string, unknown>[]): Record<string, unknown>[] => {
   return data.map((row) => {
-    const cleanRow: any = {};
+    const cleanRow: Record<string, unknown> = {};
     Object.keys(row).forEach((key) => {
       let val = row[key];
       if (typeof val === 'string') val = val.trim();
@@ -80,19 +80,20 @@ export const cleanData = (data: any[]): any[] => {
           normalizedKey.endsWith('_hospcode') ||
           normalizedKey.endsWith('_input_hosp'))
       ) {
-        val = String(val).trim();
+        let text = String(val).trim();
 
         // Preserve leading zeros in case Excel parsed them as pure numbers
         if (
           (normalizedKey === 'hoscode' ||
             normalizedKey.endsWith('_hospcode') ||
             normalizedKey.endsWith('_input_hosp')) &&
-          /^\d+$/.test(val)
+          /^\d+$/.test(text)
         ) {
-          val = val.padStart(5, '0');
+          text = text.padStart(5, '0');
         } else if (normalizedKey === 'cid') {
-          val = val.padStart(13, '0');
+          text = text.padStart(13, '0');
         }
+        val = text;
       }
 
       // Parse dates

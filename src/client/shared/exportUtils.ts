@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import autoTable, { type Styles } from 'jspdf-autotable';
 import { SARABUN_REGULAR_B64 } from './SarabunFont';
 
 import { toast } from 'sonner';
@@ -11,7 +11,11 @@ import { toast } from 'sonner';
  * @param filename Name of the file without extension (e.g. 'report')
  * @param sheetName Name of the sheet inside excel
  */
-export function exportToExcel(data: any[], filename: string, sheetName: string = 'Sheet1') {
+export function exportToExcel(
+  data: Record<string, unknown>[],
+  filename: string,
+  sheetName: string = 'Sheet1',
+) {
   if (data.length === 0) {
     toast.warning('ไม่มีข้อมูลสำหรับ Export');
     return;
@@ -48,7 +52,7 @@ export function exportToExcel(data: any[], filename: string, sheetName: string =
  * @param filename Name of the file without extension
  * @param title Title of the document to appear at the top
  */
-export function exportToPdf(data: any[], filename: string, title: string) {
+export function exportToPdf(data: Record<string, unknown>[], filename: string, title: string) {
   if (data.length === 0) {
     toast.warning('ไม่มีข้อมูลสำหรับ Export');
     return;
@@ -72,7 +76,7 @@ export function exportToPdf(data: any[], filename: string, title: string) {
   const headers = Object.keys(data[0]);
 
   // Create dynamic column styles based on header name
-  const columnStyles: { [key: number]: any } = {};
+  const columnStyles: { [key: number]: Partial<Styles> } = {};
   headers.forEach((header, index) => {
     if (header === 'วันเกิด') {
       columnStyles[index] = { cellWidth: 35 }; // Wider width to fit the age string neatly

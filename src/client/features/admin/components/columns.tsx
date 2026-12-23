@@ -46,7 +46,8 @@ export type UserRowChange = { status: UserStatus } | { role: UserRole };
 
 // We extend the TableMeta interface in a global declaration to have strong typing for our custom meta
 declare module '@tanstack/react-table' {
-  interface TableMeta<TData extends unknown> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- merging requires the library's own type parameter
+  interface TableMeta<TData> {
     currentUserId?: string;
     currentUserRole?: UserRole;
     isUpdating?: string | null;
@@ -301,8 +302,8 @@ const UserCellActions = ({
                 </SelectTrigger>
                 <SelectContent>
                   {meta?.facilities
-                    ?.filter((f: any) => f.is_active)
-                    .map((fac: any) => (
+                    ?.filter((f) => f.is_active)
+                    .map((fac) => (
                       <SelectItem key={fac.hoscode} value={fac.hoscode}>
                         [{fac.hoscode}] {fac.hosname}
                       </SelectItem>

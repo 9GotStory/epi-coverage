@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useGoogleLogin, type TokenResponse } from '@react-oauth/google';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { clearRegistrationToken, holdRegistrationToken } from '../registrationToken';
 
 // Issue #159: one message for every Session End, whatever its cause (CONTEXT.md §51)
@@ -53,8 +54,8 @@ export function LoginScreen() {
         } else {
           setError(res.data?.error || 'Login failed from server.');
         }
-      } catch (err: any) {
-        setError(err.message || 'Login failed. Please try again.');
+      } catch (err) {
+        setError(errorMessage(err, 'Login failed. Please try again.'));
       } finally {
         setIsLoading(false);
       }

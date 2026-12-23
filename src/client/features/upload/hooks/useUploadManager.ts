@@ -5,6 +5,7 @@ import { parseHdcFile } from '../utils/parseHdcFile';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 import { fetchApi, ServerAnswerError, LOST_RESPONSE_MESSAGE } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { calcGroupSummary } from '../../../shared/utils/dashboardLogic';
 
 import {
@@ -83,7 +84,7 @@ async function writeTableSummaries(targetTable: TargetTable, fiscalYear: string)
 
   for (const q of [1, 2, 3, 4] as const) {
     const { start, end } = getBirthDateRangeForQuarter(Number(fiscalYear), q, targetAge);
-    const quarterData = fullData.filter((record: any) => {
+    const quarterData = fullData.filter((record: EpiRecord) => {
       if (!record.birth) return false;
       const bDate = new Date(record.birth);
       return bDate >= start && bDate <= end;
@@ -276,6 +277,26 @@ async function isBatchFinalized(
   }
 }
 
+/** The columns of a parsed, validated row that the preview table shows. */
+type PreviewRow = {
+  birth: string;
+  sex?: string | number;
+} & Partial<
+  Record<
+    | 'hoscode'
+    | 'hospcode'
+    | 'hosp'
+    | 'pid'
+    | 'cid'
+    | 'name'
+    | 'lname'
+    | 'result'
+    | 'addr'
+    | 'check_typearea',
+    string
+  >
+>;
+
 /** Record Identity (CONTEXT.md §3): the only fields sent to preflight. */
 const RECORD_IDENTITY_FIELDS = ['hoscode', 'pid', 'cid', 'sex', 'birth', 'check_vhid'] as const;
 const recordIdentityOf = (row: Record<string, unknown>) =>
@@ -291,7 +312,7 @@ export function useUploadManager() {
   const [importMode, setImportMode] = useState<'merge' | 'sync'>('merge');
   const [sourceColumns, setSourceColumns] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
-  const [previewData, setPreviewData] = useState<any[]>([]);
+  const [previewData, setPreviewData] = useState<PreviewRow[]>([]);
   const [totalRows, setTotalRows] = useState(0);
   // Issue #136: no default — a preselected current year caused a wrong-year import; the admin must choose.
   const [fiscalYear, setFiscalYear] = useState<string>('');
@@ -317,7 +338,7 @@ export function useUploadManager() {
   // The parsed rows and the scope they were preflighted for; the import uses exactly these.
   const pendingRef = useRef<{
     batchId: string;
-    rows: any[];
+    rows: Record<string, unknown>[];
     fiscalYear: string;
     targetTable: TargetTable;
     importMode: 'merge' | 'sync';
@@ -350,13 +371,13 @@ export function useUploadManager() {
         );
         setSourceColumns(columns);
         setTotalRows(cleaned.length);
-        setPreviewData(cleaned.slice(0, 10)); // Show 10 rows
+        setPreviewData(cleaned.slice(0, 10) as PreviewRow[]); // Show 10 rows
         setStatus('idle');
-      } catch (err: any) {
+      } catch (err) {
         console.error(err);
         setStatus('error');
         setFile(null); // Reset file if validation fails
-        setErrorMsg(err.message || 'ไม่สามารถอ่านไฟล์ Excel ได้ โปรดตรวจสอบรูปแบบไฟล์');
+        setErrorMsg(errorMessage(err, 'ไม่สามารถอ่านไฟล์ Excel ได้ โปรดตรวจสอบรูปแบบไฟล์'));
       }
     },
     [targetTable, isUploading],
@@ -391,10 +412,10 @@ export function useUploadManager() {
       pendingRef.current = { batchId, rows, fiscalYear, targetTable, importMode };
       setPreflight(payload as ImportPreflight);
       setStatus('confirming');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setStatus('error');
-      setErrorMsg(err.message || 'ตรวจสอบไฟล์ก่อนนำเข้าไม่สำเร็จ');
+      setErrorMsg(errorMessage(err, 'ตรวจสอบไฟล์ก่อนนำเข้าไม่สำเร็จ'));
     } finally {
       setIsUploading(false);
     }
@@ -422,12 +443,12 @@ export function useUploadManager() {
           });
           if (res.data?.error || res.data?.success === false)
             throw new Error(res.data?.error || 'ยืนยันไม่สำเร็จ');
-        } catch (err: any) {
+        } catch (err) {
           console.error(err);
           setErrorMsg(
-            err.message === 'Typed number does not match.'
+            errorMessage(err, '') === 'Typed number does not match.'
               ? 'ตัวเลขยืนยันไม่ตรงกับจำนวนที่ระบบคำนวณ กรุณาตรวจสอบแล้วพิมพ์ใหม่'
-              : `ยืนยันไม่สำเร็จ: ${err.message || 'เกิดข้อผิดพลาด'}`,
+              : `ยืนยันไม่สำเร็จ: ${errorMessage(err, 'เกิดข้อผิดพลาด')}`,
           );
           setIsUploading(false);
           return;
@@ -516,10 +537,10 @@ export function useUploadManager() {
         queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
         queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
         queryClient.invalidateQueries({ queryKey: ['epiData'] });
-      } catch (err: any) {
+      } catch (err) {
         console.error(err);
         setStatus('error');
-        setErrorMsg(err.message || 'เกิดข้อผิดพลาดระหว่างการนำเข้าข้อมูล');
+        setErrorMsg(errorMessage(err, 'เกิดข้อผิดพลาดระหว่างการนำเข้าข้อมูล'));
       } finally {
         queryClient.invalidateQueries({ queryKey: ['epiData'] });
         pendingRef.current = null;
@@ -566,9 +587,9 @@ export function useUploadManager() {
       } else {
         toast.success('ประมวลผล Dashboard สำหรับทุกกลุ่มอายุเรียบร้อยแล้ว!');
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error(error);
-      toast.error('เกิดข้อผิดพลาดในการประมวลผล: ' + (error.message || 'Unknown error'));
+      toast.error('เกิดข้อผิดพลาดในการประมวลผล: ' + errorMessage(error, 'Unknown error'));
     } finally {
       if (!wroteNothing) {
         // Invalidate relevant queries to force dashboard and rules refresh
@@ -594,10 +615,10 @@ export function useUploadManager() {
       if (!payload || payload.error || payload.success === false)
         throw new Error(payload?.error || 'เกิดข้อผิดพลาด');
       if (request === undoRequestRef.current) setUndoPreview(payload as ImportUndoPreview);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       if (request === undoRequestRef.current)
-        setUndoError(`ตรวจสอบการนำเข้าล่าสุดไม่สำเร็จ: ${err.message || 'เกิดข้อผิดพลาด'}`);
+        setUndoError(`ตรวจสอบการนำเข้าล่าสุดไม่สำเร็จ: ${errorMessage(err, 'เกิดข้อผิดพลาด')}`);
     }
   }, []);
 
@@ -673,9 +694,9 @@ export function useUploadManager() {
       queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
       queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
       queryClient.invalidateQueries({ queryKey: ['epiData'] });
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setUndoError(`ย้อนการนำเข้าไม่สำเร็จ: ${err.message || 'เกิดข้อผิดพลาด'}`);
+      setUndoError(`ย้อนการนำเข้าไม่สำเร็จ: ${errorMessage(err, 'เกิดข้อผิดพลาด')}`);
       await loadUndoPreview(preview.targetTable, preview.fiscalYear); // Issue #140: the undo may now be unfinished
       // Issue #217: the answer may be lost after the undo ran, so the summaries and records may have changed.
       queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });

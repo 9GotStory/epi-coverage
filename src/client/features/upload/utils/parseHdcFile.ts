@@ -56,7 +56,7 @@ export async function parseHdcFile(file: File, age?: EpiAge) {
       );
     if (new Set(keys).size !== keys.length) throw new Error('ชื่อคอลัมน์ซ้ำหลังปรับชื่อมาตรฐาน');
   }
-  const cleaned = cleanData(rows) as Record<string, unknown>[];
+  const cleaned = cleanData(rows);
   const seen = new Set<string>();
   for (const [index, row] of cleaned.entries()) {
     const validated = uploadRowSchema.safeParse(row);
