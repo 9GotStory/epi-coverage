@@ -32,6 +32,16 @@ describe('cloudflare.config', () => {
     });
   });
 
+  it.each(['staging', 'prod'])('records the commit a %s build was made from', (mode) => {
+    vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
+    vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);
+    vi.stubEnv('GITHUB_SHA', 'synthetic-commit');
+
+    expect(resolve(mode)).toMatchObject({
+      worker: { env: { COMMIT: { value: 'synthetic-commit' } } },
+    });
+  });
+
   it.each([
     ['staging', 'STAGING_D1_DATABASE_ID'],
     ['prod', 'PROD_D1_DATABASE_ID'],

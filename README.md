@@ -120,11 +120,12 @@ epi-coverage/
 │   ├── src/              # Google Apps Script backend
 │   └── tests/            # Offline node --test unit & contract suites
 │
-├── scripts/              # Offline verification orchestrator & GAS deploy guard tests
+├── scripts/              # Verification orchestrator, GAS deploy guards & provisioning wizard
 │
 ├── docs/
 │   ├── agent-workflow.md # Layer 3 read-on-demand execution & UI workflow playbook
 │   ├── agents/           # Issue tracker, triage label & domain doc metadata
+│   ├── deployment.md     # Staging & production deployment, provisioning wizard
 │   ├── features.md
 │   ├── schema.md
 │   ├── spec.md
@@ -149,6 +150,7 @@ Local development and verification require:
 - Git
 - Node.js 26 Active LTS (`.nvmrc`, `engines.node`: `>=26.0.0 <27.0.0`)
 - pnpm 12 (`engines.pnpm`: `>=12.0.0 <13.0.0`)
+- Bash and `jq` (the provisioning wizard and its tests)
 
 Do not commit credentials, tokens, private health data, or production `.env` files.
 
@@ -184,7 +186,7 @@ pnpm db:migrate:local
 pnpm dev
 ```
 
-`/api/health` reports the environment and whether D1 answers. Build and preview the production output locally with:
+`/api/health` reports the environment, the deployed commit and whether D1 answers. Build and preview the production output locally with:
 
 ```bash
 pnpm build
@@ -276,7 +278,7 @@ pnpm verify
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
 3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
-5. Vitest suite for the client, shared code and configuration (`pnpm test:client`)
+5. Vitest suite for the client, shared code, configuration and provisioning wizard (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
 7. GAS unit & contract tests (`pnpm test:gas`)
 8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)
@@ -344,6 +346,7 @@ EPI Coverage uses explicit documentation ownership to reduce duplicated or confl
 | What does the data mean?                 | `docs/schema.md`                               |
 | How is the system architected?           | `docs/spec.md`                                 |
 | Why was an architecture chosen?          | `docs/adr/`                                    |
+| How is the Worker deployed?              | `docs/deployment.md`                           |
 | How should the UI look?                  | `DESIGN.md`                                    |
 | How must coding agents work?             | `AGENTS.md` (`CLAUDE.md` imports `@AGENTS.md`) |
 | What is the agent workflow & UI overlay? | `docs/agent-workflow.md`                       |

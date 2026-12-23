@@ -3,7 +3,12 @@ import { bindings, defineConfig } from 'cf/config';
 // A dummy id, so no local build can reach a real database.
 const LOCAL_D1_ID = '00000000-0000-4000-8000-000000000000';
 
-function worker(name: string, appEnv: 'local' | 'staging' | 'production', databaseId: string) {
+function worker(
+  name: string,
+  appEnv: 'local' | 'staging' | 'production',
+  databaseId: string,
+  commit: string,
+) {
   return {
     worker: {
       name,
@@ -17,6 +22,7 @@ function worker(name: string, appEnv: 'local' | 'staging' | 'production', databa
       },
       env: {
         APP_ENV: bindings.text(appEnv),
+        COMMIT: bindings.text(commit),
         DB: bindings.d1({ name, id: databaseId }),
       },
     },
@@ -31,17 +37,30 @@ function databaseIdFrom(variable: string) {
 }
 
 export default defineConfig(({ mode }) => {
+  // GitHub Actions sets this. /api/health reports it, so a deployment can prove it is live.
+  const commit = process.env.GITHUB_SHA ?? 'unknown';
+
   switch (mode) {
     case 'staging':
-      return worker('epi-coverage-staging', 'staging', databaseIdFrom('STAGING_D1_DATABASE_ID'));
+      return worker(
+        'epi-coverage-staging',
+        'staging',
+        databaseIdFrom('STAGING_D1_DATABASE_ID'),
+        commit,
+      );
     // Named `prod` because Vite builds default to `production`, which must stay local.
     case 'prod':
-      return worker('epi-coverage-production', 'production', databaseIdFrom('PROD_D1_DATABASE_ID'));
+      return worker(
+        'epi-coverage-production',
+        'production',
+        databaseIdFrom('PROD_D1_DATABASE_ID'),
+        commit,
+      );
     case undefined: // cf workers types
     case 'development': // vite dev
     case 'production': // vite build without --mode
     case 'test': // vitest
-      return worker('epi-coverage-local', 'local', LOCAL_D1_ID);
+      return worker('epi-coverage-local', 'local', LOCAL_D1_ID, 'local');
     default:
       throw new Error(`Unknown mode "${mode}". Use "staging" or "prod", or no --mode for local.`);
   }

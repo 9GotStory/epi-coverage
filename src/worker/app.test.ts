@@ -8,12 +8,17 @@ afterEach(() => {
 });
 
 describe('GET /api/health', () => {
-  it('reports the environment and that D1 answers', async () => {
+  it('reports the environment, the deployed commit and that D1 answers', async () => {
     const response = await app.request('/api/health', {}, env);
 
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ status: 'ok', environment: 'local', database: 'connected' });
+    expect(body).toEqual({
+      status: 'ok',
+      environment: 'local',
+      commit: 'local',
+      database: 'connected',
+    });
     expect(healthStatusSchema.safeParse(body).success).toBe(true);
   });
 

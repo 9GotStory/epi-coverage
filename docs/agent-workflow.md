@@ -79,6 +79,8 @@ Strictly separate **Governance / Documentation / CI changes** from **Production 
 - **GAS Backend Deployment:**
   - Never deploy the GAS backend for Governance-only, documentation, or CI changes.
   - Production GAS releases require explicit PO authorization, green Verification Gates, a diff of remote GAS code against the last deployed commit, and deployment to the **existing** `DEPLOYMENT_ID` via `backend/deploy.sh` (using untracked `backend/deploy.config.sh`).
+- **Cloudflare Worker Deployment:**
+  - Follow [deployment.md](deployment.md). Starting a production deployment requires explicit PO authorization.
 - **Cloudflare Pages Deployment:**
   - Inspect Cloudflare Pages configuration read-only (host and branch integration) and obtain **explicit PO Approval** before changing Cloudflare Pages configuration or pushing/merging changes that could trigger a Cloudflare Pages production deployment.
 
