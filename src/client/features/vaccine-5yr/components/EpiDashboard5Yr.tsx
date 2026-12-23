@@ -20,7 +20,7 @@ export function EpiDashboard5Yr() {
   const currentYear = getCurrentFiscalYear();
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const { years: availableFiscalYears } = useAvailableYears();
-  // A selected year with no data falls back to the latest available year.
+  // A selected year that is not available falls back to the latest one that is.
   const fiscalYear =
     availableFiscalYears.length > 0 && !availableFiscalYears.includes(selectedYear)
       ? availableFiscalYears[0]
