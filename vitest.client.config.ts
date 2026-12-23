@@ -17,6 +17,7 @@ export default defineConfig({
       'src/shared/**/*.test.ts',
       'e2e/**/*.test.ts',
       'cloudflare.config.test.ts',
+      'scripts/**/*.test.ts',
     ],
   },
 });

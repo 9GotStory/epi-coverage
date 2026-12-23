@@ -1,0 +1,77 @@
+name: Deploy Staging
+
+# Deploys every merge to `main` to staging.
+# Does nothing until the repository variable ENABLE_CLOUDFLARE_DEPLOY is `true`. See docs/deployment.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verification Gate
+    if: vars.ENABLE_CLOUDFLARE_DEPLOY == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to staging
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: ${{ vars.APP_URL }}
+    env:
+      CF_SEND_TELEMETRY: 'false'
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Only main is deployed to staging."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build --mode staging
+        env:
+          STAGING_D1_DATABASE_ID: ${{ secrets.STAGING_D1_DATABASE_ID }}
+
+      - name: Apply D1 migrations
+        run: pnpm exec cf d1 migrations apply "$STAGING_D1_DATABASE_ID"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_D1_DATABASE_ID: ${{ secrets.STAGING_D1_DATABASE_ID }}
+
+      - name: Deploy the Worker
+        run: pnpm exec cf deploy --prebuilt --mode staging --message "$GITHUB_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # Retries cover the seconds a new version needs to reach every Cloudflare location.
+      - name: Health check
+        run: |
+          health=$(curl --fail --silent --show-error --retry 5 --retry-all-errors "$APP_URL/api/health")
+          jq --exit-status \
+            '.status == "ok" and .environment == "staging" and .database == "connected"' <<< "$health"
+        env:
+          APP_URL: ${{ vars.APP_URL }}

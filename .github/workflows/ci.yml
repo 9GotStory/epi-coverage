@@ -21,6 +21,8 @@ on:
       - 'docs/**'
       - '.gitleaksignore'
   workflow_dispatch:
+  # The deploy workflows run this same gate before they touch Cloudflare.
+  workflow_call:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

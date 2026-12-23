@@ -29,6 +29,7 @@ Do not duplicate canonical information between documents. When sources appear to
 | Business behavior & vaccine rules     | `docs/features.md`       | Vaccine evaluation, age groups, coverage views, business rules, field mappings                                |
 | Data contract & Google Sheets schema  | `docs/schema.md`         | Sheets structure, column names, field types, identifiers, storage constraints                                 |
 | Technical architecture & security     | `docs/spec.md`           | Frontend/backend architecture, integration boundaries, auth, deployment constraints                           |
+| Worker deployment & provisioning      | `docs/deployment.md`     | Staging and production workflows, provisioning wizard, where secrets live, deployed commit                    |
 | UI & design system                    | `DESIGN.md`              | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
 | Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0016` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
 
@@ -127,6 +128,7 @@ Security-sensitive behavior must fail closed:
 ### 5.6 Governance vs Production Release Separation
 
 - Never deploy the GAS backend for Governance-only, documentation, or CI-only changes, and never run live `clasp push`/`deploy` without explicit PO authorization.
+- Never start or approve the **Deploy Production** workflow, run `scripts/provision.sh`, or change a GitHub Environment or `ENABLE_CLOUDFLARE_DEPLOY` without explicit PO authorization ([docs/deployment.md](docs/deployment.md)).
 - Inspect Cloudflare Pages configuration read-only and obtain explicit PO approval before changing any Cloudflare Pages configuration or pushing/merging changes that could trigger Cloudflare Pages production deployment.
 
 ---
@@ -149,7 +151,7 @@ pnpm verify
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
 3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
-5. Vitest suite for the client, shared code and configuration (`pnpm test:client`)
+5. Vitest suite for the client, shared code, configuration and provisioning wizard (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
 7. GAS unit & contract tests (`pnpm test:gas`)
 8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)

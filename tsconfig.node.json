@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["*.config.ts", "cloudflare.config.test.ts"]
+  "include": ["*.config.ts", "cloudflare.config.test.ts", "scripts/**/*.test.ts"]
 }
