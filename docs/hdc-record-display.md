@@ -22,6 +22,6 @@
 
 การแสดงผล HDC นี้ครอบคลุมรายชื่อและการส่งออกในมุมมองที่ 2 ทั้งสี่กลุ่มอายุ และหน้าประวัติที่ใช้ร่วมกันกับมุมมองที่ 1 summary View 2 (Executive Summary, Year Comparison) ใช้ engine เดียวกับคอลัมน์ผลตามกฎ จึงไม่ใช่การนับ `result` โดยตรง summary ที่บันทึกไว้เป็น snapshot — ต้องประมวลผลสรุปใหม่จึงสะท้อนพฤติกรรม #101
 
-ตรวจสอบด้วย `npm run build` และ `./node_modules/.bin/vitest run src/shared/utils/vaccine/hdcData.test.ts src/shared/components/HdcRecordsView.test.tsx` จากโฟลเดอร์ `frontend`
+ตรวจสอบด้วย `pnpm build` และ `pnpm test:client src/client/shared/utils/vaccine/hdcData.test.ts src/client/shared/components/HdcRecordsView.test.tsx`
 
-ตรวจการตั้งค่าวันที่: `./node_modules/.bin/vitest run src/shared/utils/vaccine/dateWarnings.test.ts src/shared/utils/vaccine/ruleEngine.test.ts src/shared/utils/vaccine/hdcData.test.ts` จาก `frontend` และ `node backend/tests/vaccine-date-checks.test.cjs` จาก root (จำลอง Sheet ไม่เขียนข้อมูลจริง)
+ตรวจการตั้งค่าวันที่: `pnpm test:client src/client/shared/utils/vaccine/dateWarnings.test.ts src/client/shared/utils/vaccine/ruleEngine.test.ts src/client/shared/utils/vaccine/hdcData.test.ts` และ `node backend/tests/vaccine-date-checks.test.cjs` (จำลอง Sheet ไม่เขียนข้อมูลจริง)

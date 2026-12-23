@@ -1,0 +1,48 @@
+import { bindings, defineConfig } from 'cf/config'
+
+// A dummy id, so no local build can reach a real database.
+const LOCAL_D1_ID = '00000000-0000-4000-8000-000000000000'
+
+function worker(name: string, appEnv: 'local' | 'staging' | 'production', databaseId: string) {
+  return {
+    worker: {
+      name,
+      compatibilityDate: '2026-04-01',
+      compatibilityFlags: ['nodejs_compat'],
+      entrypoint: 'src/worker/index.ts',
+      observability: { enabled: true },
+      assets: {
+        notFoundHandling: 'single-page-application' as const,
+        runWorkerFirst: ['/api/*'],
+      },
+      env: {
+        APP_ENV: bindings.text(appEnv),
+        DB: bindings.d1({ name, id: databaseId }),
+      },
+    },
+  }
+}
+
+// The repository is public: database ids come from the environment and are never committed.
+function databaseIdFrom(variable: string) {
+  const id = process.env[variable]
+  if (!id) throw new Error(`Set ${variable} to build for this environment.`)
+  return id
+}
+
+export default defineConfig(({ mode }) => {
+  switch (mode) {
+    case 'staging':
+      return worker('epi-coverage-staging', 'staging', databaseIdFrom('STAGING_D1_DATABASE_ID'))
+    // Named `prod` because Vite builds default to `production`, which must stay local.
+    case 'prod':
+      return worker('epi-coverage-production', 'production', databaseIdFrom('PROD_D1_DATABASE_ID'))
+    case undefined: // cf workers types
+    case 'development': // vite dev
+    case 'production': // vite build without --mode
+    case 'test': // vitest
+      return worker('epi-coverage-local', 'local', LOCAL_D1_ID)
+    default:
+      throw new Error(`Unknown mode "${mode}". Use "staging" or "prod", or no --mode for local.`)
+  }
+})

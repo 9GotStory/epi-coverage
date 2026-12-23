@@ -192,7 +192,7 @@ Creating an ADR documents an architectural decision. It does not authorize expan
 
 ## Current ADR Index
 
-- [ADR-0001](0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend. **Accepted**
+- [ADR-0001](0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend. **Superseded** by ADR-0016
 - [ADR-0002](0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData. **Accepted**
 - [ADR-0003](0003-centralize-config-driven-vaccine-rules.md) — Centralize configurable vaccine-rule ownership in the backend. **Accepted**
 - [ADR-0004](0004-rate-limit-safe-moph-opendata-sync.md) — Use paced, bounded retries for MOPH OpenData synchronization. **Accepted**
@@ -207,3 +207,4 @@ Creating an ADR documents an architectural decision. It does not authorize expan
 - [ADR-0013](0013-superadmin-alone-manages-roles.md) — Only `superadmin` changes a Role; `admin` changes only rows whose Role is `user`; no one changes their own row. **Accepted**
 - [ADR-0014](0014-facility-breakdown-is-not-public.md) — The Facility Breakdown is returned only to a caller with a valid token; the summary actions stay public, answer 401 to a rejected token, and the browser drops its query cache when the signed-in state changes. **Accepted**
 - [ADR-0015](0015-global-first-multi-agent-and-frontend-design-baseline.md) — Adopt 3-layer Global-First multi-agent governance (`AGENTS.md`, single-line `CLAUDE.md`, read-on-demand `docs/agent-workflow.md`), retire bundled repository skills, align GitHub Issues as sole SSOT, and configure `.impeccable/` ignore hygiene while preserving `CONTEXT.md`, `DESIGN.md`, and `ADR-0001`–`ADR-0014`. **Accepted**
+- [ADR-0016](0016-cloudflare-workers-and-d1-platform.md) — Run the app and its API on one Cloudflare Worker with D1 as the only store; the move from GAS happens one ticket at a time. **Accepted** (supersedes ADR-0001)

@@ -5,7 +5,7 @@ How engineering skills consume EPI Coverage's domain documentation when explorin
 ## Before Exploring, Read These
 
 - **`CONTEXT.md`** at the repo root — the **sole Domain Vocabulary SSOT** for EPI Coverage. **Do not rename `CONTEXT.md` to `GLOSSARY.md`**, and **do not create `PRODUCT.md`**.
-- **`docs/adr/`** — read ADRs (`ADR-0001`–`ADR-0015`) that touch the area you are about to work in.
+- **`docs/adr/`** — read ADRs (`ADR-0001`–`ADR-0016`) that touch the area you are about to work in.
 
 This is a single-context repo: no `CONTEXT-MAP.md` / `GLOSSARY-MAP.md` and no per-context `docs/adr/` directories.
 
@@ -33,7 +33,7 @@ Single-context repo:
 │       ├── domain.md
 │       ├── issue-tracker.md
 │       └── triage-labels.md
-├── frontend/
+├── src/
 └── backend/
 ```
 

@@ -1,0 +1,8 @@
+allowBuilds:
+  # Only prints a funding message.
+  core-js: false
+  esbuild: true
+  workerd: true
+
+# Scripts never install by themselves: the Verification Gate must stay offline.
+verifyDepsBeforeRun: error

@@ -113,6 +113,15 @@ Thumbs.db
 # Vite
 *.local
 
+# Cloudflare: generated types, local D1 state, build output and local Worker secrets
+.cloudflare/
+.dev.vars
+.dev.vars.*
+
+# Playwright E2E artifacts (Issue #93)
+test-results/
+playwright-report/
+
 # GAS (Google Apps Script) build/temp/remote-check files
 .clasp*.json
 .clasprc.json
@@ -125,9 +134,6 @@ backend/deploy.config.sh
 *.cjs
 *.mjs
 *.js
-!frontend/postcss.config.js
-!frontend/tailwind.config.js
-!frontend/vite.config.js
 !backend/src/**/*.js
 !backend/src/*.js
 !backend/tests/*.test.cjs

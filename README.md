@@ -66,6 +66,8 @@ Google Apps Script
 * **Authentication:** Google OAuth
 * **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
 
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มีเฉพาะ `/api/health` งานอื่นยังเรียก GAS
+
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 
 ---
@@ -105,9 +107,14 @@ Google Apps Script
 
 ```text
 epi-coverage/
-├── frontend/
-│   ├── src/              # React application (Feature-Sliced Design)
-│   └── e2e/              # Offline Playwright E2E specs (mocked GAS boundary)
+├── src/
+│   ├── client/           # React application (Feature-Sliced Design)
+│   ├── worker/           # Cloudflare Worker: /api/* routes
+│   └── shared/           # Code used by both Worker and client
+│
+├── migrations/           # Numbered D1 SQL migrations
+├── e2e/                  # Offline Playwright E2E specs (mocked GAS boundary)
+├── cloudflare.config.ts  # Worker configuration: local, staging and prod modes
 │
 ├── backend/
 │   ├── src/              # Google Apps Script backend
@@ -121,7 +128,7 @@ epi-coverage/
 │   ├── features.md
 │   ├── schema.md
 │   ├── spec.md
-│   └── adr/              # ADR-0001 – ADR-0015
+│   └── adr/              # ADR-0001 – ADR-0016
 │
 ├── AGENTS.md             # Layer 2 canonical project agent rules (SSOT)
 ├── CLAUDE.md             # Single-line Claude adapter (@AGENTS.md)
@@ -131,7 +138,7 @@ epi-coverage/
 └── README.md
 ```
 
-The frontend follows Feature-Sliced Design principles. Existing boundaries should be preserved unless a deliberate architectural change is made.
+The client follows Feature-Sliced Design principles. Existing boundaries should be preserved unless a deliberate architectural change is made.
 
 ---
 
@@ -141,7 +148,7 @@ Local development and verification require:
 
 * Git
 * Node.js 26 Active LTS (`.nvmrc`, `engines.node`: `>=26.0.0 <27.0.0`)
-* npm 11 (`engines.npm`: `>=11.0.0 <12.0.0`)
+* pnpm 12 (`engines.pnpm`: `>=12.0.0 <13.0.0`)
 
 Do not commit credentials, tokens, private health data, or production `.env` files.
 
@@ -156,41 +163,32 @@ git clone https://github.com/9GotStory/epi-coverage.git
 cd epi-coverage
 ```
 
-Install frontend and backend dependencies (online setup step, strictly separated from offline verification):
+Install dependencies (online setup step, strictly separated from offline verification):
 
 ```bash
-npm run setup:deps
+pnpm install
 ```
 
 Install the Playwright Chromium browser binary for E2E tests (online setup step, required once per machine/Playwright version):
 
 ```bash
-npm run setup:browsers
+pnpm setup:browsers
 ```
 
-Start the frontend development server:
+The app reads the GAS endpoint and the Google client ID from an untracked `.env` file at the repository root (`VITE_GAS_API_URL`, `VITE_GOOGLE_CLIENT_ID`).
+
+Create the local D1 database, then start the development server, which runs the Worker and the app together:
 
 ```bash
-cd frontend
-npm run dev
+pnpm db:migrate:local
+pnpm dev
 ```
 
-For a production build:
+`/api/health` reports the environment and whether D1 answers. Build and preview the production output locally with:
 
 ```bash
-npm run build
-```
-
-Run frontend linting (Oxlint):
-
-```bash
-npm run lint
-```
-
-Preview a production build locally:
-
-```bash
-npm run preview
+pnpm build
+pnpm preview
 ```
 
 ---
@@ -262,52 +260,51 @@ See `docs/schema.md` for the canonical data contract.
 
 ## Testing and Verification
 
-The repository uses a unified, **100% offline Verification Gate** at the root (`npm run verify`) on Node.js 26 Active LTS (`.nvmrc`) and npm 11, strictly separated from online setup commands (`npm run setup:deps` and `npm run setup:browsers`).
+The repository uses a unified, **100% offline Verification Gate** at the root (`pnpm verify`) on Node.js 26 Active LTS (`.nvmrc`) and pnpm 12, strictly separated from online setup commands (`pnpm install` and `pnpm setup:browsers`).
 
 ### Unified Offline Verification Gate
 
-Run all eight checks in fail-closed order from the repository root:
+Run all nine checks in fail-closed order from the repository root:
 
 ```bash
-npm run verify
+pnpm verify
 ```
 
-`npm run verify` executes:
+`pnpm verify` executes:
 
-1. Node.js 26 / npm 11 toolchain check (`.nvmrc` and root `package.json` `engines`)
-2. Frontend TypeScript typecheck (`npm --prefix frontend run typecheck`)
-3. Frontend canonical Oxlint across full scope (`npm --prefix frontend run lint`, ignoring `.impeccable/`)
-4. Frontend Vitest unit & integration suite (`npm --prefix frontend test`)
-5. Frontend production build (`npm --prefix frontend run build`)
-6. Backend GAS unit & contract tests (`npm --prefix backend test`)
-7. GAS deployment guard tests, mock-only and non-circular (`npm run test:deploy-guards`)
-8. Frontend Playwright E2E under fail-closed loopback-only network isolation (`npm --prefix frontend run test:e2e`, 3 specs)
+1. Node.js 26 / pnpm 12 toolchain check (`.nvmrc` and `package.json` `engines`)
+2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
+3. Oxlint over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored)
+4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
+5. Client Vitest unit & integration suite (`pnpm test:client`)
+6. Production build of Worker and client (`pnpm build`)
+7. GAS unit & contract tests (`pnpm test:gas`)
+8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)
+9. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`, 3 specs)
 
 To test the verification orchestrator itself:
 
 ```bash
-npm run test:verify
+pnpm test:verify
 ```
 
 ### Fast Inner-Loop Suites
 
-#### Frontend
+#### Client and Worker
 
 ```bash
-cd frontend
-npm run typecheck
-npm run lint
-npm test
-npm run build
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
 ```
 
-For interactive development, Vitest watch mode is available (`npm run test:watch`); `test:watch` is a developer convenience and is not a completion gate.
+For interactive development, Vitest watch mode is available (`pnpm test:watch`); `test:watch` is a developer convenience and is not a completion gate.
 
 #### Backend
 
 ```bash
-cd backend
-npm test
+pnpm test:gas
 ```
 
 Backend tests use Node's built-in test runner (`node --test`).
@@ -317,15 +314,14 @@ Backend tests use Node's built-in test runner (`node --test`).
 E2E tests exercise post-login flows without a real Google account (Issue #93). Auth is mocked at the browser (`localStorage` seeding through the app's own boot path) and every GAS API call is intercepted with synthetic fixtures — production backend and credentials are never touched, and non-loopback network requests fail closed. Run them with:
 
 ```bash
-cd frontend
-npm run test:e2e
+pnpm test:e2e
 ```
 
-The first run requires `npm run setup:browsers` (Playwright Chromium binary). Spec files live in `frontend/e2e/` and use the `.e2e.ts` suffix so Vitest does not pick them up.
+The first run requires `pnpm setup:browsers` (Playwright Chromium binary). Spec files live in `e2e/` and use the `.e2e.ts` suffix so Vitest does not pick them up.
 
 ### Lean CI
 
-**Local Offline Verification (`npm run verify`) is the primary Quality Gate.** GitHub Actions CI (`.github/workflows/ci.yml`) is a secondary lean safeguard (single job pinned to `.nvmrc` Node 26, PR concurrency cancellation, npm and Playwright Chromium caching, and conservative `paths-ignore` for docs and `.gitleaksignore`). If GitHub Actions minutes quota is exhausted or CI does not run, report the exact status truthfully and request separate PO Acceptance — never claim CI passed.
+**Local Offline Verification (`pnpm verify`) is the primary Quality Gate.** GitHub Actions CI (`.github/workflows/ci.yml`) is a secondary lean safeguard (single job pinned to `.nvmrc` Node 26, PR concurrency cancellation, pnpm and Playwright Chromium caching, and conservative `paths-ignore` for docs and `.gitleaksignore`). If GitHub Actions minutes quota is exhausted or CI does not run, report the exact status truthfully and request separate PO Acceptance — never claim CI passed.
 
 ### Verification Rule
 
@@ -364,9 +360,9 @@ Significant architectural decisions are recorded under:
 docs/adr/
 ```
 
-Complete ADR Index (`ADR-0001`–`ADR-0015`):
+Complete ADR Index (`ADR-0001`–`ADR-0016`):
 
-* [ADR-0001](docs/adr/0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend (**Accepted**)
+* [ADR-0001](docs/adr/0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend (**Superseded** by ADR-0016)
 * [ADR-0002](docs/adr/0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData (**Accepted**)
 * [ADR-0003](docs/adr/0003-centralize-config-driven-vaccine-rules.md) — Centralize configurable vaccine-rule ownership in the backend (**Accepted**)
 * [ADR-0004](docs/adr/0004-rate-limit-safe-moph-opendata-sync.md) — Use paced, bounded retries for MOPH OpenData synchronization (**Accepted**)
@@ -381,6 +377,7 @@ Complete ADR Index (`ADR-0001`–`ADR-0015`):
 * [ADR-0013](docs/adr/0013-superadmin-alone-manages-roles.md) — Only `superadmin` changes a Role; `admin` changes only `user` rows; no one changes their own row (**Accepted**)
 * [ADR-0014](docs/adr/0014-facility-breakdown-is-not-public.md) — Facility Breakdown on `/dashboard` is returned only to authenticated callers; summary actions stay public and return 401 to rejected tokens (**Accepted**)
 * [ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md) — Adopt 3-layer Global-First multi-agent governance (`AGENTS.md`, single-line `CLAUDE.md`, read-on-demand `docs/agent-workflow.md`), retire bundled repository skills, align GitHub Issues as sole SSOT, and configure `.impeccable/` ignore hygiene (**Accepted**)
+* [ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md) — Run the app and its API on one Cloudflare Worker with D1 as the only store (**Accepted**)
 
 See `docs/adr/README.md` for ADR policy, lifecycle, and full summaries.
 

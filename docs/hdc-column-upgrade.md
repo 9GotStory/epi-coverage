@@ -83,9 +83,9 @@ Summary View 2 และผลรายคนคำนวณด้วยกฎ�
 จาก repository root:
 
 ```sh
-npm run build --prefix frontend
-npm run lint --prefix frontend
-./frontend/node_modules/.bin/vitest run --root frontend
+pnpm build
+pnpm lint
+pnpm test:client
 node backend/tests/hdc-import.test.cjs
 node backend/tests/vaccine-date-checks.test.cjs
 git diff --check

@@ -16,7 +16,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 5199 --strictPort',
+    command: 'pnpm dev --host 127.0.0.1 --port 5199 --strictPort',
     url: 'http://127.0.0.1:5199',
     reuseExistingServer: !process.env.CI,
     env: { VITE_GAS_API_URL: 'https://e2e-mock.invalid/exec' },
