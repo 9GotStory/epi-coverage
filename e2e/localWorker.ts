@@ -20,13 +20,53 @@ export interface SyntheticAccount {
 }
 
 /**
+ * Specs run in parallel and each writes from its own process, so SQLite may answer that another one is
+ * writing. The batch is one transaction, so that attempt wrote nothing and is repeated. Nothing else is.
+ */
+function writeToLocalD1(batch: { sql: string; params: unknown[] }[], attemptsLeft = 5) {
+  try {
+    execFileSync(
+      path.join(REPO_ROOT, 'node_modules/.bin/cf'),
+      // prettier-ignore
+      ['d1', 'raw', LOCAL_D1_ID, '--local', '--persist-to', E2E_STATE_DIR, '--batch', JSON.stringify(batch)],
+      { cwd: REPO_ROOT, stdio: 'pipe' },
+    );
+  } catch (error) {
+    if (attemptsLeft <= 1 || !String(error).includes('SQLITE_BUSY')) throw error;
+    writeToLocalD1(batch, attemptsLeft - 1);
+  }
+}
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+/**
+ * Writes a Facility and what the Worker holds after a new Google account signed in, and returns the id
+ * for the cookie: a test cannot sign in with Google (Issue #240).
+ */
+export function seedRegistration(facility: { hoscode: string; hosname: string }): string {
+  const id = randomBytes(32).toString('base64url');
+  writeToLocalD1([
+    {
+      sql: 'INSERT OR REPLACE INTO facilities (hoscode, hosname, is_active) VALUES (?, ?, 1)',
+      params: [facility.hoscode, facility.hosname],
+    },
+    {
+      sql: `INSERT INTO registrations (google_id, id_hash, email, name, expires_at)
+            VALUES (?, ?, 'e2e-new@example.test', 'ผู้ลงทะเบียน จำลอง', ?)`,
+      params: [`e2e-new-${id}`, sha256(id), new Date(Date.now() + 10 * 60 * 1000).toISOString()],
+    },
+  ]);
+  return id;
+}
+
+/**
  * Writes the User and a Session straight to the local D1 and returns the Session id for the cookie.
  * This is how a test signs in: the app has no entry point made for tests.
  */
 export function seedSession(user: SyntheticAccount): string {
   const sessionId = randomBytes(32).toString('base64url');
   const now = Date.now();
-  const batch = [
+  writeToLocalD1([
     {
       sql: `INSERT OR REPLACE INTO users (id, google_id, email, name, hoscode, role, status, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -44,18 +84,12 @@ export function seedSession(user: SyntheticAccount): string {
     {
       sql: 'INSERT INTO sessions (id_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
       params: [
-        createHash('sha256').update(sessionId).digest('hex'),
+        sha256(sessionId),
         user.id,
         new Date(now).toISOString(),
         new Date(now + 60 * 60 * 1000).toISOString(),
       ],
     },
-  ];
-  execFileSync(
-    path.join(REPO_ROOT, 'node_modules/.bin/cf'),
-    // prettier-ignore
-    ['d1', 'raw', LOCAL_D1_ID, '--local', '--persist-to', E2E_STATE_DIR, '--batch', JSON.stringify(batch)],
-    { cwd: REPO_ROOT, stdio: 'pipe' },
-  );
+  ]);
   return sessionId;
 }

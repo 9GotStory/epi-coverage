@@ -7,7 +7,7 @@ import { useAuth } from '../../../shared/contexts/AuthContext';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
+import { z } from '@shared/zod';
 import { Plus, Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useBlocker } from 'react-router';

@@ -10,7 +10,6 @@ const SIGN_IN_PROBLEMS: Record<SignInProblem, string> = {
   rejected: 'บัญชีนี้ถูกระงับสิทธิ์การเข้าใช้งาน กรุณาติดต่อผู้ดูแลระบบ',
   // Issue #175: names no Approval Status, because the stored value is not one
   invalid_status: 'ไม่สามารถเข้าสู่ระบบได้ เนื่องจากสถานะบัญชีไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ',
-  unregistered: 'บัญชี Google นี้ยังไม่ได้ลงทะเบียนในระบบ กรุณาติดต่อผู้ดูแลระบบ',
   too_many: 'มีการเข้าสู่ระบบถี่เกินไป กรุณารอสักครู่แล้วลองใหม่',
   failed: 'Google Sign-In was unsuccessful.',
 };

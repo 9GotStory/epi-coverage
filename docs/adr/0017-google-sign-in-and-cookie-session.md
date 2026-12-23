@@ -39,7 +39,7 @@ ADR-0016 puts the app and its API on one origin, so the Worker can hold the cred
 - The Worker cannot be deployed without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - Features still on GAS receive no Session and stop working in the running app until they are ported. The policy in point 7 also keeps the deployed app from calling GAS.
 - Styles still allow inline ones, because `sonner` and Radix add `<style>` elements at run time.
-- Zod must run without its `eval`-based compiler in the browser (`src/client/zodWithoutEval.ts`).
+- Zod must run without its `eval`-based compiler in the browser (`src/shared/zod.ts`).
 
 ## Alternatives Considered
 

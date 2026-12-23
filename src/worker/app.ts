@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from './env';
 import { googleSignIn } from './googleSignIn';
 import { apiHeaders, requireOwnOrigin } from './protections';
+import { registration } from './registration';
 import { endSession, readSession } from './session';
 
 export const app = new Hono<AppEnv>();
@@ -31,6 +32,7 @@ app.get('/api/health', async (c) => {
 });
 
 app.route('/api/auth/google', googleSignIn);
+app.route('/api/registration', registration);
 
 app.get('/api/session', async (c) => {
   const user = await readSession(c);

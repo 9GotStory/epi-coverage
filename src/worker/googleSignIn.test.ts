@@ -7,108 +7,30 @@
  */
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { app } from './app';
 import { givenUser, resetAccounts } from './test/accounts';
+import {
+  ACCESS_TOKEN,
+  auditLog,
+  browser,
+  CALLBACK,
+  fakeGoogle,
+  locationOf,
+  ORIGIN,
+  sessionOf,
+  signIn,
+  startAtGoogle,
+} from './test/signIn';
 
-const ORIGIN = 'https://epi.example.test';
-const CALLBACK = `${ORIGIN}/api/auth/google/callback`;
-const ACCESS_TOKEN = 'synthetic-google-access-token';
-
-const profile = { sub: 'synthetic-sub-1', email: 'staff@example.test', name: 'Synthetic Staff' };
-let google: {
-  profile: Record<string, unknown>;
-  tokenStatus: number;
-  profileStatus: number;
-  requests: Request[];
-};
+let google: ReturnType<typeof fakeGoogle>;
 
 beforeEach(async () => {
   await resetAccounts();
-  google = {
-    profile: { ...profile, email_verified: true },
-    tokenStatus: 200,
-    profileStatus: 200,
-    requests: [],
-  };
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    google.requests.push(request.clone() as Request);
-    switch (request.url) {
-      case 'https://oauth2.googleapis.com/token':
-        return Response.json(
-          google.tokenStatus === 200 ? { access_token: ACCESS_TOKEN } : { error: 'invalid_grant' },
-          { status: google.tokenStatus },
-        );
-      case 'https://openidconnect.googleapis.com/v1/userinfo':
-        return Response.json(google.profile, { status: google.profileStatus });
-      default:
-        throw new Error(`No fake for ${request.url}`);
-    }
-  });
+  google = fakeGoogle();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-let addresses = 0;
-/** The rate limit counts per address, so every browser gets its own unless a test says otherwise. */
-const nextAddress = () => `192.0.2.${++addresses}`;
-
-/** A browser as far as sign-in needs one: it keeps cookies and does not follow redirects. */
-function browser(ip = nextAddress(), bindings = env) {
-  const cookies = new Map<string, string>();
-  return {
-    cookies,
-    async get(url: string, headers: Record<string, string> = {}) {
-      const response = await app.request(
-        new URL(url, ORIGIN).href,
-        {
-          headers: {
-            Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; '),
-            'CF-Connecting-IP': ip,
-            'User-Agent': 'Synthetic Browser/1.0',
-            ...headers,
-          },
-        },
-        bindings,
-      );
-      for (const cookie of response.headers.getSetCookie()) {
-        const [, name, value] = /^([^=]+)=([^;]*)/.exec(cookie)!;
-        if (/Max-Age=0/.test(cookie)) cookies.delete(name!);
-        else cookies.set(name!, value!);
-      }
-      return response;
-    },
-  };
-}
-
-const locationOf = (response: Response) => new URL(response.headers.get('Location')!, ORIGIN);
-
-async function startAtGoogle(tab: ReturnType<typeof browser>, returnTo?: string) {
-  const query = returnTo === undefined ? '' : `?returnTo=${encodeURIComponent(returnTo)}`;
-  const response = await tab.get(`/api/auth/google${query}`);
-  expect(response.status).toBe(302);
-  return locationOf(response);
-}
-
-async function signIn(tab: ReturnType<typeof browser>, returnTo?: string) {
-  const atGoogle = await startAtGoogle(tab, returnTo);
-  return tab.get(`${CALLBACK}?code=synthetic-code&state=${atGoogle.searchParams.get('state')}`);
-}
-
-/** What the app answers this browser about its Session. */
-async function sessionOf(tab: ReturnType<typeof browser>) {
-  const response = await tab.get('/api/session');
-  return { status: response.status, body: (await response.json()) as { user?: unknown } };
-}
-
-async function auditLog() {
-  const { results } = await env.DB.prepare(
-    'SELECT user_id, email, action, ip_address, user_agent FROM audit_logs ORDER BY rowid',
-  ).all();
-  return results;
-}
 
 describe('starting a sign-in', () => {
   it('sends the browser to Google with a state value and a PKCE challenge', async () => {
@@ -331,13 +253,13 @@ describe('a sign-in that gives no Session', () => {
     expect(await auditLog()).toMatchObject([{ user_id: 'U-1', action: 'login_refused' }]);
   });
 
-  it('a Google account without an account here changes nothing', async () => {
+  it('a Google account without an account here is asked for its Facility (Issue #240)', async () => {
     await givenUser({ google_id: 'someone-else' });
     const tab = browser();
 
     const response = await signIn(tab);
 
-    expect(locationOf(response).href).toBe(`${ORIGIN}/login?signin=unregistered`);
+    expect(locationOf(response).href).toBe(`${ORIGIN}/setup`);
     await expectNoSession(tab);
     expect(await auditLog()).toEqual([]);
   });
@@ -452,20 +374,20 @@ describe('the first superadmin', () => {
   ])('is not %s', async (_what, someone) => {
     google.profile = someone;
     const response = await signIn(browser());
-    expect(locationOf(response).search).toBe('?signin=unregistered');
+    expect(locationOf(response).pathname).toBe('/setup');
   });
 
   it('is not made once any User exists', async () => {
     await givenUser();
     google.profile = FIRST;
     const response = await signIn(browser());
-    expect(locationOf(response).search).toBe('?signin=unregistered');
+    expect(locationOf(response).pathname).toBe('/setup');
   });
 
   it.each([undefined, ''])('is not made when no address is configured (%j)', async (address) => {
     google.profile = { ...FIRST, email: '' };
     const tab = browser(undefined, { ...env, FIRST_SUPERADMIN_EMAIL: address } as typeof env);
-    expect(locationOf(await signIn(tab)).search).toBe('?signin=unregistered');
+    expect(locationOf(await signIn(tab)).pathname).toBe('/setup');
   });
 });
 

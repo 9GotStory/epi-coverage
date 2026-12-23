@@ -13,7 +13,9 @@ export interface SyntheticUser {
 
 export async function resetAccounts() {
   await env.DB.batch(
-    ['sessions', 'audit_logs', 'users'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
+    ['sessions', 'audit_logs', 'registrations', 'users', 'facilities'].map((table) =>
+      env.DB.prepare(`DELETE FROM ${table}`),
+    ),
   );
 }
 
@@ -35,6 +37,14 @@ export async function givenUser(overrides: Partial<SyntheticUser> = {}): Promise
     .bind(user.id, user.google_id, user.email, user.name, user.hoscode, user.role, user.status)
     .run();
   return user;
+}
+
+/** Two active Facilities and one that is not, in no particular order. */
+export async function givenFacilities() {
+  await env.DB.prepare(
+    `INSERT INTO facilities (hoscode, hosname, is_active) VALUES
+       ('06422', 'รพ.สต. จำลอง', 1), ('06499', 'รพ.สต. ปิดแล้ว', 0), ('00588', 'สสอ. จำลอง', 1)`,
+  ).run();
 }
 
 async function sha256Hex(text: string) {
