@@ -65,11 +65,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      # Retries cover the seconds a new version needs to reach every Cloudflare location.
+      # The previous version can still answer for some seconds, so wait for this commit.
       - name: Health check
         run: |
-          health=$(curl --fail --silent --show-error --retry 5 --retry-all-errors "$APP_URL/api/health")
-          jq --exit-status \
-            '.status == "ok" and .environment == "production" and .database == "connected"' <<< "$health"
+          for _ in {1..12}; do
+            health=$(curl --fail --silent --show-error --max-time 10 "$APP_URL/api/health") &&
+              jq --exit-status --arg commit "$GITHUB_SHA" '
+                .status == "ok" and .environment == "production" and
+                .database == "connected" and .commit == $commit' <<< "$health" &&
+              exit 0
+            sleep 5
+          done
+          echo "::error::production did not report a healthy $GITHUB_SHA. Last answer: ${health:-none}"
+          exit 1
         env:
           APP_URL: ${{ vars.APP_URL }}

@@ -150,6 +150,7 @@ Local development and verification require:
 - Git
 - Node.js 26 Active LTS (`.nvmrc`, `engines.node`: `>=26.0.0 <27.0.0`)
 - pnpm 12 (`engines.pnpm`: `>=12.0.0 <13.0.0`)
+- Bash and `jq` (the provisioning wizard and its tests)
 
 Do not commit credentials, tokens, private health data, or production `.env` files.
 
@@ -185,7 +186,7 @@ pnpm db:migrate:local
 pnpm dev
 ```
 
-`/api/health` reports the environment and whether D1 answers. Build and preview the production output locally with:
+`/api/health` reports the environment, the deployed commit and whether D1 answers. Build and preview the production output locally with:
 
 ```bash
 pnpm build

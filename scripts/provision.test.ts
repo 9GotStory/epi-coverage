@@ -26,24 +26,28 @@ case "$tool $*" in
       printf '[{"uuid":"${DATABASE_ID}","name":"%s"}]' "$(cat "$FAKE_STATE/database")"
     else echo '[]'; fi ;;
   'cf d1 create'*) printf '%s' "$4" > "$FAKE_STATE/database" ;;
-  'cf workers list'*)
-    if [[ -f "$FAKE_STATE/worker" ]]; then
-      printf '[{"name":"%s"}]' "$(cat "$FAKE_STATE/worker")"
-    else echo '[]'; fi ;;
   'cf deploy'*)
     cp .cloudflare/output/v1/workers/default/worker.config.json "$FAKE_STATE/placeholder.json"
     jq -j .name "$FAKE_STATE/placeholder.json" > "$FAKE_STATE/worker" ;;
   # Without a token, cf uses the person's own sign-in, which can reach everything.
-  'cf d1 get'*|'cf workers secrets list'*)
+  'cf d1 get'*) [[ -z "$CLOUDFLARE_API_TOKEN" || "$CLOUDFLARE_API_TOKEN" == '${TOKEN}' ]] ;;
+  'cf workers secrets list'*)
+    if [[ -n "$FAKE_OUTAGE" ]]; then
+      echo '{"error":{"status":500,"errors":[{"code":10013}]}}' >&2; exit 1
+    elif [[ ! -f "$FAKE_STATE/worker" ]]; then
+      echo '{"error":{"status":404,"errors":[{"code":10007}]}}' >&2; exit 1
+    fi
     [[ -z "$CLOUDFLARE_API_TOKEN" || "$CLOUDFLARE_API_TOKEN" == '${TOKEN}' ]] && echo '[]' ;;
   'cf workers secrets update'*) received "worker $6 $4" ;;
   'gh auth status'*) ;;
-  'gh api user'*) echo 42 ;;
+  'gh api user --jq .login') echo synthetic-owner ;;
+  'gh api user --jq .id') echo 42 ;;
   'gh api --method PUT'*) received "$4" ;;
   'gh api --method POST'*) ;;
   'gh api repos/9GotStory/epi-coverage --jq'*) echo true ;;
-  *'/deployment-branch-policies --jq'*) ;;
+  *'/deployment-branch-policies --jq'*) printf '%b' "$FAKE_BRANCHES" ;;
   'gh api repos/9GotStory/epi-coverage/environments/production --jq'*) echo "\${FAKE_REVIEWER_RULES:-1}" ;;
+  'gh secret list'*) printf '%s' "$FAKE_SECRET_NAMES" ;;
   'gh secret set'*) received "github $5 $3" ;;
   'gh variable get'*) exit 1 ;;
   'gh variable set'*|'gh workflow run'*) ;;
@@ -125,6 +129,7 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     expect(calls).toMatch(
       /gh variable set APP_URL --env staging .*https:\/\/epi-coverage-staging\.synthetic\.workers\.dev/,
     );
+    expect(calls).toContain('environments/staging/deployment-branch-policies -f name=main');
     expect(calls).toMatch(/gh variable set ENABLE_CLOUDFLARE_DEPLOY (?!.*--env)/);
     expect(calls).toContain('gh workflow run deploy-staging.yml');
   });
@@ -176,6 +181,49 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     expect(read('received')).toContain(`github staging CLOUDFLARE_API_TOKEN <- ${TOKEN}\n`);
   });
 
+  it('uploads no placeholder when Cloudflare gives an unclear answer about the Worker', () => {
+    fs.writeFileSync(path.join(state, 'database'), 'epi-coverage-staging');
+
+    const { status } = provision('staging', ['', '', '', 'y'], { FAKE_OUTAGE: '1' });
+
+    expect(status).toBe(1);
+    expect(read('calls')).not.toContain('cf deploy');
+  });
+
+  it('can change a Worker secret later without a new deploy token', () => {
+    fs.writeFileSync(path.join(state, 'database'), 'epi-coverage-staging');
+    fs.writeFileSync(path.join(state, 'worker'), 'epi-coverage-staging');
+
+    const { status } = provision(
+      'staging',
+      [
+        '', // ready to start
+        '', // signed in
+        '', // database exists
+        'https://epi-coverage-staging.synthetic.workers.dev',
+        'y', // keep the stored token
+        '', // GitHub Environment done
+        'GOOGLE_CLIENT_SECRET',
+        WORKER_SECRET,
+        '', // no more Worker secrets
+        'n', // leave deployments off
+        'n', // do not start a deployment
+      ],
+      { FAKE_SECRET_NAMES: 'CLOUDFLARE_API_TOKEN' },
+    );
+
+    expect(status).toBe(0);
+    expect(read('received')).toContain(`GOOGLE_CLIENT_SECRET <- ${WORKER_SECRET}\n`);
+    expect(read('calls')).not.toContain('gh secret set CLOUDFLARE_API_TOKEN');
+  });
+
+  it('stores no secret when the GitHub Environment accepts another branch', () => {
+    const { status } = provision('staging', FRESH_STAGING, { FAKE_BRANCHES: 'main\\nother\\n' });
+
+    expect(status).toBe(1);
+    expect(read('calls')).not.toContain('gh secret set');
+  });
+
   it('asks again for a token Cloudflare refuses, and stores only the working one', () => {
     const answers = FRESH_STAGING.flatMap((answer) =>
       answer === TOKEN ? ['', 'synthetic-wrong-token', TOKEN] : [answer],
@@ -196,6 +244,7 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     'y', // create the Worker
     'https://epi-coverage-production.synthetic.workers.dev',
     TOKEN,
+    'y', // this GitHub account approves production
     '', // GitHub Environment done
     '', // no Worker secrets
     'y', // enable deployments
@@ -209,6 +258,16 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     expect(received).toMatch(/"reviewers": \[\s*\{\s*"type": "User",\s*"id": 42/);
     expect(received).toContain(`github production PROD_D1_DATABASE_ID <- ${DATABASE_ID}\n`);
     expect(read('calls')).not.toContain('gh workflow run');
+  });
+
+  it('changes no production setting unless the approver is confirmed', () => {
+    const answers = FRESH_PRODUCTION.slice(0, 7);
+
+    const { status, output } = provision('production', [...answers, 'n']);
+
+    expect(status).toBe(1);
+    expect(output).toContain('synthetic-owner');
+    expect(read('calls')).not.toMatch(/gh api --method|gh secret set/);
   });
 
   it('stores no production secret when GitHub did not keep the approval rule', () => {

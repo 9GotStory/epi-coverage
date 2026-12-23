@@ -223,10 +223,18 @@ find_database() {
   "$CF" d1 list --name "$NAME" | jq -r --arg name "$NAME" '.[] | select(.name == $name) | .uuid'
 }
 
+# Only "no such Worker" (code 10007) counts as absent. On any other failure the
+# placeholder could replace a live Worker, so stop.
 worker_exists() {
-  local workers
-  workers=$("$CF" workers list --per-page 1000) || fail "Could not list the Workers in this account."
-  jq -e --arg name "$NAME" 'any(.[]; .name == $name)' <<< "$workers" >/dev/null
+  local answer
+  answer=$("$CF" workers secrets list --worker "$NAME" 2>&1) && return 0
+  [[ "$answer" == *'"code":10007'* ]] || fail "Could not tell whether the Worker $NAME exists."
+  return 1
+}
+
+environment_has_token() {
+  gh secret list --env "$TARGET" --repo "$REPO" --json name --jq '.[].name' 2>/dev/null |
+    grep -qx CLOUDFLARE_API_TOKEN
 }
 
 # A Worker must exist before a token can be limited to it and before it can hold
@@ -273,7 +281,7 @@ banner "EPI Coverage: provision $TARGET"
 # ── 1 ─────────────────────────────────────────────────────────────────────
 stage "Tools and sign-in"
 note "Nothing you type is saved on this computer. If you stop and run this again,"
-note "the database and Worker are found again; only the token must be entered again."
+note "it finds the database, the Worker and the stored token again."
 for tool in gh jq; do
   command -v "$tool" >/dev/null 2>&1 || fail "Install $tool first."
 done
@@ -284,15 +292,15 @@ until "$CF" auth whoami --json 2>/dev/null | jq -e '.authenticated' >/dev/null; 
   "$CF" auth login
 done
 accounts=$("$CF" auth whoami --json | jq -c '.accounts')
-account=0
+account_index=0
 if (( $(jq length <<< "$accounts") > 1 )); then
   say "Your sign-in reaches more than one Cloudflare account:"
   jq -r 'to_entries[] | "    \(.key + 1)  \(.value.name)"' <<< "$accounts"
   ask ACCOUNT_NUMBER "Number of the account to use:"
   [[ "$ACCOUNT_NUMBER" =~ ^[1-9][0-9]*$ ]] || fail "That is not a number in the list."
-  account=$((ACCOUNT_NUMBER - 1))
+  account_index=$((ACCOUNT_NUMBER - 1))
 fi
-CLOUDFLARE_ACCOUNT_ID=$(jq -er ".[$account].id" <<< "$accounts") || fail "No such account."
+CLOUDFLARE_ACCOUNT_ID=$(jq -er ".[$account_index].id" <<< "$accounts") || fail "No such account."
 export CLOUDFLARE_ACCOUNT_ID
 
 gh auth status >/dev/null 2>&1 || fail "Run 'gh auth login' first."
@@ -337,44 +345,57 @@ done
 
 # ── 4 ─────────────────────────────────────────────────────────────────────
 stage "Cloudflare API token for GitHub"
-say "GitHub deploys with this token. Give it only these two permissions."
-open_url "https://dash.cloudflare.com/?to=/:account/settings/api-tokens"
-step "Select Create token. Name it: $NAME GitHub deploy"
-step "Select Start from scratch. Scope: Specified Workers > $NAME only."
-step "Permission: Individual Workers > Editor."
-step "Select Add policy. Scope: Entire Account. Permission: D1 > Edit. Nothing else."
-step "Set a Token expiration, for example 1 year, and note the date in your calendar."
-step "Select Review token, then Create token, and copy it."
-warn "D1 cannot be limited to one database: this token can reach every D1 database in the account."
-while :; do
-  ask_secret DEPLOY_TOKEN "Paste the token (hidden):" || fail "No token entered."
-  token_works "$DEPLOY_TOKEN" && break
-  warn "Cloudflare did not accept that token for $NAME and its database. Check both policies."
-done
+DEPLOY_TOKEN=""
+if environment_has_token && confirm "GitHub already has a token for $TARGET. Keep it?"; then
+  say "Kept."
+else
+  say "GitHub deploys with this token. Give it only these two permissions."
+  open_url "https://dash.cloudflare.com/?to=/:account/settings/api-tokens"
+  step "Select Create token. Name it: $NAME GitHub deploy"
+  step "Select Start from scratch. Scope: Specified Workers > $NAME only."
+  step "Permission: Individual Workers > Editor."
+  step "Select Add policy. Scope: Entire Account. Permission: D1 > Edit. Nothing else."
+  step "Set a Token expiration, for example 1 year, and note the date in your calendar."
+  step "If this replaces an older token, delete the old one from the list afterwards."
+  step "Select Review token, then Create token, and copy it."
+  warn "D1 cannot be limited to one database: this token can reach every D1 database in the account."
+  while :; do
+    ask_secret DEPLOY_TOKEN "Paste the token (hidden):" || fail "No token entered."
+    token_works "$DEPLOY_TOKEN" && break
+    warn "Cloudflare did not accept that token for $NAME and its database. Check both policies."
+  done
+fi
 
 # ── 5 ─────────────────────────────────────────────────────────────────────
 stage "GitHub Environment"
 environment="repos/$REPO/environments/$TARGET"
 reviewers=null
 if [[ "$TARGET" == production ]]; then
+  approver=$(gh api user --jq .login)
+  say "Every production deployment waits for approval by one GitHub account."
+  say "This replaces any approver set before."
+  confirm "Is $approver the Product Owner's account, and the one to approve?" ||
+    fail "Stopped. Run this wizard signed in to GitHub as the Product Owner."
   reviewers=$(gh api user --jq .id | jq -c '[{ type: "User", id: . }]')
-  say "Every production deployment will wait for approval by your GitHub account."
 fi
 jq -n --argjson reviewers "$reviewers" '{
   reviewers: $reviewers,
   prevent_self_review: false,
   deployment_branch_policy: { protected_branches: false, custom_branch_policies: true }
 }' | gh api --method PUT "$environment" --input - >/dev/null
-if ! gh api "$environment/deployment-branch-policies" --jq '.branch_policies[].name' | grep -qx main; then
+branches=$(gh api "$environment/deployment-branch-policies" --jq '.branch_policies[].name')
+if [[ -z "$branches" ]]; then
   gh api --method POST "$environment/deployment-branch-policies" -f name=main >/dev/null
+elif [[ "$branches" != main ]]; then
+  fail "The GitHub Environment $TARGET accepts other branches than main. Remove them in its settings."
 fi
 if [[ "$TARGET" == production ]]; then
   # Secrets go in only behind a working approval rule.
-  rules=$(gh api "$environment" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')
-  [[ "$rules" == 1 ]] || fail "GitHub did not keep the approval rule, so no secret was stored."
+  approval_rules=$(gh api "$environment" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')
+  [[ "$approval_rules" == 1 ]] || fail "GitHub did not keep the approval rule, so no secret was stored."
 fi
 say "The GitHub Environment $TARGET accepts deployments from main only."
-set_env_secret CLOUDFLARE_API_TOKEN "$DEPLOY_TOKEN"
+[[ -z "$DEPLOY_TOKEN" ]] || set_env_secret CLOUDFLARE_API_TOKEN "$DEPLOY_TOKEN"
 unset DEPLOY_TOKEN
 set_env_secret CLOUDFLARE_ACCOUNT_ID "$CLOUDFLARE_ACCOUNT_ID"
 set_env_secret "$D1_SECRET" "$DATABASE_ID"

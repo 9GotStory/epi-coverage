@@ -25,7 +25,9 @@ scripts/provision.sh production
 
 You need `gh` signed in as an administrator of the repository, `jq`, and a Cloudflare sign-in that may create API tokens. The wizard creates the D1 database and a placeholder Worker, walks you through creating the API token, sets up the GitHub Environment, sets Worker secrets, and turns on deployments. It never starts a production deployment.
 
-Run it again to replace an expired token or to change a Worker secret. It keeps an existing database and Worker. Nothing you type is shown, saved on your computer or added to the repository.
+Run it again to replace an expired token or to change a Worker secret. It keeps an existing database and Worker, and offers to keep the stored token. It never shows a secret, saves one on your computer or adds one to the repository.
+
+Run it for production signed in to GitHub as the Product Owner, because that account becomes the only approver. GitHub lets repository administrators bypass the approval unless **Allow administrators to bypass configured protection rules** is off in the settings of the `production` Environment.
 
 ## Where each value lives
 
@@ -51,21 +53,19 @@ Each environment has its own token with two permissions: `Editor` on its own Wor
 2. Start **Deploy Production** on `main` from the Actions tab, or run `gh workflow run deploy-production.yml --repo 9GotStory/epi-coverage --ref main`.
 3. When the Verification Gate has passed, GitHub asks for approval. Check the commit, then approve.
 
-Both workflows run the same steps and stop at the first failure: the Verification Gate, a build for that environment, D1 migrations, the deployment, and a health check that `/api/health` answers for the right environment with its database connected.
+Both workflows run the same steps and stop at the first failure: the Verification Gate, a build for that environment, D1 migrations, the deployment, and a health check that `/api/health` reports this commit, the right environment and a connected database.
 
 Migrations run before the new code is live, so the old code must keep working with the new schema: add first, and remove in a later release. If the deployment fails after the migrations, they stay applied.
 
 ## Which commit is deployed
 
-The last successful run names the commit and the time:
+Ask the running Worker. `/api/health` reports the commit it was built from:
 
 ```bash
-gh run list --repo 9GotStory/epi-coverage --workflow deploy-production.yml --status success --limit 1 --json headSha,updatedAt,url
+curl --silent "$APP_URL/api/health"
 ```
 
-Use `deploy-staging.yml` for staging. A staging run that was skipped because deployments were off does not count as successful.
-
-Cloudflare has its own record. The version message is the full commit hash: open the Worker in the dashboard and select **Deployments**.
+For history, open the Worker in the Cloudflare dashboard and select **Deployments**. Each version's message is the full commit hash. GitHub lists who started and approved each run under **Actions**. A run that failed at the health check has still deployed its commit.
 
 ## Go back
 

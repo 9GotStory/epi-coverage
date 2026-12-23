@@ -17,6 +17,7 @@ app.get('/api/health', async (c) => {
   return c.json<HealthStatus>({
     status: 'ok',
     environment: c.env.APP_ENV,
+    commit: c.env.COMMIT,
     database: 'connected',
   });
 });
