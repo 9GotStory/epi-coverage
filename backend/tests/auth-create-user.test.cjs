@@ -21,6 +21,8 @@
  *   - The leading-zero hoscode text protection is unchanged, and Issue #77's
  *     formula-injection escape covers the Google profile text (=, +, -, @).
  *   - Every refusal writes nothing and audits nothing.
+ *   - Issue #220: the `Users` row is applied (`SpreadsheetApp.flush()`) before the script lock
+ *     is released, so the request waiting on the lock reads it.
  *
  * All fixtures are synthetic; no real accounts, tokens, or person data.
  */
@@ -35,11 +37,15 @@ const FACILITIES_HEADER = ['hoscode', 'hosname', 'is_active'];
 const CLIENT_ID = 'synthetic-client.apps.example.test';
 const GOOGLE = { sub: 'new-sub', email: 'nurse@example.test', name: 'ข้อมูลจำลอง' };
 
-function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokeninfoStatus = 200, users = [] } = {}) {
+function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokeninfoStatus = 200, users = [], failOnFlush = false } = {}) {
   const sheets = new Map();
   const numberFormats = [];
   const audit = [];
   const fetched = [];
+  // Issue #220: Apps Script may hold a write until SpreadsheetApp.flush() or the end of the
+  // execution, so a request waiting on the script lock is only sure to read what was flushed.
+  let appliedUsers = [];
+  const appliedAtRelease = [];
   function createSheet(name, initial = []) {
     const cells = initial.map(row => [...row]);
     let maxRows = Math.max(2, cells.length + 1), maxColumns = 10;
@@ -81,8 +87,13 @@ function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_I
     getSpreadsheet: () => ss,
     console: { error() {}, log() {} },
     logAction: (userId, email, action, details) => audit.push({ userId, email, action, details }),
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    SpreadsheetApp: { flush() {} },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() { appliedAtRelease.push(appliedUsers); } }) },
+    SpreadsheetApp: {
+      flush() {
+        if (failOnFlush) throw new Error('harness: configured flush failure');
+        appliedUsers = readUsers();
+      },
+    },
     Utilities: { getUuid: () => `server-uuid-${++uuid}` },
     PropertiesService: { getScriptProperties: () => ({ getProperty: name => (name === 'GOOGLE_CLIENT_ID' ? clientId : null) }) },
     UrlFetchApp: {
@@ -108,7 +119,8 @@ function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_I
     const rows = sheets.get('Users').cells.slice(1);
     return rows.map(row => Object.fromEntries(USERS_HEADER.map((field, i) => [field, row[i] ?? ''])));
   };
-  return { context, audit, readUsers, numberFormats, fetched, register: (token, hoscode) => ({ ...context.createUser(token, hoscode) }) };
+  appliedUsers = readUsers();
+  return { context, audit, readUsers, numberFormats, fetched, appliedAtRelease, register: (token, hoscode) => ({ ...context.createUser(token, hoscode) }) };
 }
 
 function assertRefused(h, result, rowsBefore = 0) {
@@ -209,6 +221,25 @@ test('a Google account registers once', () => {
   assertRefused(h, h.register('synthetic-access-token', '00588'), 1);
   assert.equal(h.readUsers()[0].hoscode, '06422', 'the stored row is untouched');
   assert.equal(h.readUsers()[0].status, 'rejected');
+});
+
+test('the Users row is applied before the script lock is released (Issue #220)', () => {
+  const h = setup();
+
+  const result = h.register('synthetic-access-token', '06422');
+
+  assert.equal(result.success, true);
+  assert.equal(h.appliedAtRelease.length, 1, 'the script lock is released once');
+  assert.deepEqual(h.appliedAtRelease[0].map(user => user.google_id), ['new-sub'],
+    'the request waiting on the lock reads the new row, so the same Google account is refused');
+});
+
+test('the script lock is released even when applying the write fails (Issue #220)', () => {
+  const h = setup({ failOnFlush: true });
+
+  assert.throws(() => h.register('synthetic-access-token', '06422'), /harness: configured flush failure/,
+    'the caller is not told the registration succeeded when its write could not be applied');
+  assert.equal(h.appliedAtRelease.length, 1, 'the next request is not left waiting on a held lock');
 });
 
 test('only an active Facility can be chosen', () => {
