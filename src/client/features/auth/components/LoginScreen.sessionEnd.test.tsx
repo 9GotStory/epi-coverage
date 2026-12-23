@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /**
  * Issue #159 (spec for #155) — the LoginScreen explains a Session End (CONTEXT.md §51).
+ * Issue #239 — the Session is a cookie, so the Worker's answers alone say whether it goes on.
  *
- * Seam: the rendered sign-in flow — the real AuthProvider, App root, ProtectedRoute and LoginScreen in a
- * memory router with a public page and a page that requires sign-in, under StrictMode as in the app. The global `fetch` is stubbed per
- * action and Google sign-in is mocked. Assertions are on what the User sees. All data is synthetic.
+ * Seam: the rendered app shell — the real AuthProvider, App root, ProtectedRoute and LoginScreen in a
+ * memory router with a public page and a page that requires sign-in, under StrictMode as in the app. The
+ * Worker's Session is faked behind the global `fetch`. Assertions are on what the User sees. All data is
+ * synthetic.
  */
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,10 +14,16 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { AuthProvider, useAuth } from '../../../shared/contexts/AuthContext';
+import { AuthProvider } from '../../../shared/contexts/AuthContext';
 import { ProtectedRoute } from '../../../shared/components/ProtectedRoute';
 import { SessionEndRedirect } from '../../../shared/components/SessionEndRedirect';
-import { fetchApi } from '../../../shared/lib/api';
+import { fetchApi, fetchSession } from '../../../shared/lib/api';
+import {
+  fakeWorkerSession,
+  syntheticUser,
+  type SessionState,
+} from '../../../shared/testing/fakeWorkerSession';
+import { GlobalNav } from '../../../widgets/layout/GlobalNav';
 import App from '../../../App';
 import { LoginScreen } from './LoginScreen';
 
@@ -23,57 +31,16 @@ vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
 
 const SESSION_END_NOTICE = 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
 
-type GoogleLoginOptions = {
-  onSuccess: (token: { access_token: string }) => Promise<void>;
-  onError: (error: { error: string }) => void;
-};
-const google = vi.hoisted(() => ({ options: {} as GoogleLoginOptions }));
-vi.mock('@react-oauth/google', () => ({
-  useGoogleLogin: (options: GoogleLoginOptions) => {
-    google.options = options;
-    return () => {};
-  },
-}));
-
-type Answer = { status: number; data?: unknown };
-let answers: Record<string, Answer>;
-
-function answer(action: string, reply: Answer) {
-  answers[action] = reply;
+/** Any request of a page to the Worker; which one it is does not matter to a Session End. */
+function RequestButton({ label, send }: { label: string; send: () => Promise<unknown> }) {
+  return <button onClick={() => send().catch(() => {})}>{label}</button>;
 }
 
-function seedSession() {
-  localStorage.setItem(
-    'user',
-    JSON.stringify({
-      id: 'U-1',
-      name: 'Synthetic User',
-      role: 'user',
-      status: 'approved',
-      hoscode: '00001',
-    }),
-  );
-  localStorage.setItem('token', 'synthetic-session-token');
-}
-
-function RequestButton({ label, action }: { label: string; action: string }) {
-  return (
-    <button
-      onClick={() => {
-        fetchApi(action).catch(() => {});
-      }}
-    >
-      {label}
-    </button>
-  );
-}
-
-function SignOutButton() {
-  const { logout } = useAuth();
-  return <button onClick={() => logout()}>Sign out</button>;
-}
-
-function renderApp(initialPath: string) {
+function renderApp(initialPath: string, session: SessionState = syntheticUser) {
+  const worker = fakeWorkerSession(session, () => ({
+    status: 401,
+    data: { error: 'Unauthorized: No token provided' },
+  }));
   // Mirrors the app router: SessionEndRedirect wraps every route, LoginScreen is outside the App root
   const router = createMemoryRouter(
     [
@@ -90,7 +57,8 @@ function renderApp(initialPath: string) {
                 element: (
                   <div>
                     Public dashboard
-                    <RequestButton label="Load public" action="getDashboardSummaries" />
+                    <GlobalNav />
+                    <RequestButton label="Load public" send={fetchSession} />
                   </div>
                 ),
               },
@@ -102,8 +70,9 @@ function renderApp(initialPath: string) {
                     element: (
                       <div>
                         Records page
-                        <RequestButton label="Load records" action="getEpiData" />
-                        <SignOutButton />
+                        <GlobalNav />
+                        <RequestButton label="Load records" send={fetchSession} />
+                        <RequestButton label="Load from GAS" send={() => fetchApi('getEpiData')} />
                       </div>
                     ),
                   },
@@ -126,11 +95,11 @@ function renderApp(initialPath: string) {
       </QueryClientProvider>
     </StrictMode>,
   );
-  return router;
+  return { router, worker };
 }
 
 /** Each distinct arrival at the LoginScreen, so a test can check that a Session End redirects once. */
-function countLoginArrivals(router: ReturnType<typeof renderApp>) {
+function countLoginArrivals(router: ReturnType<typeof renderApp>['router']) {
   const arrivals = new Set<string>();
   router.subscribe((state) => {
     if (state.location.pathname === '/login') arrivals.add(state.location.key);
@@ -139,36 +108,45 @@ function countLoginArrivals(router: ReturnType<typeof renderApp>) {
 }
 
 async function click(label: string) {
+  const button = await screen.findByText(label);
   await act(async () => {
-    fireEvent.click(screen.getByText(label));
+    fireEvent.click(button);
   });
 }
 
-function memoryStorage() {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      items.set(key, String(value));
-    },
-    removeItem: (key: string) => {
-      items.delete(key);
-    },
-  };
+async function signOutFromTheMenu() {
+  fireEvent.click(await screen.findByTitle('Sign Out'));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'ออกจากระบบ' }));
+  });
+}
+
+/** Holds back every answer of the Worker from now on, so a test can choose the order they arrive in. */
+function holdAnswers() {
+  const held: { method: string; answer: (response: Response) => Promise<void> }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          held.push({
+            method: init?.method ?? 'GET',
+            answer: (response) => act(async () => resolve(response)),
+          });
+        }),
+    ),
+  );
+  return held;
+}
+
+async function comeBackToTheTab() {
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
 }
 
 beforeEach(() => {
-  answers = {};
-  vi.stubGlobal('localStorage', memoryStorage());
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, init: { body: string }) => {
-      const { action } = JSON.parse(init.body);
-      const reply = answers[action] ?? { status: 200, data: { success: true } };
-      return { ok: true, status: 200, json: async () => reply };
-    }),
-  );
 });
 afterEach(() => {
   cleanup();
@@ -177,25 +155,23 @@ afterEach(() => {
 });
 
 describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
-  it('a 401 on a page that requires sign-in leads to the LoginScreen with the Session End notice', async () => {
-    seedSession();
-    answer('getEpiData', { status: 401, data: { error: 'Unauthorized: Token expired' } });
-    const router = renderApp('/records');
+  it('a 401 on a page that requires sign-in leads to the LoginScreen with the notice, and back afterwards', async () => {
+    const { router, worker } = renderApp('/records');
+    await screen.findByText('Records page');
+    worker.session = 'ended';
 
     await click('Load records');
 
-    expect(await screen.findByText('Continue with Google')).toBeTruthy();
+    const link = await screen.findByRole('link', { name: 'Continue with Google' });
     expect(router.state.location.pathname).toBe('/login');
     expect(screen.getByText(SESSION_END_NOTICE)).toBeTruthy();
+    expect(link.getAttribute('href')).toBe('/api/auth/google?returnTo=%2Frecords');
   });
 
   it('a 401 on the public dashboard also leads to the LoginScreen with the notice', async () => {
-    seedSession();
-    answer('getDashboardSummaries', {
-      status: 401,
-      data: { error: 'Unauthorized: Token expired' },
-    });
-    const router = renderApp('/dashboard');
+    const { router, worker } = renderApp('/dashboard');
+    await screen.findByTitle('Sign Out');
+    worker.session = 'ended';
 
     await click('Load public');
 
@@ -204,84 +180,82 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
     expect(screen.getByText(SESSION_END_NOTICE)).toBeTruthy();
   });
 
-  it.each([
-    'Unauthorized: Token expired',
-    'Unauthorized: Invalid token or session not found',
-    'Unauthorized: Account is not approved',
-    'Unauthorized: User not found in database',
-    'Unauthorized: No token provided',
-  ])('every cause gets the same notice: %s', async (error) => {
-    seedSession();
-    answer('getEpiData', { status: 401, data: { error } });
-    renderApp('/records');
-
-    await click('Load records');
+  it('a page opened with a Session that has ended meanwhile says so', async () => {
+    const { router } = renderApp('/records', 'ended');
 
     expect(await screen.findByText(SESSION_END_NOTICE)).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/login');
   });
 
   it('a Sign-out leads to the LoginScreen without the notice', async () => {
-    seedSession();
-    const router = renderApp('/records');
+    const { router, worker } = renderApp('/records');
 
-    await click('Sign out');
+    await signOutFromTheMenu();
 
     expect(await screen.findByText('Continue with Google')).toBeTruthy();
     expect(router.state.location.pathname).toBe('/login');
     expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
+    expect(worker.requests).toContain('DELETE');
   });
 
-  it('a Sign-out whose session deletion answers 401 still shows no notice', async () => {
-    seedSession();
-    answer('deleteSession', { status: 401, data: { error: 'Unauthorized: Token expired' } });
+  it('a Sign-out is no Session End when a check made meanwhile finds the Session gone', async () => {
     renderApp('/records');
+    await screen.findByText('Records page');
+    const held = holdAnswers();
+    await signOutFromTheMenu();
+    await comeBackToTheTab();
+    expect(held.map(({ method }) => method)).toEqual(['DELETE', 'GET']);
 
-    await click('Sign out');
+    await held[1]!.answer(Response.json({ user: null }));
+    await held[0]!.answer(new Response(null, { status: 204 }));
 
     expect(await screen.findByText('Continue with Google')).toBeTruthy();
-    await act(async () => {});
     expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
   });
 
-  it('starting a sign-in clears the notice, and a failed sign-in shows its error instead', async () => {
-    seedSession();
-    answer('getEpiData', { status: 401, data: { error: 'Unauthorized: Token expired' } });
+  it('the latest of two checks counts, whatever order they are answered in', async () => {
     renderApp('/records');
-    await click('Load records');
+    await screen.findByText('Records page');
+    const held = holdAnswers();
+    await comeBackToTheTab();
+    await comeBackToTheTab();
+
+    await held[0]!.answer(Response.json({ user: { ...syntheticUser } }));
+    await held[1]!.answer(Response.json({ user: null }));
+
     expect(await screen.findByText(SESSION_END_NOTICE)).toBeTruthy();
+  });
 
-    await click('Continue with Google');
-    expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
+  it('a Sign-out in another tab is a Session End here on the next request', async () => {
+    const { worker } = renderApp('/records');
+    await screen.findByText('Records page');
+    worker.session = null; // the other tab's Sign-out removed the cookie they share
 
-    await act(async () => {
-      google.options.onError({ error: 'access_denied' });
-    });
-    expect(screen.getByText('Google Sign-In was unsuccessful.')).toBeTruthy();
+    await comeBackToTheTab();
+
+    expect(await screen.findByText(SESSION_END_NOTICE)).toBeTruthy();
+  });
+
+  it('a sign-in in another tab signs this one in, and the notice is gone', async () => {
+    const { router, worker } = renderApp('/records', 'ended');
+    await screen.findByText(SESSION_END_NOTICE);
+    worker.session = syntheticUser;
+
+    await comeBackToTheTab();
+
+    expect(await screen.findByText('Public dashboard')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/dashboard');
     expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
   });
 
   it('a reload after a Session End shows the LoginScreen without the notice', async () => {
-    seedSession();
-    answer('getEpiData', { status: 401, data: { error: 'Unauthorized: Token expired' } });
-    renderApp('/records');
-    await click('Load records');
+    renderApp('/records', 'ended');
     expect(await screen.findByText(SESSION_END_NOTICE)).toBeTruthy();
 
     cleanup();
-    renderApp('/login');
+    renderApp('/login', null);
 
     expect(await screen.findByText('Continue with Google')).toBeTruthy();
-    expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
-  });
-
-  it('a Lost Response is not a Session End: the User stays signed in on the page', async () => {
-    seedSession();
-    answer('getEpiData', { status: 405, data: { error: 'GET is not supported' } });
-    renderApp('/records');
-
-    await click('Load records');
-
-    expect(screen.getByText('Records page')).toBeTruthy();
     expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
   });
 
@@ -289,11 +263,16 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
     // ProtectedRoute and SessionEndRedirect both replace to /login in one commit, which the User sees as one
     // LoginScreen; what must not happen is extra redirects per refused request
     async function arrivalsAfter(clicks: number) {
-      seedSession();
-      answer('getEpiData', { status: 401, data: { error: 'Unauthorized: Token expired' } });
-      const arrivals = countLoginArrivals(renderApp('/records'));
+      const { router } = renderApp('/records');
+      const load = await screen.findByText('Load records');
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () =>
+          Response.json({ error: { code: 'SESSION_ENDED', message: 'x' } }, { status: 401 }),
+        ),
+      );
+      const arrivals = countLoginArrivals(router);
       await act(async () => {
-        const load = screen.getByText('Load records');
         for (let i = 0; i < clicks; i++) fireEvent.click(load);
       });
       expect(await screen.findAllByText(SESSION_END_NOTICE)).toHaveLength(1);
@@ -305,10 +284,7 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
   });
 
   it('after a Session End the User can still leave the LoginScreen for the public dashboard', async () => {
-    seedSession();
-    answer('getEpiData', { status: 401, data: { error: 'Unauthorized: Token expired' } });
-    const router = renderApp('/records');
-    await click('Load records');
+    const { router } = renderApp('/records', 'ended');
     expect(await screen.findByText(SESSION_END_NOTICE)).toBeTruthy();
 
     await act(async () => {
@@ -316,5 +292,50 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
     });
 
     expect(screen.getByText('Public dashboard')).toBeTruthy();
+  });
+});
+
+describe('Issue #239 — what does not end a Session', () => {
+  it('a Lost Response: the User stays signed in on the page', async () => {
+    const { worker } = renderApp('/records');
+    await screen.findByText('Records page');
+    worker.session = 'no answer';
+
+    await click('Load records');
+    await comeBackToTheTab();
+
+    expect(screen.getByText('Records page')).toBeTruthy();
+    expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
+  });
+
+  it('a Lost Response while the page opens: it says so and can be tried again', async () => {
+    const { router, worker } = renderApp('/records', 'no answer');
+    expect((await screen.findByRole('alert')).textContent).toMatch('ไม่ได้รับคำตอบจากเซิร์ฟเวอร์');
+    expect(router.state.location.pathname).toBe('/records');
+    worker.session = syntheticUser;
+
+    await click('ลองใหม่');
+
+    expect(await screen.findByText('Records page')).toBeTruthy();
+  });
+
+  it('a Sign-out without an answer: the User is told it is not certain, and to repeat it', async () => {
+    const { worker } = renderApp('/records');
+    await screen.findByText('Records page');
+    worker.session = 'no answer';
+
+    await signOutFromTheMenu();
+
+    expect(await screen.findByText(/ยังไม่แน่ใจว่าออกจากระบบแล้ว/)).toBeTruthy();
+    expect(screen.getByText('Records page')).toBeTruthy();
+  });
+
+  it('a 401 from the GAS backend, which does not know the Session', async () => {
+    renderApp('/records');
+
+    await click('Load from GAS');
+
+    expect(screen.getByText('Records page')).toBeTruthy();
+    expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
   });
 });

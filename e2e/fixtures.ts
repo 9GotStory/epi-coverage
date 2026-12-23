@@ -1,10 +1,12 @@
+import type { SyntheticAccount } from './localWorker';
+
 /**
  * ข้อมูลจำลองสำหรับ E2E (Issue #93) — สังเคราะห์ทั้งหมด
  * ห้ามใส่ข้อมูลบุคคลจริง ค่าจริง หรือ credential จริงใด ๆ (CLAUDE.md §6)
  */
 
 /** ผู้ใช้จำลอง role user สังกัด รพ.สต. จำลอง */
-export const syntheticUser = (overrides: Record<string, unknown> = {}) => ({
+export const syntheticUser = (overrides: Partial<SyntheticAccount> = {}): SyntheticAccount => ({
   id: 'e2e-user-1',
   google_id: 'e2e-google-sub',
   email: 'e2e-user@example.test',
@@ -12,8 +14,6 @@ export const syntheticUser = (overrides: Record<string, unknown> = {}) => ({
   hoscode: '06422',
   role: 'user',
   status: 'approved',
-  created_at: '2026-01-01T00:00:00.000Z',
-  last_login: '2026-10-31T00:00:00.000Z',
   ...overrides,
 });
 

@@ -8,6 +8,7 @@ function worker(
   appEnv: 'local' | 'staging' | 'production',
   databaseId: string,
   commit: string,
+  rateLimitNamespace: string,
 ) {
   return {
     worker: {
@@ -24,6 +25,15 @@ function worker(
         APP_ENV: bindings.text(appEnv),
         COMMIT: bindings.text(commit),
         DB: bindings.d1({ name, id: databaseId }),
+        // Counted per IP address. One sign-in makes two requests.
+        SIGN_IN_LIMIT: bindings.rateLimit({
+          namespace: rateLimitNamespace,
+          simple: { limit: 20, period: 60 },
+        }),
+        GOOGLE_CLIENT_ID: bindings.secret(),
+        GOOGLE_CLIENT_SECRET: bindings.secret(),
+        // Production's Users come from the data migration, which needs an empty database (Issue #229).
+        ...(appEnv !== 'production' && { FIRST_SUPERADMIN_EMAIL: bindings.secret() }),
       },
     },
   };
@@ -47,6 +57,7 @@ export default defineConfig(({ mode }) => {
         'staging',
         databaseIdFrom('STAGING_D1_DATABASE_ID'),
         commit,
+        '239001',
       );
     // Named `prod` because Vite builds default to `production`, which must stay local.
     case 'prod':
@@ -55,12 +66,13 @@ export default defineConfig(({ mode }) => {
         'production',
         databaseIdFrom('PROD_D1_DATABASE_ID'),
         commit,
+        '239002',
       );
     case undefined: // cf workers types
     case 'development': // vite dev
     case 'production': // vite build without --mode
     case 'test': // vitest
-      return worker('epi-coverage-local', 'local', LOCAL_D1_ID, 'local');
+      return worker('epi-coverage-local', 'local', LOCAL_D1_ID, 'local', '239000');
     default:
       throw new Error(`Unknown mode "${mode}". Use "staging" or "prod", or no --mode for local.`);
   }

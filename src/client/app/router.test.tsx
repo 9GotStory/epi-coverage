@@ -3,7 +3,7 @@
  * Issue #235 — every route, redirect and signed-in-only guard, pinned across the react-router upgrade.
  *
  * Seam: the app's own `router` with the real pages, layouts and AuthProvider, nested as in main.tsx. Only
- * the global `fetch` and Google sign-in are faked. Assertions are on the address and the page the User
+ * the global `fetch` is faked, with the Worker's Session behind it. Assertions are on the address and the page the User
  * ends up at. All data is synthetic.
  */
 import { StrictMode } from 'react';
@@ -12,11 +12,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router/dom';
 import { AuthProvider } from '../shared/contexts/AuthContext';
-import type { User } from '../shared/types';
+import type { SessionUser } from '@shared/auth';
+import { fakeWorkerSession, syntheticUser } from '../shared/testing/fakeWorkerSession';
 import { router } from './router';
 
 vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
-vi.mock('@react-oauth/google', () => ({ useGoogleLogin: () => () => {} }));
 
 /** Text that only the page at that address shows. */
 const PAGE = {
@@ -33,32 +33,16 @@ const PAGE = {
 } as const;
 type Path = keyof typeof PAGE;
 
-type Account = Pick<User, 'role' | 'status' | 'hoscode'>;
-const USER: Account = { role: 'user', status: 'approved', hoscode: '00001' };
-const ADMIN: Account = { role: 'admin', status: 'approved', hoscode: '00001' };
-const SUPERADMIN: Account = { role: 'superadmin', status: 'approved', hoscode: '00001' };
-const DISTRICT_OFFICE_ADMIN: Account = { role: 'admin', status: 'approved', hoscode: '00588' };
-const PENDING: Account = { role: 'user', status: 'pending', hoscode: '00001' };
-const REJECTED: Account = { role: 'user', status: 'rejected', hoscode: '00001' };
-
-function memoryStorage() {
-  const items = new Map<string, string>();
-  return {
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      items.set(key, String(value));
-    },
-    removeItem: (key: string) => {
-      items.delete(key);
-    },
-  };
-}
+// Only an approved account has a Session, so there is no other Approval Status to test here (Issue #239)
+type Account = Pick<SessionUser, 'role' | 'hoscode'>;
+const USER: Account = { role: 'user', hoscode: '00001' };
+const ADMIN: Account = { role: 'admin', hoscode: '00001' };
+const SUPERADMIN: Account = { role: 'superadmin', hoscode: '00001' };
+const DISTRICT_OFFICE_ADMIN: Account = { role: 'admin', hoscode: '00588' };
+const NO_ROLE: Account = { role: null, hoscode: '00001' };
 
 async function visit(path: string, account: Account | null) {
-  if (account) {
-    localStorage.setItem('user', JSON.stringify({ id: 'U-1', name: 'Synthetic User', ...account }));
-    localStorage.setItem('token', 'synthetic-session-token');
-  }
+  fakeWorkerSession(account && { ...syntheticUser, ...account });
   await router.navigate(path);
   expect(window.location.pathname).toBe(path);
   render(
@@ -78,16 +62,7 @@ async function expectPage(path: Path) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('localStorage', memoryStorage());
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ status: 400, data: { error: 'synthetic: no data' } }),
-    })),
-  );
 });
 afterEach(() => {
   cleanup();
@@ -101,7 +76,6 @@ describe('without signing in', () => {
     ['/dashboard', '/dashboard'],
     ['/login', '/login'],
     ['/pending', '/pending'],
-    ['/setup', '/login'],
     ['/dashboard/epi-1yr', '/login'],
     ['/dashboard/epi-2yr', '/login'],
     ['/dashboard/epi-3yr', '/login'],
@@ -135,19 +109,13 @@ describe('signed in', () => {
     ['a user', USER, '/upload', '/dashboard'],
     ['a user', USER, '/login', '/dashboard'],
     ['a user', USER, '/pending', '/dashboard'],
-    ['a user', USER, '/setup', '/dashboard'],
     ['an admin', ADMIN, '/dashboard/epi-1yr', '/dashboard/epi-1yr'],
     ['an admin', ADMIN, '/admin', '/admin'],
     ['an admin of another facility', ADMIN, '/upload', '/dashboard'],
     ['a superadmin', SUPERADMIN, '/dashboard/epi-1yr', '/dashboard/epi-1yr'],
     ['a superadmin', SUPERADMIN, '/admin', '/admin'],
     ['a District Office admin', DISTRICT_OFFICE_ADMIN, '/upload', '/upload'],
-    ['a pending account', PENDING, '/dashboard', '/dashboard'],
-    ['a pending account', PENDING, '/dashboard/epi-1yr', '/pending'],
-    ['a pending account', PENDING, '/admin', '/pending'],
-    ['a pending account', PENDING, '/login', '/pending'],
-    ['a pending account', PENDING, '/setup', '/pending'],
-    ['a rejected account', REJECTED, '/dashboard/epi-1yr', '/login'],
+    ['a User whose stored Role is not one', NO_ROLE, '/dashboard/epi-1yr', '/dashboard'],
   ])('%s (%o) opening %s arrives at %s', async (_who, account, from, to) => {
     await visit(from, account);
     await expectPage(to);

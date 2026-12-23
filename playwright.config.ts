@@ -1,10 +1,13 @@
 import { defineConfig } from '@playwright/test';
+import { E2E_STATE_DIR, LOCAL_D1_ID } from './e2e/localWorker';
 
 /**
- * E2E สำหรับ flow หลัง login (Issue #93) — auth แบบ mock ไม่แตะ production:
- * - dev server รันด้วย VITE_GAS_API_URL ปลอม (e2e-mock.invalid) — ทุก request ถูก
- *   page.route ดักจับและตอบด้วย fixtures ข้อมูลจำลองเท่านั้น ไม่มีวันไปถึง backend จริง
- * - ไฟล์ spec ใช้นามสกุล .e2e.ts เพื่อไม่ให้ vitest (ค่าเริ่มต้น *.test./*.spec.) มาเก็บไปรัน
+ * E2E against the local Worker and a local D1 with synthetic data (Issues #93, #239):
+ * - the app specs run on the production build, so its Content Security Policy is in force;
+ * - a spec signs in by seeding a Session in that database (e2e/localWorker.ts);
+ * - features still on the GAS backend call `/e2e-gas` on the app's own origin, which `page.route`
+ *   answers with fixtures;
+ * - spec files end in .e2e.ts so that Vitest does not collect them.
  */
 export default defineConfig({
   testDir: './e2e',
@@ -15,10 +18,25 @@ export default defineConfig({
     baseURL: 'http://127.0.0.1:5199',
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: 'pnpm dev --host 127.0.0.1 --port 5199 --strictPort',
-    url: 'http://127.0.0.1:5199',
-    reuseExistingServer: !process.env.CI,
-    env: { VITE_GAS_API_URL: 'https://e2e-mock.invalid/exec' },
-  },
+  webServer: [
+    {
+      command: [
+        `rm -rf ${E2E_STATE_DIR}`,
+        `pnpm exec cf d1 migrations apply ${LOCAL_D1_ID} --local --persist-to ${E2E_STATE_DIR}`,
+        'pnpm build',
+        'pnpm preview --host 127.0.0.1 --port 5199 --strictPort',
+      ].join(' && '),
+      url: 'http://127.0.0.1:5199/api/health',
+      timeout: 120_000,
+      // Always a fresh build and database: a server left running would test old code
+      reuseExistingServer: false,
+      env: { VITE_GAS_API_URL: '/e2e-gas', E2E_STATE_DIR },
+    },
+    {
+      // Only for dev-server-files.e2e.ts
+      command: 'pnpm dev --host 127.0.0.1 --port 5198 --strictPort',
+      url: 'http://127.0.0.1:5198',
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });

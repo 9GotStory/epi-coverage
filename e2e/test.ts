@@ -10,6 +10,7 @@ export const test = base.extend({
     const guard = await installLoopbackNetworkGuard(context);
     await provide(context);
     guard.assertNoBlockedRequests();
+    guard.assertNoPolicyViolations();
   },
 });
 

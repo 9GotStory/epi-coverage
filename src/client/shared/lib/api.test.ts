@@ -1,111 +1,134 @@
 // @vitest-environment jsdom
 /**
- * Issue #156 — a Lost Response (CONTEXT.md §50) must not sign the User out.
+ * The one module that talks to a backend. Issue #239: the Worker's API answers with real HTTP statuses.
+ * A 401 is a Session End (CONTEXT.md §51); no answer is a Lost Response (§50) and never a Session End.
+ * Until its last caller is ported, `fetchApi` still reaches the GAS backend, whose answers say nothing
+ * about the User's Session.
  *
- * The backend answers every GET with status 405; a GET only reaches it when a POST's answer was lost
- * in a redirect. `fetchApi` turns that 405 into a `LostResponseError` and leaves the session alone,
- * while a real 401 still signs the User out.
- *
- * Seam: `fetchApi` with the global `fetch` stubbed, listening for `auth:unauthorized` on `window`.
- * All payloads are synthetic.
+ * Seam: the exported functions with the global `fetch` stubbed, listening for `auth:unauthorized` on
+ * `window`. All payloads are synthetic.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fetchApi, fetchSession, LostResponseError, ServerAnswerError, signOut } from './api';
+
+vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
 
 const LOST_RESPONSE_MESSAGE = 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ — คำขออาจทำงานสำเร็จแล้ว โปรดตรวจสอบก่อนทำซ้ำ';
 
-let unauthorized = 0;
+let sessionEnds = 0;
 const onUnauthorized = () => {
-  unauthorized += 1;
+  sessionEnds += 1;
 };
 
-async function loadApi(answer: unknown) {
-  vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec');
-  vi.stubGlobal('localStorage', { getItem: () => 'synthetic-session-token' });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, status: 200, json: async () => answer })),
-  );
-  vi.resetModules();
-  return import('./api');
+function answerWith(answer: Response | Error) {
+  const fetchStub = vi.fn<typeof fetch>(async () => {
+    if (answer instanceof Error) throw answer;
+    return answer;
+  });
+  vi.stubGlobal('fetch', fetchStub);
+  return fetchStub;
 }
 
+const failureOf = (request: Promise<unknown>) => request.then(() => null).catch((err) => err);
+
 beforeEach(() => {
-  unauthorized = 0;
+  sessionEnds = 0;
   window.addEventListener('auth:unauthorized', onUnauthorized);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
   window.removeEventListener('auth:unauthorized', onUnauthorized);
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
-describe('Issue #156 — fetchApi and the Lost Response', () => {
-  it('a 405 rejects with a LostResponseError carrying the Lost Response message and keeps the session', async () => {
-    const { fetchApi, LostResponseError } = await loadApi({
-      status: 405,
-      data: { error: 'GET is not supported' },
-    });
-    const error = await fetchApi('upsertEpiData', { chunk: [] }).catch((err) => err);
+describe('Issue #239 — the Worker API', () => {
+  const user = {
+    id: 'U-1',
+    email: 'staff@example.test',
+    name: 'Synthetic User',
+    hoscode: '00001',
+    role: 'user',
+  };
+
+  it('reads the signed-in User', async () => {
+    answerWith(Response.json({ user }));
+    await expect(fetchSession()).resolves.toEqual(user);
+  });
+
+  it('reads that nobody is signed in', async () => {
+    answerWith(Response.json({ user: null }));
+    await expect(fetchSession()).resolves.toBeNull();
+    expect(sessionEnds).toBe(0);
+  });
+
+  it('signs out with a request that changes state', async () => {
+    const fetchStub = answerWith(new Response(null, { status: 204 }));
+    await signOut();
+    expect(fetchStub).toHaveBeenCalledWith(
+      '/api/session',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
+  it('a 401 is a Session End, and an answer from the server', async () => {
+    answerWith(Response.json({ error: { code: 'SESSION_ENDED', message: 'x' } }, { status: 401 }));
+    expect(await failureOf(fetchSession())).toBeInstanceOf(ServerAnswerError);
+    expect(sessionEnds).toBe(1);
+  });
+
+  it.each([403, 405, 500, 503])(
+    'a %i is an answer from the server and no Session End',
+    async (status) => {
+      answerWith(
+        Response.json({ error: { code: 'SYNTHETIC', message: 'Synthetic refusal' } }, { status }),
+      );
+      const error = await failureOf(fetchSession());
+      expect(error).toBeInstanceOf(ServerAnswerError);
+      expect(error.message).toBe('Synthetic refusal');
+      expect(sessionEnds).toBe(0);
+    },
+  );
+
+  it.each<[string, Response | Error]>([
+    ['the network fails', new TypeError('Failed to fetch')],
+    ['something other than the Worker answers', new Response('<html>502</html>', { status: 502 })],
+    ['the answer is cut short', new Response('{"user":', { status: 200 })],
+    ['a 401 is not the one of the Worker', Response.json({ message: 'proxy' }, { status: 401 })],
+    ['a 200 is not the answer of the Worker', Response.json({ hello: 'portal' })],
+  ])('it is a Lost Response and never a Session End when %s', async (_what, answer) => {
+    answerWith(answer);
+    const error = await failureOf(fetchSession());
     expect(error).toBeInstanceOf(LostResponseError);
     expect(error.message).toBe(LOST_RESPONSE_MESSAGE);
-    expect(unauthorized).toBe(0);
+    expect(sessionEnds).toBe(0);
   });
+});
 
-  it('a 401 still signs the User out and rejects', async () => {
-    const { fetchApi, LostResponseError } = await loadApi({
-      status: 401,
-      data: { error: 'Unauthorized: Session expired' },
-    });
-    const error = await fetchApi('upsertEpiData', { chunk: [] }).catch((err) => err);
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(LostResponseError);
-    expect(error.message).toBe('Unauthorized: Session expired');
-    expect(unauthorized).toBe(1);
-  });
-
-  it("Issue #217: an error status in the answer rejects with a ServerAnswerError carrying the server's text", async () => {
-    const { fetchApi, ServerAnswerError, LostResponseError } = await loadApi({
-      status: 500,
-      data: { error: 'Invalid import scope.' },
-    });
-    const error = await fetchApi('upsertEpiData', { chunk: [] }).catch((err) => err);
-    expect(error).toBeInstanceOf(ServerAnswerError);
-    expect(error).not.toBeInstanceOf(LostResponseError);
-    expect(error.message).toBe('Invalid import scope.');
-    expect(unauthorized).toBe(0);
-  });
-
-  it('Issue #217: a 401 is an answer from the server too', async () => {
-    const { fetchApi, ServerAnswerError } = await loadApi({
-      status: 401,
-      data: { error: 'Unauthorized: Session expired' },
-    });
-    expect(await fetchApi('upsertEpiData', { chunk: [] }).catch((err) => err)).toBeInstanceOf(
-      ServerAnswerError,
-    );
-  });
-
-  it('Issue #217: a request whose answer never arrived is not a ServerAnswerError', async () => {
-    const { fetchApi, ServerAnswerError } = await loadApi({});
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('Failed to fetch');
-      }),
-    );
-    const error = await fetchApi('upsertEpiData', { chunk: [] }).catch((err) => err);
-    expect(error).toBeInstanceOf(TypeError);
-    expect(error).not.toBeInstanceOf(ServerAnswerError);
-  });
-
+describe('fetchApi, the GAS backend until it is ported', () => {
   it('a 200 resolves with the data', async () => {
-    const { fetchApi } = await loadApi({ status: 200, data: { success: true, inserted: 2 } });
+    answerWith(Response.json({ status: 200, data: { success: true, inserted: 2 } }));
     await expect(fetchApi('upsertEpiData', { chunk: [] })).resolves.toEqual({
       status: 200,
       data: { success: true, inserted: 2 },
     });
-    expect(unauthorized).toBe(0);
+  });
+
+  it.each([401, 405, 500])(
+    "Issue #217: an error status %i is the server's answer; it never ends the Session (Issue #239)",
+    async (status) => {
+      answerWith(Response.json({ status, data: { error: 'Synthetic refusal' } }));
+      const error = await failureOf(fetchApi('upsertEpiData', { chunk: [] }));
+      expect(error).toBeInstanceOf(ServerAnswerError);
+      expect(error.message).toBe('Synthetic refusal');
+      expect(sessionEnds).toBe(0);
+    },
+  );
+
+  it('Issue #217: a request whose answer never arrived is a Lost Response', async () => {
+    answerWith(new TypeError('Failed to fetch'));
+    const error = await failureOf(fetchApi('upsertEpiData', { chunk: [] }));
+    expect(error).toBeInstanceOf(LostResponseError);
+    expect(sessionEnds).toBe(0);
   });
 });

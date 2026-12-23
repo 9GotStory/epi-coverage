@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 
 /**
@@ -10,9 +10,18 @@ import { useAuth } from '../contexts/AuthContext';
 export function SessionEndRedirect() {
   const { sessionEnded } = useAuth();
   const navigate = useNavigate();
+  // A ref, because moving between pages must not fire the redirect again
+  const location = useLocation();
+  const page = useRef(location);
+  useEffect(() => {
+    page.current = location;
+  }, [location]);
 
   useEffect(() => {
-    if (sessionEnded) navigate('/login', { replace: true });
+    if (!sessionEnded) return;
+    const { pathname, search } = page.current;
+    const from = pathname === '/login' ? undefined : pathname + search;
+    navigate('/login', { replace: true, state: { from } });
   }, [sessionEnded, navigate]);
 
   return <Outlet />;

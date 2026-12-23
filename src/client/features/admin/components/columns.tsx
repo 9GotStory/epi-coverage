@@ -121,7 +121,7 @@ export const columns: ColumnDef<UserRow>[] = [
       const user = row.original;
       const meta = table.options.meta;
 
-      const isSelf = user.google_id === meta?.currentUserId;
+      const isSelf = user.id === meta?.currentUserId;
       // Issue #166 (ADR-0013): admin จัดการได้เฉพาะแถวที่ Role เป็น `user` — Role อื่นใดของผู้ใช้งานเท่ากับ admin (fail closed)
       const isSuperadmin = meta?.currentUserRole === 'superadmin';
       const disabled =

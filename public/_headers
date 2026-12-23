@@ -1,0 +1,7 @@
+# Headers of the app itself; the Worker sets its own on /api/* (src/worker/protections.ts).
+# Styles allow inline ones because sonner and Radix add <style> elements at run time.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff

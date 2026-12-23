@@ -31,7 +31,7 @@ Do not duplicate canonical information between documents. When sources appear to
 | Technical architecture & security     | `docs/spec.md`           | Frontend/backend architecture, integration boundaries, auth, deployment constraints                           |
 | Worker deployment & provisioning      | `docs/deployment.md`     | Staging and production workflows, provisioning wizard, where secrets live, deployed commit                    |
 | UI & design system                    | `DESIGN.md`              | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
-| Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0016` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
+| Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0018` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
 
 ### Required Reading Before Editing
 
@@ -64,7 +64,7 @@ backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour 
 docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app and `/api/health`; the app still calls GAS for everything else.
+The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in and the Session. Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
 
 - **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
 - **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.
@@ -121,9 +121,11 @@ Security-sensitive behavior must fail closed:
 
 - Never hardcode secrets, OAuth credentials, deployment IDs, or private endpoint configuration; never remove authentication/authorization checks; never trust client-provided authorization state; never expose privileged functionality through UI-only checks.
 - **Role Management (`ADR-0013`):** Only `superadmin` changes a Role; `admin` changes only rows whose Role is `user`; no user changes their own row.
-- **Public `/dashboard` & Facility Breakdown Authorization (`ADR-0014`):** The Summary Dashboard (`/dashboard`) stays public for district totals, district per-vaccine counts, and Coverage Goals. Facility Breakdown (`facilityBreakdownV1` / `facilityBreakdownV2`) is returned only to a caller with a valid token (an approved account, any Role). `getDashboardSummaries` and `getDashboardSummariesMultiYear` withhold Facility Breakdown when unauthenticated and return `401` (Session End) for a rejected token; the browser clears its query cache whenever signed-in state changes (sign-in, Sign-out, Session End).
-- **POST-Only API & Fail-Closed `doGet` 405 (`Issue #156`, `docs/spec.md` §3.1):** Every API action executes through `doPost`, and request authentication is verified server-side as `docs/spec.md` §3.1 defines. `doGet` always returns static status `405` without checking tokens, dispatching actions, or opening the spreadsheet (fail closed). The frontend treats `405` as Lost Response (`CONTEXT.md` §50), never as Session End (`401`).
-- **Session Storage (`Issue #80`, `docs/schema.md` §8, `docs/spec.md` §3.1):** Authentication verifies `session_id`; the `sessions.token` column persists only an audit-only SHA-256 hex digest of the login Google access token—never a usable raw credential at rest.
+- **Public `/dashboard` & Facility Breakdown Authorization (`ADR-0014`):** The Summary Dashboard (`/dashboard`) stays public for district totals, district per-vaccine counts, and Coverage Goals. Facility Breakdown (`facilityBreakdownV1` / `facilityBreakdownV2`) is returned only to a signed-in caller (an approved account, any Role). `getDashboardSummaries` and `getDashboardSummariesMultiYear` withhold Facility Breakdown when unauthenticated and return `401` (Session End) for a rejected token; the browser clears its query cache whenever signed-in state changes (sign-in, Sign-out, Session End).
+- **REST API (`ADR-0018`):** `GET` never changes data, except that a refused Session is deleted. `401` means Session End and nothing else; missing permission is `403`. No answer from the Worker is a Lost Response (`CONTEXT.md` §50), never a Session End. Error bodies and logs never contain individual-level data, Session ids, tokens or secrets.
+- **Request Protections (`ADR-0017`, `docs/spec.md` §3.1):** Every state-changing request must carry the app's own `Origin`. Keep the Content Security Policy in `public/_headers` free of inline scripts, third-party scripts and `eval`. The Audit Log takes the IP address and User-Agent from the request, never from its body.
+- **GAS Backend Until Removed (`Issue #156`):** Every GAS action executes through `doPost`; `doGet` always returns static status `405` (fail closed). No GAS answer ends the Worker's Session.
+- **Sign-in & Session (`ADR-0017`, `docs/schema.md` §8):** The Worker runs Google sign-in; the browser never receives a Google token, and neither a token nor a digest of one is stored. The Session id exists only in a `__Host-`, `HttpOnly` cookie; D1 stores its SHA-256. Role, Approval Status and Facility Code are read from D1 on every request. Tests sign in by seeding a Session in the local D1; never add a test-only entry point to production code.
 
 ### 5.6 Governance vs Production Release Separation
 

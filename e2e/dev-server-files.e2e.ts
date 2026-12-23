@@ -6,6 +6,8 @@ import { expect, test } from './test';
  * Tracked files stand in for the sensitive ones.
  */
 test.describe('dev server', () => {
+  test.use({ baseURL: 'http://127.0.0.1:5198' });
+
   for (const file of ['/package.json', '/backend/deploy.config.example']) {
     for (const path of [file, `${file}?raw`, `${file}?import`, `/@fs${process.cwd()}${file}`]) {
       test(`refuses ${path.replace(process.cwd(), '<repo>')}`, async ({ request }) => {

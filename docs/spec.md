@@ -7,7 +7,7 @@
 - **Database:** Google Sheets
 - **Hosting:** Cloudflare Pages (build ล่าสุดก่อนย้ายโครงสร้าง)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มีเฉพาะ `/api/health` งานอื่นทั้งหมดยังเรียก GAS ตามเอกสารนี้จนกว่า ticket ของงานนั้นจะย้าย
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ และ Session (§3.1) งานอื่นทั้งหมดยังเรียก GAS ตามเอกสารนี้จนกว่า ticket ของงานนั้นจะย้าย GAS ไม่รู้จัก Session ของ Worker งานที่ต้องเข้าสู่ระบบและยังไม่ย้ายจึงใช้ไม่ได้ในแอปที่รันจาก `main` และ staging ส่วน Pages + GAS เดิมไม่ได้รับผลกระทบ
 
 ## 2. Technology Stack (Frontend)
 
@@ -19,18 +19,24 @@
 - **Excel Parsing (Import):** `xlsx` (SheetJS) — อ่านไฟล์ฝั่ง Browser
 - **Excel Export:** `xlsx` (SheetJS) — ใช้ไลบรารีเดียวกันในการ Export รายชื่อออกเป็นไฟล์ .xlsx
 - **PDF Export:** `jspdf` + `jspdf-autotable` — สร้าง PDF รายชื่อส่ง อสม.
-- **Authentication:** `@react-oauth/google`
+- **Authentication:** Google OAuth 2.0 (Authorization Code + PKCE) ที่ Worker ทำเองทั้งหมด ฝั่ง browser ไม่มีไลบรารีหรือ script ของ Google
 
 ## 3. Architecture & Code Best Practices
 
 ### 3.1 ความปลอดภัย (Security & API Protection)
 
-- **Session Verification:** ฝั่ง React ได้รับ access token จาก Google (implicit flow ไม่ใช่ ID Token) และส่งให้ GAS ครั้งเดียวตอนเข้าสู่ระบบ (`loginWithGoogle`) GAS ยืนยัน token กับ Google ตามข้อ "ตรวจผู้รับของ Google token" ด้านล่าง แล้วออก `session_id` (UUID อายุ 24 ชั่วโมง, [`schema.md`](schema.md) §8) ให้ผู้ใช้ที่ Approval Status เป็น `approved` คำขอหลังจากนั้นส่ง `session_id` ใน body เป็น `auth_token` ทุกครั้ง GAS ตรวจว่าเซสชันมีอยู่และยังไม่หมดอายุ แล้วอ่าน Role, Approval Status และสังกัดจากแถวใน `Users` ของคำขอนั้นเอง ไม่เชื่อค่าที่ browser ส่งมา Google token ไม่ถูกส่งซ้ำและไม่ถูกเก็บในรูปที่ใช้งานได้
-- **Environment Variables:** เก็บ URL ของ GAS Web App และ Client ID ของ Google ไว้ในไฟล์ `.env` เสมอ ห้าม Hardcode และต้องเพิ่ม `.env` ไว้ใน `.gitignore` ทุกครั้ง ฝั่ง GAS เก็บ Client ID เดียวกันใน Script Property `GOOGLE_CLIENT_ID` ไม่อยู่ในซอร์ส
-- **ตรวจผู้รับของ Google token (`loginWithGoogle`, `createUser`):** ทั้งสอง action เป็น public และรับ Google access token เซิร์ฟเวอร์ถาม `oauth2.googleapis.com/tokeninfo` ก่อนว่า `aud` ของ token ตรงกับ `GOOGLE_CLIENT_ID` แล้วจึงอ่านตัวตนจาก `userinfo` เพราะ access token ของ Google ใช้กับ `userinfo` ได้ไม่ว่าออกให้แอปใด token ส่งใน body หรือ header เท่านั้น ไม่อยู่ใน URL Fail closed: ถ้ายังไม่ได้ตั้ง `GOOGLE_CLIENT_ID` ทั้งการเข้าสู่ระบบและการลงทะเบียนถูกปฏิเสธทุกคำขอ โดยไม่ส่ง token ไปที่ใด จึงต้องตั้ง property นี้ก่อน deploy backend `createUser` รับเฉพาะ token กับ `hoscode` ตัวตน, `id`, Role และ Approval Status เป็นของเซิร์ฟเวอร์ ([`features.md`](features.md) §1) ฝั่ง browser ถือ token ไว้ในหน่วยความจำเท่านั้นระหว่าง First-time Setup ไม่เขียนลง storage
-- **GAS Deployment Settings:** ตั้งค่า Web App ดังนี้: `Execute as: Me (owner)` และ `Who has access: Anyone` เพื่อให้ API รับ Request จากฝั่ง React ได้ (การตรวจสอบสิทธิ์ทำผ่าน `session_id` ตามข้อ Session Verification)
-- **Session Token ฝั่ง Browser (คำวินิจฉัย Issue #80):** Frontend เก็บ session token ใน `localStorage` เพื่อรักษาสถานะล็อกอินข้ามการรีเฟรช — ต้นทางเสี่ยงคือ XSS ที่ขโมย token ได้ ปัจจุบันไม่พบ vector XSS (React escaping ทุกจุด render) และทางเลือกที่ป้องกันได้ดีกว่ายังใช้ไม่ได้ในสถาปัตยกรรมนี้: `ContentService` ของ GAS ตั้ง `Set-Cookie` (httpOnly) ไม่ได้ ส่วนการเก็บในหน่วยความจำอย่างเดียวบังคับให้ล็อกอินใหม่ทุกครั้งที่รีเฟรชหน้า จึงยอมรับความเสี่ยงนี้ไว้ — หากภายหลังย้ายออกจาก GAS หรือพบ vector XSS ให้รีวินิจฉัยเป็น httpOnly cookie หรือ token แบบ memory-only ทันที
-- **API รับเฉพาะ POST (Issue #156):** ทุก action เรียกผ่าน `doPost` เท่านั้น `doGet` ตอบ `status` 405 คงที่ทุกครั้ง โดยไม่ตรวจ token ไม่ dispatch action และไม่เปิด spreadsheet (fail closed) GET ที่มาถึง backend คือ POST ที่ Google ตอบ redirect แล้ว browser ตามไปโดยไม่มี body Frontend จึงถือ 405 เป็น Lost Response ([`CONTEXT.md`](../CONTEXT.md) §50) ไม่ใช่ session หมดอายุ ส่วน 401 หมายถึงปัญหา session จริงเท่านั้นและพาออกจากระบบ ไม่ใช้ `redirect: 'manual'`/`'error'` หรือ `response.redirected` เพราะทุกคำตอบของ Apps Script Content Service ถูก redirect ไป `script.googleusercontent.com`
+- **การเข้าสู่ระบบ ([ADR-0017](adr/0017-google-sign-in-and-cookie-session.md)):** ปุ่มเข้าสู่ระบบเปิด `GET /api/auth/google` Worker สร้าง `state` กับ PKCE verifier เก็บใน cookie `__Host-epi_signin` (`HttpOnly` อายุ 10 นาที ใช้ครั้งเดียว) แล้วพาไป Google ขากลับที่ `/api/auth/google/callback` Worker ตรวจ `state` ก่อน แลก code ด้วย client secret อ่านโปรไฟล์ครั้งเดียว แล้วทิ้ง token browser ไม่เคยได้รับ Google token และไม่มี token หรือ digest ของ token เก็บอยู่ที่ใด Fail closed: ถ้ายังไม่ได้ตั้ง `GOOGLE_CLIENT_ID` หรือ `GOOGLE_CLIENT_SECRET` ทุกคนเข้าสู่ระบบไม่ได้ เมื่อสำเร็จพากลับหน้าเดิมที่อยู่ในแอปนี้เท่านั้น เมื่อไม่สำเร็จพาไป `/login?signin=<สาเหตุ>` (รายการใน `src/shared/auth.ts`) หรือ `/pending`
+- **Session:** cookie `__Host-epi_session` (`HttpOnly`, `Secure`, `SameSite=Lax`, 24 ชั่วโมง ไม่ต่ออายุ) เก็บรหัสสุ่ม 256 bit D1 เก็บเฉพาะ SHA-256 ของรหัส ([`schema.md`](schema.md) §8) ทุกคำขอ Worker อ่าน Role, Approval Status และสังกัดจาก D1 เอง ไม่เชื่อค่าที่ browser ส่งมา `GET /api/session` ตอบ `{ "user": null }` เมื่อ browser ไม่มี Session และตอบ `401` พร้อมลบ cookie เมื่อ Session ใช้ไม่ได้แล้ว `DELETE /api/session` คือออกจากระบบ browser ถามซ้ำทุกครั้งที่แท็บกลับมาแสดง
+- **Secrets:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` และ `FIRST_SUPERADMIN_EMAIL` เป็น Worker secret ([`deployment.md`](deployment.md)) ในเครื่องอยู่ใน `.dev.vars` ส่วน URL ของ GAS อยู่ใน `.env` (`VITE_GAS_API_URL`) ห้าม hardcode และห้าม commit ทั้งสองไฟล์
+- **superadmin คนแรก:** ถ้าตาราง `users` ว่าง บัญชี Google ที่อีเมลยืนยันแล้วและตรงกับ `FIRST_SUPERADMIN_EMAIL` จะเป็น `superadmin` สถานะ `approved` สังกัด `00588` ตอนเข้าสู่ระบบ production ไม่มีค่านี้ เพราะผู้ใช้มาจากการย้ายข้อมูล
+- **คำขอที่เปลี่ยนข้อมูล:** ทุกคำขอที่ไม่ใช่ `GET`/`HEAD`/`OPTIONS` ต้องมี `Origin` ตรงกับ origin ของแอปทุกตัวอักษร ไม่เช่นนั้นตอบ `403`
+- **Content Security Policy:** หน้าเว็บใช้ `public/_headers` ให้ script มาจาก origin ของแอปเท่านั้น ไม่มี inline และไม่มี `eval` และเรียกได้เฉพาะ origin ของแอป คำตอบของ `/api/*` ตั้ง header ใน `src/worker/protections.ts` และเป็น `Cache-Control: no-store` เสมอ
+- **Rate limit:** การเข้าสู่ระบบ 20 คำขอต่อนาทีต่อ IP (หนึ่งครั้งใช้สองคำขอ)
+- **GAS Deployment Settings:** ตั้งค่า Web App ดังนี้: `Execute as: Me (owner)` และ `Who has access: Anyone` เพื่อให้ API รับ Request จากฝั่ง React ได้ (GAS ตรวจสิทธิ์ด้วย `session_id` ในชีต `sessions` ของตัวเอง ซึ่งแอปจาก `main` ไม่ส่งแล้ว)
+- **IP และ User-Agent ใน Audit Log:** Worker อ่านจากคำขอเอง ไม่รับจาก browser
+- **REST API ([ADR-0018](adr/0018-rest-api.md)):** `GET` อ่าน method อื่นเปลี่ยนข้อมูล ใช้ HTTP status จริง ข้อผิดพลาดเป็น `{ "error": { "code", "message" } }` `401` แปลว่า Session End ([`CONTEXT.md`](../CONTEXT.md) §51) อย่างเดียว ส่วนการไม่ได้รับคำตอบจาก Worker (เครือข่ายขัดข้อง คำตอบขาด หรือไม่ใช่ JSON ของ Worker) เป็น Lost Response (§50) ไม่ใช่ Session End
+- **การเข้าสู่ระบบของ Pages + GAS เดิม (จนกว่าจะถูกลบ):** browser ส่ง Google access token ให้ action `loginWithGoogle` หรือ `createUser` GAS ถาม `oauth2.googleapis.com/tokeninfo` ก่อนว่า `aud` ตรงกับ Script Property `GOOGLE_CLIENT_ID` แล้วจึงอ่าน `userinfo` Fail closed: ถ้ายังไม่ได้ตั้ง property นี้ การเข้าสู่ระบบและการลงทะเบียนถูกปฏิเสธทุกคำขอ จึงต้องตั้งก่อน deploy backend จากนั้นออก `session_id` อายุ 24 ชั่วโมงในชีต `sessions` ([`schema.md`](schema.md) §8) ซึ่ง browser เก็บใน `localStorage` ตามคำวินิจฉัย Issue #80
+- **GAS backend จนกว่าจะถูกลบ (Issue #156):** ทุก action เรียกผ่าน `doPost` เท่านั้น `doGet` ตอบ `status` 405 คงที่ทุกครั้ง (fail closed) `fetchApi` ฝั่ง browser ไม่ส่ง token และไม่ถือคำตอบใดของ GAS รวมถึง 401 เป็น Session End
 - **Facility Breakdown เฉพาะผู้เข้าสู่ระบบ (Issue #200):** `getDashboardSummaries` และ `getDashboardSummariesMultiYear` ยังเป็น public action แต่ server ตัด `facilityBreakdownV1/V2` ออกตอนอ่านเมื่อไม่มี token และตอบ 401 (Session End, [`CONTEXT.md`](../CONTEXT.md) §51) เมื่อ token ใช้ไม่ได้ ฝั่ง browser ล้าง query cache เมื่อสถานะเข้าสู่ระบบเปลี่ยน รายละเอียดและเหตุผลอยู่ใน [ADR-0014](adr/0014-facility-breakdown-is-not-public.md)
 
 - **OpenData Read API / CORS Boundary:** Frontend อ่านข้อมูลรวม HDC OpenData ผ่าน GAS action `getOpenData` เท่านั้น ซึ่งอ่าน `opendata_cache` (รวม fallback ของ Backend ตามสัญญาเดิม) ห้ามเรียก MOPH OpenData โดยตรงจาก Browser เพราะติดข้อจำกัด CORS ผู้เรียกปัจจุบันคือแผงอ้างอิง HDC บนหน้า `/dashboard` ตาม [`features.md`](features.md) §3.5; การตรวจสอบคำขอและสิทธิ์ให้ยึดตาม Backend Router ที่ใช้งานจริง การดึง OpenData เพื่อซิงค์เป็นความรับผิดชอบของ GAS ไม่ใช่หน้าที่ของ Frontend
@@ -49,7 +55,7 @@
 ### 3.3 โครงสร้างโค้ด (Code Structure)
 
 - นำหลักการ **Feature-Sliced Design (FSD)** มาใช้ในการจัดโครงสร้างโปรเจกต์ React (`src/client/app/`, `pages/`, `widgets/`, `features/`, `shared/`):
-  - `src/client/features/auth` (จัดการ Login, OAuth, สิทธิ์ผู้ใช้งาน)
+  - `src/client/features/auth` (หน้าเข้าสู่ระบบและหน้ารออนุมัติ)
   - `src/client/features/vaccine-1yr` (EPI Tracking วัคซีน 1 ปี — มุมมองที่ 1 และ 2)
   - `src/client/features/vaccine-2yr` (EPI Tracking วัคซีน 2 ปี — มุมมองที่ 1 และ 2)
   - `src/client/features/vaccine-3yr` (EPI Tracking วัคซีน 3 ปี — มุมมองที่ 1 และ 2)

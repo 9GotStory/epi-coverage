@@ -13,8 +13,11 @@ import {
  * (ก่อนหน้านี้ใช้ getAuditLogs ซึ่งเป็น admin action → user ได้ 403 เสมอ วันที่ไม่แสดงเลย)
  */
 test.describe('EPI 1 ปี (ตัวตนจำลอง role user)', () => {
-  test('เข้าหน้าหลัง login ได้ และแสดง "ข้อมูล ณ วันที่" จาก getLatestImportTime', async ({ page }) => {
-    await signInAs(page, syntheticUser());
+  test('เข้าหน้าหลัง login ได้ และแสดง "ข้อมูล ณ วันที่" จาก getLatestImportTime', async ({
+    page,
+    context,
+  }) => {
+    await signInAs(context, syntheticUser());
     const api = await mockGasApi(page, {
       getEpiData: () => epiRecordsFixture,
       getLatestImportTime: () => latestImportTimeFixture,

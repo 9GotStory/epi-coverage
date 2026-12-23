@@ -63,10 +63,10 @@ Google Apps Script
 - **Frontend:** React SPA + TypeScript + Vite
 - **Backend/API:** Google Apps Script
 - **Persistence:** Google Sheets
-- **Authentication:** Google OAuth
+- **Authentication:** Google OAuth ผ่าน Cloudflare Worker, Session อยู่ใน cookie ([ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md))
 - **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มีเฉพาะ `/api/health` งานอื่นยังเรียก GAS
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ และ Session งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
 
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 
@@ -113,7 +113,7 @@ epi-coverage/
 │   └── shared/           # Code used by both Worker and client
 │
 ├── migrations/           # Numbered D1 SQL migrations
-├── e2e/                  # Offline Playwright E2E specs (mocked GAS boundary)
+├── e2e/                  # Offline Playwright E2E specs (local Worker and D1, GAS mocked)
 ├── cloudflare.config.ts  # Worker configuration: local, staging and prod modes
 │
 ├── backend/
@@ -129,7 +129,7 @@ epi-coverage/
 │   ├── features.md
 │   ├── schema.md
 │   ├── spec.md
-│   └── adr/              # ADR-0001 – ADR-0016
+│   └── adr/              # ADR-0001 – ADR-0018
 │
 ├── AGENTS.md             # Layer 2 canonical project agent rules (SSOT)
 ├── CLAUDE.md             # Single-line Claude adapter (@AGENTS.md)
@@ -177,7 +177,17 @@ Install the Playwright Chromium browser binary for E2E tests (online setup step,
 pnpm setup:browsers
 ```
 
-The app reads the GAS endpoint and the Google client ID from an untracked `.env` file at the repository root (`VITE_GAS_API_URL`, `VITE_GOOGLE_CLIENT_ID`).
+The app reads the GAS endpoint for features that are not ported yet from an untracked `.env` file at the repository root (`VITE_GAS_API_URL`).
+
+To sign in locally, put the Worker's secrets in an untracked `.dev.vars` file at the repository root. Sign-in is refused without the first two:
+
+```text
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+FIRST_SUPERADMIN_EMAIL=...
+```
+
+Use a Google OAuth client made for development, and allow the redirect address `http://localhost:5173/api/auth/google/callback` in it. In an empty local database, `FIRST_SUPERADMIN_EMAIL` becomes the first `superadmin`.
 
 Create the local D1 database, then start the development server, which runs the Worker and the app together:
 
@@ -311,9 +321,9 @@ pnpm test:gas
 
 Backend tests use Node's built-in test runner (`node --test`).
 
-#### End-to-End (browser, mocked auth, loopback-only isolation)
+#### End-to-End (browser, local Worker and D1, loopback-only isolation)
 
-E2E tests exercise post-login flows without a real Google account (Issue #93). Auth is mocked at the browser (`localStorage` seeding through the app's own boot path) and every GAS API call is intercepted with synthetic fixtures — production backend and credentials are never touched, and non-loopback network requests fail closed. Run them with:
+E2E tests run on the production build served by the local Worker, with the real Content Security Policy and a local D1 of their own that is created anew for every run (Issue #239). A test signs in by seeding a synthetic Session in that database, so no Google account is needed and the app has no entry point made for tests. Calls to the GAS backend are answered with synthetic fixtures, and both a non-loopback network request and a policy violation fail the test. Run them with:
 
 ```bash
 pnpm test:e2e
@@ -363,7 +373,7 @@ Significant architectural decisions are recorded under:
 docs/adr/
 ```
 
-Complete ADR Index (`ADR-0001`–`ADR-0016`):
+Complete ADR Index (`ADR-0001`–`ADR-0018`):
 
 - [ADR-0001](docs/adr/0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend (**Superseded** by ADR-0016)
 - [ADR-0002](docs/adr/0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData (**Accepted**)
@@ -381,6 +391,8 @@ Complete ADR Index (`ADR-0001`–`ADR-0016`):
 - [ADR-0014](docs/adr/0014-facility-breakdown-is-not-public.md) — Facility Breakdown on `/dashboard` is returned only to authenticated callers; summary actions stay public and return 401 to rejected tokens (**Accepted**)
 - [ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md) — Adopt 3-layer Global-First multi-agent governance (`AGENTS.md`, single-line `CLAUDE.md`, read-on-demand `docs/agent-workflow.md`), retire bundled repository skills, align GitHub Issues as sole SSOT, and configure `.impeccable/` ignore hygiene (**Accepted**)
 - [ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md) — Run the app and its API on one Cloudflare Worker with D1 as the only store (**Accepted**)
+- [ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md) — Sign-in is Authorization Code with PKCE handled by the Worker; the Session is an `HttpOnly` cookie stored only as a hash; state-changing requests must come from the app's own origin. (**Accepted**)
+- [ADR-0018](docs/adr/0018-rest-api.md) — REST resources with real HTTP status codes replace the POST-only rule; `401` means only Session End, and a Lost Response is the absence of an answer. (**Accepted**)
 
 See `docs/adr/README.md` for ADR policy, lifecycle, and full summaries.
 

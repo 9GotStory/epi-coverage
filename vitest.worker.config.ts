@@ -8,7 +8,14 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       config: true,
-      miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+      miniflare: {
+        bindings: {
+          TEST_MIGRATIONS: migrations,
+          GOOGLE_CLIENT_ID: 'synthetic-client.apps.example.test',
+          GOOGLE_CLIENT_SECRET: 'synthetic-client-secret',
+          FIRST_SUPERADMIN_EMAIL: 'first.superadmin@example.test',
+        },
+      },
     }),
   ],
   resolve: {
