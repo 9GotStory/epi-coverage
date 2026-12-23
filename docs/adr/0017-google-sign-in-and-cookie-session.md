@@ -34,7 +34,7 @@ ADR-0016 puts the app and its API on one origin, so the Worker can hold the cred
 ## Consequences
 
 - Sign-out needs the Worker: page code cannot remove the cookie. Without the Worker's answer the app still shows the User as signed in, and asks them to sign out again.
-- Signing in reloads the app. An open tab meets another tab's sign-in or Sign-out when it becomes visible, because it asks `GET /api/session` again.
+- Signing in reloads the app. An open tab meets another tab's sign-in or Sign-out when the User comes back to it (it becomes visible or its window gets focus), because it asks `GET /api/session` again.
 - A public route whose answer depends on the Session, such as the Facility Breakdown (ADR-0014), receives no cookie after a Sign-out in another tab. The ticket that ports it must keep the rule that a signed-in page gets the Facility Breakdown or a `401`.
 - The Worker cannot be deployed without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 - Features still on GAS receive no Session and stop working in the running app until they are ported. The policy in point 7 also keeps the deployed app from calling GAS.

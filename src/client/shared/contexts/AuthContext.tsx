@@ -32,7 +32,7 @@ const isSameUser = (a: SessionUser | null, b: SessionUser | null) =>
 
 /**
  * Who is signed in, as the Worker says (Issue #239). The Session itself is in a cookie that this code
- * cannot read, so it is asked for on load and whenever the tab becomes visible again.
+ * cannot read, so it is asked for on load and whenever the User comes back to this tab or window.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
@@ -87,17 +87,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setKnown(null);
     };
-    const handleVisible = () => {
+    // Two windows side by side are both visible all the time, so only `focus` tells that the User came back
+    const handleReturn = () => {
       if (document.visibilityState === 'visible') askWhoIsSignedIn();
     };
 
     window.addEventListener('auth:unauthorized', handleUnauthorized);
-    document.addEventListener('visibilitychange', handleVisible);
+    document.addEventListener('visibilitychange', handleReturn);
+    window.addEventListener('focus', handleReturn);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only when the answer arrives
     askWhoIsSignedIn();
     return () => {
       window.removeEventListener('auth:unauthorized', handleUnauthorized);
-      document.removeEventListener('visibilitychange', handleVisible);
+      document.removeEventListener('visibilitychange', handleReturn);
+      window.removeEventListener('focus', handleReturn);
     };
   }, [askWhoIsSignedIn, setKnown, queryClient]);
 
