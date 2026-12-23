@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { lazy, Suspense } from 'react';
 import { ProtectedRoute } from '../shared/components/ProtectedRoute';
 import { SessionEndRedirect } from '../shared/components/SessionEndRedirect';

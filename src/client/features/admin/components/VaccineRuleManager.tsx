@@ -45,7 +45,7 @@ import type { VaccineRule } from '../../../shared/utils/vaccine/ruleEngine';
 import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
 import { useAvailableYears } from '../../../shared/hooks/useAvailableYears';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useBlocker } from 'react-router-dom';
+import { Link, useBlocker } from 'react-router';
 import { AlertCircle, CheckCircle2, RotateCw, RotateCcw } from 'lucide-react'; // RotateCcw ใช้ในเมนูเครื่องมือ
 
 // หมายเหตุ: "ค่าเริ่มต้นอายุเป้าหมาย" ไม่ได้ฮาร์ดโค้ดที่นี่อีกต่อไป

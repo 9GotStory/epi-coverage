@@ -10,7 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Plus, Trash2, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useBlocker } from 'react-router-dom';
+import { useBlocker } from 'react-router';
 
 import {
   Dialog,

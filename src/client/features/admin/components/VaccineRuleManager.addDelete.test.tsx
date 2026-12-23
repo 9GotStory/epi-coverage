@@ -11,7 +11,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { VaccineRuleManager } from './VaccineRuleManager';
 import { AuthContext } from '../../../shared/contexts/AuthContext';
 import { fetchApi } from '../../../shared/lib/api';

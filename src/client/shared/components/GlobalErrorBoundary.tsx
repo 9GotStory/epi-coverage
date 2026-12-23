@@ -1,5 +1,5 @@
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary';
-import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
+import { isRouteErrorResponse, useRouteError } from 'react-router';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 
