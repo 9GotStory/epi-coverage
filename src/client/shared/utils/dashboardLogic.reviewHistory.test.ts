@@ -67,7 +67,7 @@ const child = (id: string, extra: Partial<EpiRecord>): EpiRecord => ({
   mmr1_date: '2024-10-01',
   ...extra,
 });
-const asOf = new Date('2025-02-01');
+const asOf = '2025-02-01';
 const summarize = (data: EpiRecord[]) =>
   calcGroupSummary(
     data,

@@ -43,8 +43,8 @@ function dateCellTooltip(record: EpiRecord, value: string): string | undefined {
   }
   const day = calendarDay(value);
   if (!day) return undefined;
-  const months = getAgeInMonths(record.birth, new Date(`${day}T00:00:00`));
-  if (months === 999 || Number.isNaN(months)) return undefined;
+  const months = getAgeInMonths(record.birth, day);
+  if (months === 999) return undefined;
   return months === 0 ? 'ฉีดเมื่อแรกเกิด (0 เดือน)' : `ฉีดเมื่ออายุประมาณ ${months} เดือน`;
 }
 

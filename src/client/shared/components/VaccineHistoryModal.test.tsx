@@ -156,3 +156,14 @@ describe('Issue #130 — history window highlights the rows a warning concerns',
     expect(dialog.getByText('DTP เข็ม 2 และ DTP เข็ม 3 ฉีดวันเดียวกัน (03-05-2025)')).toBeTruthy();
   });
 });
+
+describe('Issue #238 — age at vaccination counts calendar months', () => {
+  it('shows the age on the day of the dose', () => {
+    const dialog = open({
+      record: { ...record, bcg_date: '2025-01-15', mmr1_date: '2025-10-15' },
+      rules: [dose('bcg_date', 'BCG'), dose('mmr1_date', 'MMR')],
+    });
+    expect(dialog.getByTitle('ฉีดเมื่อแรกเกิด (0 เดือน)').textContent).toBe('15-01-2025');
+    expect(dialog.getByTitle('ฉีดเมื่ออายุประมาณ 9 เดือน').textContent).toBe('15-10-2025');
+  });
+});

@@ -265,3 +265,72 @@ describe('Issue #134 — the summary step after an Import follows the same rule'
     expect(result.current.summarySkipped).toBe(false);
   });
 });
+
+describe('Issue #238 — one Thai calendar day per operation decides the summaries', () => {
+  const mmrRule = (ageGroup: string, target_age_months: number) => ({
+    rule_id: `mmr-${ageGroup}`,
+    fiscal_year: 2569,
+    age_group: ageGroup,
+    view_type: 2,
+    vaccine_group: 'MMR',
+    display_name: 'MMR',
+    hdc_code: '',
+    required_fields: ['mmr1_date'],
+    logic_type: 'ALL',
+    is_required_for_v2: true,
+    is_active: true,
+    target_age_months,
+  });
+  // Both children reach the Target Age on 10 December 2025 and have no MMR dose.
+  const dueOnTenDecember = {
+    Epi_1_Year: [{ hoscode: '00001', pid: '1', birth: '2025-03-10', mmr1_date: '' }],
+    Epi_2_Year: [{ hoscode: '00001', pid: '2', birth: '2024-03-10', mmr1_date: '' }],
+  };
+  const originalTimeZone = process.env.TZ;
+
+  /** Regenerates from `startedAt`; the clock moves to `clockAfterFirstSave` once the first summary is saved. */
+  async function pendingCounts(startedAt: string, clockAfterFirstSave = startedAt) {
+    vi.setSystemTime(new Date(startedAt));
+    const saved = stubApi(dueOnTenDecember);
+    const fallback = api.fetchApi.getMockImplementation()!;
+    api.fetchApi.mockImplementation(async (action: string, payload?: Record<string, unknown>) => {
+      if (action === 'getVaccineRules')
+        return {
+          data: [mmrRule('1yr', 9), mmrRule('2yr', 21)].filter(
+            (r) => r.age_group === payload?.ageGroup,
+          ),
+        };
+      if (action === 'saveDashboardSummary') vi.setSystemTime(new Date(clockAfterFirstSave));
+      return fallback(action, payload);
+    });
+    const result = renderManager();
+    await act(async () => {
+      result.current.setFiscalYear('2569');
+    });
+    await act(async () => {
+      await result.current.handleSyncAll();
+    });
+    return saved
+      .filter((call) => call.quarter === 'all')
+      .map((call) => JSON.parse(call.summaryData).view2PendingCount);
+  }
+
+  beforeEach(() => {
+    process.env.TZ = 'UTC';
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    if (originalTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimeZone;
+  });
+
+  it('uses the Thai day, not the machine day, just after midnight in Thailand', async () => {
+    expect(await pendingCounts('2025-12-09T16:30:00Z')).toEqual([1, 1]); // 23:30 on 9 December
+    expect(await pendingCounts('2025-12-09T18:30:00Z')).toEqual([0, 0]); // 01:30 on 10 December
+  });
+
+  it('keeps the day it started on for every Age Group when midnight passes during the run', async () => {
+    expect(await pendingCounts('2025-12-09T16:59:00Z', '2025-12-09T17:01:00Z')).toEqual([1, 1]);
+  });
+});

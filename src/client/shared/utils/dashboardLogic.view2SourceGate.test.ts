@@ -32,6 +32,9 @@ import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/v
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
+/** Fixed, so no expectation depends on the day the tests run. */
+const EVALUATION_DAY = '2026-12-23';
+
 /** กฎ V2 จำลองจาก seed 1 ปี: BCG (ALL) + MMR เข็ม 1 (ALL) */
 const bcgRule: VaccineRule = {
   rule_id: 'v2-bcg',
@@ -88,13 +91,16 @@ const evalV1 = () =>
       birth: '2022-01-01',
     } as EpiRecord,
     [],
+    EVALUATION_DAY,
   );
 
 const FULL_COLUMNS = { source_columns: JSON.stringify(['birth', 'bcg_date', 'mmr1_date']) };
 const NO_MMR_COLUMNS = { source_columns: JSON.stringify(['birth', 'bcg_date']) }; // ไฟล์ไม่เคยมีคอลัมน์ mmr1_date
 
 const summarize = (data: EpiRecord[]) =>
-  calcGroupSummary(data, evalV1, (r: EpiRecord): VaccineStatus => evaluateDynamicV2(r, rules));
+  calcGroupSummary(data, evalV1, (r: EpiRecord): VaccineStatus =>
+    evaluateDynamicV2(r, rules, EVALUATION_DAY),
+  );
 
 describe('Issue #89 — View 2 denominator with a partial-column file', () => {
   it('excludes unevaluable children from the denominator (deflated-but-honest), never as failures', () => {

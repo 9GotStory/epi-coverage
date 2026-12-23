@@ -1,4 +1,5 @@
 import type { EpiAge } from '../../../shared/types/hdc';
+import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { useState, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { parseHdcFile } from '../utils/parseHdcFile';
@@ -42,8 +43,13 @@ export const SUMMARY_REGENERATION_TABLES: readonly TargetTable[] = [
  * Active Records, for both Summary Regeneration and the post-import step. A table with no Active Records
  * gets no summary at all and its existing rows are left untouched (CONTEXT.md §44). An empty cohort or
  * quarter inside a table with records is still a real 0. Returns false when the table was skipped.
+ * Issue #238: `evaluationDay` is the Thai calendar day the whole operation evaluates on.
  */
-async function writeTableSummaries(targetTable: TargetTable, fiscalYear: string): Promise<boolean> {
+async function writeTableSummaries(
+  targetTable: TargetTable,
+  fiscalYear: string,
+  evaluationDay: string,
+): Promise<boolean> {
   const fullDataRes = await fetchApi('getEpiData', {
     targetTable,
     fiscalYear: Number(fiscalYear),
@@ -61,8 +67,8 @@ async function writeTableSummaries(targetTable: TargetTable, fiscalYear: string)
 
   // View 1 ใช้ rules จากฐานข้อมูล (view_type=1) ร่วมกับหน้ารายบุคคล; View 2 ใช้ view_type=2
   const dbRules = markSourceAware(rules);
-  const evalV1 = (r: EpiRecord) => evaluateDynamicV1(r, dbRules);
-  const evalV2 = (r: EpiRecord) => evaluateDynamicV2(r, dbRules);
+  const evalV1 = (r: EpiRecord) => evaluateDynamicV1(r, dbRules, evaluationDay);
+  const evalV2 = (r: EpiRecord) => evaluateDynamicV2(r, dbRules, evaluationDay);
 
   const targetAge = getAgeFromTable(targetTable);
   const rangeAll = getBirthDateRangeForQuarter(Number(fiscalYear), 'all', targetAge);
@@ -516,7 +522,8 @@ export function useUploadManager() {
         // Issue #134: a Full-File Sync that deactivated every record leaves no Active Records, so no summary.
         // Issue #217: the Batch is final, so a failure from here on is a failed summary step, never a failed Import.
         try {
-          setSummarySkipped(!(await writeTableSummaries(targetTable, fiscalYear)));
+          const evaluationDay = thaiCalendarDay(new Date());
+          setSummarySkipped(!(await writeTableSummaries(targetTable, fiscalYear, evaluationDay)));
         } catch (err) {
           console.error(err);
           setSummaryFailed(true);
@@ -570,9 +577,11 @@ export function useUploadManager() {
     // Issue #134: refresh unless the run certainly wrote nothing; a failure part-way may follow saved tables.
     let wroteNothing = false;
     try {
+      const evaluationDay = thaiCalendarDay(new Date());
       const skippedLabels: string[] = [];
       for (const table of SUMMARY_REGENERATION_TABLES) {
-        if (!(await writeTableSummaries(table, fiscalYear))) skippedLabels.push(TABLE_LABEL[table]);
+        if (!(await writeTableSummaries(table, fiscalYear, evaluationDay)))
+          skippedLabels.push(TABLE_LABEL[table]);
       }
       if (skippedLabels.length === SUMMARY_REGENERATION_TABLES.length) {
         wroteNothing = true;
@@ -672,7 +681,11 @@ export function useUploadManager() {
       // The server deletes the summaries itself when no Active Records remain (CONTEXT.md §44); otherwise rewrite them.
       if (!payload.summariesRemoved) {
         try {
-          await writeTableSummaries(preview.targetTable, preview.fiscalYear);
+          await writeTableSummaries(
+            preview.targetTable,
+            preview.fiscalYear,
+            thaiCalendarDay(new Date()),
+          );
         } catch (err) {
           console.error(err);
           summaryFailed = true;

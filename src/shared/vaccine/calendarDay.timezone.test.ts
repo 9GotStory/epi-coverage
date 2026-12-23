@@ -31,6 +31,14 @@ describe('calendar day is fixed to the Thai calendar (UTC+7), not the viewer', (
     expect(formatHdcDate(new Date('2023-10-03T17:00:00.000Z'))).toBe('04-10-2023');
   });
 
+  it('reads a timestamp without a time zone as Thai time, never as the machine time zone', () => {
+    expect(calendarDay('2023-10-03T00:00:00')).toBe('2023-10-03');
+    expect(calendarDay('2023-10-03T20:00:00')).toBe('2023-10-03');
+    expect(calendarDay('2023-10-03T23:59:59.999')).toBe('2023-10-03');
+    expect(calendarDay('2023-10-03T20:00:00+00:00')).toBe('2023-10-04');
+    expect(calendarDay('2023-10-03Tnoon')).toBe('');
+  });
+
   it('keeps date-only literals and invalid/empty values exactly as before', () => {
     expect(calendarDay('2024-10-31')).toBe('2024-10-31');
     expect(calendarDay('')).toBeNull();

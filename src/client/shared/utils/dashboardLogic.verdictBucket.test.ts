@@ -14,6 +14,9 @@ import { calcGroupSummary } from './dashboardLogic';
 import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
+/** Fixed, so no expectation depends on the day the tests run. */
+const EVALUATION_DAY = '2026-12-23';
+
 /** กฎ V2 จำลองจาก seed 1 ปี: BCG (ALL) + MMR เข็ม 1 (ALL) พร้อม identity ตามสัญญา #26 */
 const rules = markSourceAware([
   {
@@ -73,13 +76,14 @@ const evalV1 = () =>
       birth: '2022-01-01',
     } as EpiRecord,
     [],
+    EVALUATION_DAY,
   );
 
 const summarize = (data: EpiRecord[]) =>
   calcGroupSummary(
     data,
     evalV1,
-    (r: EpiRecord): VaccineStatus => evaluateDynamicV2(r, rules),
+    (r: EpiRecord): VaccineStatus => evaluateDynamicV2(r, rules, EVALUATION_DAY),
     2569,
     rules,
   );
@@ -103,7 +107,7 @@ describe('Issue #101 — the View 2 summary carries no HDC-verdict bucket', () =
         child('B', { bcg_date: '2022-01-02', mmr1_date: '2022-10-05' }),
       ],
       evalV1,
-      (r: EpiRecord): VaccineStatus => evaluateDynamicV2(r, v1Only),
+      (r: EpiRecord): VaccineStatus => evaluateDynamicV2(r, v1Only, EVALUATION_DAY),
       2569,
       v1Only,
     );

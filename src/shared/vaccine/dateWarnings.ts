@@ -6,7 +6,7 @@ import { calendarDay } from './calendarDay';
 import { formatHdcDate } from './hdcValue';
 import { ruleApplicability } from './birthWindow';
 
-/** คีย์วันที่สำหรับการประเมิน — timestamp ที่มี timezone แปลงตามเขตเวลาท้องถิ่น (กันวันเลื่อนหลัง 1 วัน) */
+/** คีย์วันที่สำหรับการประเมิน — timestamp ที่มี timezone แปลงตามเขตเวลาไทย (กันวันเลื่อนหลัง 1 วัน) */
 export function dateKey(value: unknown): string | null {
   return calendarDay(value);
 }

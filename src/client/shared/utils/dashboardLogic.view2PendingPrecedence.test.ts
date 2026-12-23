@@ -72,7 +72,7 @@ const dtpRule: VaccineRule = {
 const rules = markSourceAware([bcgRule, mmrRule]);
 const threeRules = markSourceAware([bcgRule, mmrRule, dtpRule]);
 
-const EVALUATION_DATE = new Date('2026-11-11T00:00:00');
+const EVALUATION_DAY = '2026-11-11';
 /** อายุราว 4 เดือน ณ วันประเมิน: BCG ถึงกำหนดแล้ว MMR เข็ม 1 ยังไม่ถึง */
 const YOUNG_BIRTH = '2026-07-01';
 /** อายุเกินทุกอายุเป้าหมาย */
@@ -108,11 +108,12 @@ const evalV1 = () =>
       birth: OLDER_BIRTH,
     } as EpiRecord,
     [],
+    EVALUATION_DAY,
   );
 
 const summarize = (data: EpiRecord[], ruleSet: VaccineRule[] = rules) =>
   calcGroupSummary(data, evalV1, (r: EpiRecord): VaccineStatus =>
-    evaluateDynamicV2(r, ruleSet, EVALUATION_DATE),
+    evaluateDynamicV2(r, ruleSet, EVALUATION_DAY),
   );
 
 const breakdown = (s: ReturnType<typeof summarize>, name: string) =>

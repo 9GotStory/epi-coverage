@@ -15,6 +15,7 @@ import {
   getBirthDateRangeForQuarter,
 } from '../utils/dateUtils';
 import { getHdcExportRows } from '../utils/vaccine/hdcData';
+import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { hdcValue } from '@shared/vaccine/hdcValue';
 import { exportToExcel, exportToPdf } from '../exportUtils';
 
@@ -78,6 +79,8 @@ export function HdcRecordsView({
       : !rules.some((rule) => rule.view_type === 2 && rule.is_active)
         ? 'ยังไม่มีเกณฑ์'
         : null;
+  // Issue #238: วันปฏิทินไทยวันเดียวกันสำหรับรายชื่อ ตัวกรอง ไฟล์ส่งออก และประวัติ
+  const evaluationDay = thaiCalendarDay(new Date());
   const processed = useMemo(
     () =>
       cohort.map((record) => {
@@ -90,7 +93,7 @@ export function HdcRecordsView({
             dateWarnings: '',
             hdcMismatch: false,
           };
-        const evaluation = evaluateDynamicV2(record, rules);
+        const evaluation = evaluateDynamicV2(record, rules, evaluationDay);
         const details = [
           evaluation.missingVaccines.length ? `ขาด: ${evaluation.missingVaccines.join(', ')}` : '',
           evaluation.pendingVaccines?.length
@@ -115,7 +118,7 @@ export function HdcRecordsView({
           hdcMismatch: !!evaluation.hdcMismatch,
         };
       }),
-    [cohort, rules, rulesUnavailableLabel],
+    [cohort, rules, rulesUnavailableLabel, evaluationDay],
   );
   const facilities = useMemo(
     () => [...new Map(cohort.map((record) => [record.hoscode, record.hosname])).entries()].sort(),
@@ -350,7 +353,9 @@ export function HdcRecordsView({
                 : undefined
         }
         inapplicableRules={
-          selectedPatient ? evaluateDynamicV2(selectedPatient, rules).inapplicableRules : []
+          selectedPatient
+            ? evaluateDynamicV2(selectedPatient, rules, evaluationDay).inapplicableRules
+            : []
         }
         ruleResult={
           selectedPatient

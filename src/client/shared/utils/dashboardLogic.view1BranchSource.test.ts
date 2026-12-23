@@ -23,6 +23,9 @@ import { evaluateDynamicV1, markSourceAware } from '@shared/vaccine/ruleEngine';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
+/** Fixed, so no expectation depends on the day the tests run. */
+const EVALUATION_DAY = '2026-12-23';
+
 const rotaRule: VaccineRule = {
   rule_id: 'rota-full',
   fiscal_year: 2569,
@@ -84,7 +87,7 @@ describe('Issue #78 — View 1 BRANCH denominator with a partial-column file', (
   it('reports the vaccine as not evaluable (total 0) instead of a pass-only 100% denominator', () => {
     const s = calcGroupSummary(
       cohort(partialFileColumns),
-      (r) => evaluateDynamicV1(r, rules),
+      (r) => evaluateDynamicV1(r, rules, EVALUATION_DAY),
       evalV2,
     );
     const rota = s.view1Breakdown.find((item) => item.name === 'Rota (ครบ)');
@@ -101,7 +104,11 @@ describe('Issue #78 — View 1 BRANCH denominator with a partial-column file', (
   });
 
   it('keeps non-passers in the denominator when the file confirms both branches', () => {
-    const s = calcGroupSummary(cohort(fullFileColumns), (r) => evaluateDynamicV1(r, rules), evalV2);
+    const s = calcGroupSummary(
+      cohort(fullFileColumns),
+      (r) => evaluateDynamicV1(r, rules, EVALUATION_DAY),
+      evalV2,
+    );
     const rota = s.view1Breakdown.find((item) => item.name === 'Rota (ครบ)');
 
     // 1 ผ่านจาก 3 ในเกณฑ์ = 33.3% (ปัดเศษที่ตำแหน่งที่สอง) — ไม่ใช่ 100%
