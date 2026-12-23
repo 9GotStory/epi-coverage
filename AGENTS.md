@@ -104,14 +104,14 @@ Do not infer public-health business rules from general medical knowledge when re
 - **Exact-or-Refused & Resumable Import Undo (`ADR-0009`, `ADR-0010`):** Import Undo reverses only record activity, exact or refused (batches that updated existing records cannot be undone). Undo records an `undoing` plan first, becomes `undone` only when every step completes, and blocks new Imports into its table and Fiscal Year while unfinished.
 - **Last-Chunk Finalize & Receipt-Rebuilt Audit (`ADR-0011`, `ADR-0012`):** Writing the last missing chunk finalizes the Batch repeatably in the same request. Every finalized Batch yields exactly one `cleanup_epi_data` audit event, rebuilt from the `finalize` receipt marker's `actor` and `at`.
 
-### 5.5 Authentication, RBAC, Public `/dashboard`, POST-Only JWT & Fail-Closed `doGet` 405
+### 5.5 Authentication, RBAC, Public `/dashboard`, POST-Only API & Fail-Closed `doGet` 405
 
 Security-sensitive behavior must fail closed:
 
 - Never hardcode secrets, OAuth credentials, deployment IDs, or private endpoint configuration; never remove authentication/authorization checks; never trust client-provided authorization state; never expose privileged functionality through UI-only checks.
 - **Role Management (`ADR-0013`):** Only `superadmin` changes a Role; `admin` changes only rows whose Role is `user`; no user changes their own row.
 - **Public `/dashboard` & Facility Breakdown Authorization (`ADR-0014`):** The Summary Dashboard (`/dashboard`) stays public for district totals, district per-vaccine counts, and Coverage Goals. Facility Breakdown (`facilityBreakdownV1` / `facilityBreakdownV2`) is returned only to a caller with a valid token (an approved account, any Role). `getDashboardSummaries` and `getDashboardSummariesMultiYear` withhold Facility Breakdown when unauthenticated and return `401` (Session End) for a rejected token; the browser clears its query cache whenever signed-in state changes (sign-in, Sign-out, Session End).
-- **POST-Only JWT & Fail-Closed `doGet` 405 (`Issue #156`, `docs/spec.md` §3.1):** Every API action executes through `doPost` with server-side JWT verification. `doGet` always returns static status `405` without checking tokens, dispatching actions, or opening the spreadsheet (fail closed). The frontend treats `405` as Lost Response (`CONTEXT.md` §50), never as Session End (`401`).
+- **POST-Only API & Fail-Closed `doGet` 405 (`Issue #156`, `docs/spec.md` §3.1):** Every API action executes through `doPost`, and request authentication is verified server-side as `docs/spec.md` §3.1 defines. `doGet` always returns static status `405` without checking tokens, dispatching actions, or opening the spreadsheet (fail closed). The frontend treats `405` as Lost Response (`CONTEXT.md` §50), never as Session End (`401`).
 - **Session Storage (`Issue #80`, `docs/schema.md` §8, `docs/spec.md` §3.1):** Authentication verifies `session_id`; the `sessions.token` column persists only an audit-only SHA-256 hex digest of the login Google access token—never a usable raw credential at rest.
 
 ### 5.6 Governance vs Production Release Separation
@@ -121,7 +121,7 @@ Security-sensitive behavior must fail closed:
 
 ---
 
-## 6. Verification & Private Repository / CI Quota Honesty
+## 6. Verification & CI Quota Honesty
 
 Do not claim a change is complete without running the relevant automated checks.
 
@@ -156,9 +156,9 @@ cd backend && npm test
 - Testing, linting, typechecking, building, and E2E are independent verification signals—never report one as evidence that another passed, and never treat manual inspection as equivalent to an available automated check.
 - If an expected verification command is missing, broken, skipped, or cannot be executed, report that explicitly rather than claiming verification succeeded.
 
-### Private Repository & CI Quota Honesty
+### CI Quota Honesty
 
-- **Local Offline Verification is the primary Quality Gate; GitHub Actions CI is a secondary safeguard** configured to conserve Private Repository minutes quota.
+- **Local Offline Verification is the primary Quality Gate; GitHub Actions CI (`.github/workflows/ci.yml`) is a secondary safeguard.** Both rules here hold whether the repository is public or private.
 - If GitHub Actions minutes quota is exhausted or CI does not run, report the exact status truthfully and request separate PO Acceptance—**never claim CI passed**.
 
 ---
