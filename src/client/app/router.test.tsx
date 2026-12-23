@@ -37,7 +37,7 @@ type Account = Pick<User, 'role' | 'status' | 'hoscode'>;
 const USER: Account = { role: 'user', status: 'approved', hoscode: '00001' };
 const ADMIN: Account = { role: 'admin', status: 'approved', hoscode: '00001' };
 const SUPERADMIN: Account = { role: 'superadmin', status: 'approved', hoscode: '00001' };
-const UPLOADER: Account = { role: 'admin', status: 'approved', hoscode: '00588' };
+const DISTRICT_OFFICE_ADMIN: Account = { role: 'admin', status: 'approved', hoscode: '00588' };
 const PENDING: Account = { role: 'user', status: 'pending', hoscode: '00001' };
 const REJECTED: Account = { role: 'user', status: 'rejected', hoscode: '00001' };
 
@@ -60,6 +60,7 @@ async function visit(path: string, account: Account | null) {
     localStorage.setItem('token', 'synthetic-session-token');
   }
   await router.navigate(path);
+  expect(window.location.pathname).toBe(path);
   render(
     <StrictMode>
       <QueryClientProvider client={new QueryClient()}>
@@ -135,10 +136,12 @@ describe('signed in', () => {
     ['a user', USER, '/login', '/dashboard'],
     ['a user', USER, '/pending', '/dashboard'],
     ['a user', USER, '/setup', '/dashboard'],
+    ['an admin', ADMIN, '/dashboard/epi-1yr', '/dashboard/epi-1yr'],
     ['an admin', ADMIN, '/admin', '/admin'],
     ['an admin of another facility', ADMIN, '/upload', '/dashboard'],
+    ['a superadmin', SUPERADMIN, '/dashboard/epi-1yr', '/dashboard/epi-1yr'],
     ['a superadmin', SUPERADMIN, '/admin', '/admin'],
-    ['staff of facility 00588', UPLOADER, '/upload', '/upload'],
+    ['a District Office admin', DISTRICT_OFFICE_ADMIN, '/upload', '/upload'],
     ['a pending account', PENDING, '/dashboard', '/dashboard'],
     ['a pending account', PENDING, '/dashboard/epi-1yr', '/pending'],
     ['a pending account', PENDING, '/admin', '/pending'],
@@ -164,17 +167,22 @@ describe('moving between pages', () => {
     await expectPage('/dashboard');
   });
 
-  it('Back from a guard redirect skips the refused address', async () => {
-    await visit('/dashboard', null);
-    await expectPage('/dashboard');
+  it.each<[string, Account | null, Path, string, Path]>([
+    ['the home address', null, '/login', '/', '/dashboard'],
+    ['a page that requires sign-in', null, '/dashboard', '/admin', '/login'],
+    ['a page closed to the Role', USER, '/dashboard/comparison', '/admin', '/dashboard'],
+    ['a page closed to the facility', USER, '/dashboard/comparison', '/upload', '/dashboard'],
+  ])('Back after %s redirects skips that address', async (_what, account, start, via, to) => {
+    await visit(start, account);
+    await expectPage(start);
 
     await act(async () => {
-      await router.navigate('/admin');
+      await router.navigate(via);
     });
-    await expectPage('/login');
+    await expectPage(to);
 
     await act(async () => window.history.back());
-    await waitFor(() => expect(window.location.pathname).toBe('/dashboard'));
-    await expectPage('/dashboard');
+    await waitFor(() => expect(window.location.pathname).toBe(start));
+    await expectPage(start);
   });
 });
