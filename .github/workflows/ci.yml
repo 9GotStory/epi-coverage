@@ -1,9 +1,9 @@
 # Secondary CI safeguard aligned with the unified offline Verification Gate (`npm run verify`).
 # Local Offline Verification (`npm run verify`) is the primary Quality Gate; this workflow is
-# configured for Private Repository GitHub Actions minutes quota conservation (single lean job,
-# PR concurrency cancellation, npm and Playwright browser caching, conservative path filters).
-# If GitHub Actions minutes quota is exhausted, report the exact status truthfully and request
-# separate PO Acceptance — never claim CI passed.
+# kept deliberately lean (single job, PR concurrency cancellation, npm and Playwright browser
+# caching, conservative path filters).
+# If this workflow does not run or GitHub Actions minutes quota is exhausted, report the exact
+# status truthfully and request separate PO Acceptance — never claim CI passed.
 # Not merge enforcement: branch protection/rulesets are configured separately.
 name: CI
 

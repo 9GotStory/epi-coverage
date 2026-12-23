@@ -46,7 +46,7 @@ Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / 
 
 - **Automated Offline E2E (`frontend/e2e/`):** Runs offline against the local frontend server with GAS API calls mocked at the browser boundary (`page.route()`) using strictly synthetic fixtures (`frontend/e2e/fixtures.ts`). Never use live credentials or real individual health records in automated E2E tests. (`@axe-core/playwright` / automated WCAG 2.2 AA scans are deferred to a separate Accessibility Track.)
 - **Interactive Offline Browser QA (`playwright-cli`):** Run host-level `playwright-cli` against the local Vite dev/preview server using mocked/synthetic data to inspect layout, responsive breakpoints, focus order, and UI states without contacting live GAS or Google Sheets.
-- **Live GAS Browser Verification (Explicit PO Authorization Only):** Only verify against a live GAS Web App deployment when explicitly authorized for a production/staging release check. Confirm CORS behavior, the Apps Script HTTP `302` redirect to `script.googleusercontent.com`, POST-only JWT handling, fail-closed `doGet` `405` (`Issue #156`), and JSON body parsing—while never mutating production Sheets and never capturing screenshots or logs containing real personal health data (`AGENTS.md` §5.1).
+- **Live GAS Browser Verification (Explicit PO Authorization Only):** Only verify against a live GAS Web App deployment when explicitly authorized for a production/staging release check. Confirm CORS behavior, the Apps Script HTTP `302` redirect to `script.googleusercontent.com`, POST-only action handling with `session_id` verification (`docs/spec.md` §3.1), fail-closed `doGet` `405` (`Issue #156`), and JSON body parsing—while never mutating production Sheets and never capturing screenshots or logs containing real personal health data (`AGENTS.md` §5.1).
 
 ---
 
@@ -54,7 +54,7 @@ Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / 
 
 - **Advisory-Only Global Design Hooks:** Host-level Global Design Hooks (such as Impeccable hooks) are self-correcting advisory aids only—they are **never a quality gate** and **never a substitute** for EPI Coverage's offline Verification Gate.
 - **Never Weaken the Verification Gate:** Every code, config, or governance change must pass the active offline Verification Gate before completion. Never delete or weaken test assertions to pass a check.
-- **Private Repository & CI Quota Honesty:** Follow `AGENTS.md` §6—treat Local Offline Verification as the primary Quality Gate and never claim CI passed if quota is exhausted.
+- **CI Quota Honesty:** Follow `AGENTS.md` §6—treat Local Offline Verification as the primary Quality Gate and never claim CI passed if CI did not run or quota is exhausted.
 - **Cross-Agent Skill Compatibility:** Shared workflows rely only on skills active across Claude Code, Codex CLI, and Antigravity:
   - **Core engineering skills (all 3 agents):** `grill-with-docs`, `grilling`, `domain-modeling`, `to-spec`, `to-tickets`, `triage`, `codebase-design`, `tdd`, `implement`, `diagnosing-bugs`, `code-review`, `pr`, `prototype`, `research`, `retro`, `wizard`, `writing-for-agents`, `setup-matt-pocock-skills`.
   - **Core frontend design 4-tool matrix (all 3 agents):** `impeccable`, `frontend-design`, `web-design-guidelines`, `playwright-cli`.

@@ -323,9 +323,9 @@ npm run test:e2e
 
 The first run requires `npm run setup:browsers` (Playwright Chromium binary). Spec files live in `frontend/e2e/` and use the `.e2e.ts` suffix so Vitest does not pick them up.
 
-### Private Repository & Lean CI
+### Lean CI
 
-**Local Offline Verification (`npm run verify`) is the primary Quality Gate.** GitHub Actions CI (`.github/workflows/ci.yml`) is a secondary lean safeguard configured to conserve Private Repository minutes quota (single job pinned to `.nvmrc` Node 26, PR concurrency cancellation, npm and Playwright Chromium caching, and conservative `paths-ignore` for docs and `.gitleaksignore`). If GitHub Actions minutes quota is exhausted or CI does not run, report the exact status truthfully and request separate PO Acceptance — never claim CI passed.
+**Local Offline Verification (`npm run verify`) is the primary Quality Gate.** GitHub Actions CI (`.github/workflows/ci.yml`) is a secondary lean safeguard (single job pinned to `.nvmrc` Node 26, PR concurrency cancellation, npm and Playwright Chromium caching, and conservative `paths-ignore` for docs and `.gitleaksignore`). If GitHub Actions minutes quota is exhausted or CI does not run, report the exact status truthfully and request separate PO Acceptance — never claim CI passed.
 
 ### Verification Rule
 
