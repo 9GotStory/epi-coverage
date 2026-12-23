@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 import { GlobalNav } from '../../widgets/layout/GlobalNav';
 
 export function AppLayout() {

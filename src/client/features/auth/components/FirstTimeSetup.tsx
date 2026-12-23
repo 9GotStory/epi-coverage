@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate, Navigate } from 'react-router-dom';
+import { useLocation, useNavigate, Navigate } from 'react-router';
 import { fetchApi } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { clearRegistrationToken, heldRegistrationToken } from '../registrationToken';

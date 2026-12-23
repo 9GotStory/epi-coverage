@@ -9,7 +9,8 @@
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { vi } from 'vitest';
 import { AdminDashboard } from './AdminDashboard';
 import { AuthContext } from '../../../shared/contexts/AuthContext';

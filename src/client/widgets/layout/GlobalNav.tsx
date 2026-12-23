@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import { NavLink, Link } from 'react-router';
 import { useAuth } from '../../shared/contexts/AuthContext';
 import { LogOut, ShieldAlert, Menu, X } from 'lucide-react';
 import { ConfirmModal } from '../../shared/components/ui/confirm-modal';
