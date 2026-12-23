@@ -171,6 +171,8 @@ function setupDatabase() {
     'audit_logs': ['log_id', 'user_id', 'email', 'action', 'details', 'timestamp'],
     'configs_system': ['config_key', 'config_value', 'description'],
     'sessions': ['session_id', 'user_id', 'token', 'ip_address', 'user_agent', 'expires_at', 'created_at'],
+    // vaccine-metric-identity.test.cjs finds this block by its quoted key.
+    // prettier-ignore
     'vaccine_rules': [
       'rule_id', 'fiscal_year', 'age_group', 'view_type',
       'vaccine_group', 'display_name', 'hdc_code',
