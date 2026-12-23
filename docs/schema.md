@@ -74,6 +74,8 @@
 | `batch_id`, `fiscal_year` | String | (เหมือนตารางเด็ก 1 ปี) |
 | `last_seen_batch`, `is_active`, `deactivated_by_batch` | String, Boolean, String | (เหมือนตารางเด็ก 1 ปี) |
 ## 5. `facilities` (หน่วยบริการ)
+*หมายเหตุ: มี migration สร้างตารางนี้ใน D1 แล้ว (`migrations/0001_create_facilities.sql` โดย `is_active` เก็บเป็น 0/1) แต่ยังไม่มีโค้ดใดอ่านหรือเขียน ระบบยังใช้ชีตนี้*
+
 | Column | Type | Description |
 | :--- | :--- | :--- |
 | `hoscode` | String | รหัสสถานบริการ (Primary Key) |

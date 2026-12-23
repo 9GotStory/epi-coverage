@@ -4,7 +4,9 @@
 - **Frontend:** React (SPA)
 - **Backend/API:** Google Apps Script (GAS) 
 - **Database:** Google Sheets
-- **Hosting:** GitHub Pages หรือ Cloudflare Pages
+- **Hosting:** Cloudflare Pages (build ล่าสุดก่อนย้ายโครงสร้าง)
+
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มีเฉพาะ `/api/health` งานอื่นทั้งหมดยังเรียก GAS ตามเอกสารนี้จนกว่า ticket ของงานนั้นจะย้าย
 
 ## 2. Technology Stack (Frontend)
 - **Framework:** Vite + React (TypeScript 100%)
@@ -41,12 +43,12 @@
   - ฝั่ง GAS จะใช้คำสั่ง `range.setNumberFormat("@")` (Plain Text format) ก่อน `setValues()` เสมอ เป็น Best Practice ของ Google API
 
 ### 3.3 โครงสร้างโค้ด (Code Structure)
-- นำหลักการ **Feature-Sliced Design (FSD)** มาใช้ในการจัดโครงสร้างโปรเจกต์ React (`frontend/src/app/`, `pages/`, `widgets/`, `features/`, `shared/`):
-  - `src/features/auth` (จัดการ Login, OAuth, สิทธิ์ผู้ใช้งาน)
-  - `src/features/vaccine-1yr` (EPI Tracking วัคซีน 1 ปี — มุมมองที่ 1 และ 2)
-  - `src/features/vaccine-2yr` (EPI Tracking วัคซีน 2 ปี — มุมมองที่ 1 และ 2)
-  - `src/features/vaccine-3yr` (EPI Tracking วัคซีน 3 ปี — มุมมองที่ 1 และ 2)
-  - `src/features/vaccine-5yr` (EPI Tracking วัคซีน 5 ปี — มุมมองที่ 1 และ 2)
-  - `src/features/upload` (จัดการการนำเข้าไฟล์ Excel/JSON, Import Preflight, Batch Sync และ Import Undo)
-  - `src/features/admin` (จัดการผู้ใช้, หน่วยบริการ, Vaccine Rules Engine และ Audit Logs)
+- นำหลักการ **Feature-Sliced Design (FSD)** มาใช้ในการจัดโครงสร้างโปรเจกต์ React (`src/client/app/`, `pages/`, `widgets/`, `features/`, `shared/`):
+  - `src/client/features/auth` (จัดการ Login, OAuth, สิทธิ์ผู้ใช้งาน)
+  - `src/client/features/vaccine-1yr` (EPI Tracking วัคซีน 1 ปี — มุมมองที่ 1 และ 2)
+  - `src/client/features/vaccine-2yr` (EPI Tracking วัคซีน 2 ปี — มุมมองที่ 1 และ 2)
+  - `src/client/features/vaccine-3yr` (EPI Tracking วัคซีน 3 ปี — มุมมองที่ 1 และ 2)
+  - `src/client/features/vaccine-5yr` (EPI Tracking วัคซีน 5 ปี — มุมมองที่ 1 และ 2)
+  - `src/client/features/upload` (จัดการการนำเข้าไฟล์ Excel/JSON, Import Preflight, Batch Sync และ Import Undo)
+  - `src/client/features/admin` (จัดการผู้ใช้, หน่วยบริการ, Vaccine Rules Engine และ Audit Logs)
 - ขอบเขตเลเยอร์ FSD ดังกล่าวช่วยแยกความรับผิดชอบของแต่ละกลุ่มอายุและงานระบบอย่างเป็นระเบียบโดยไม่พึ่งพา GAS/backend โดยตรง

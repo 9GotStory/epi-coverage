@@ -21,7 +21,7 @@ Select the lightest workflow justified by impact, complexity, and risk. Core ste
 | **Refactoring** | Minor / localized | Behavior-preserving cleanup with existing tests green → Gate | **Explicitly skip `codebase-design`** for minor structural cleanups |
 | **Maintenance** | Routine chores / docs / governance | Direct scoped execution → Gate | Skip grilling, specs, tickets, and UI tools unless introducing breaking/architectural change |
 
-- **Gate** refers to EPI Coverage's active offline **Verification Gate**: unified root `npm run verify` on Node.js 26 Active LTS and npm 11 (`.nvmrc`, strictly separated from `npm run setup:deps` / `npm run setup:browsers`).
+- **Gate** refers to EPI Coverage's active offline **Verification Gate**: `pnpm verify` on Node.js 26 Active LTS and pnpm 12 (`.nvmrc`, strictly separated from `pnpm install` / `pnpm setup:browsers`).
 - **User-invoked vs. model-invocable skills:** Stage skills such as `/grill-with-docs`, `/to-spec`, `/to-tickets`, `/implement`, and `/setup-matt-pocock-skills` are user-invoked. When work reaches one of those stages, stop and give the user the exact command (for example `/implement #204`) and wait for them to invoke it. Model-invocable core skills (`tdd`, `code-review`, `domain-modeling`, `research`, `diagnosing-bugs`, `codebase-design`) run inside their stage or directly for proportional scoped tasks.
 
 ---
@@ -44,7 +44,7 @@ Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / 
 
 ### GAS Browser Verification Boundaries
 
-- **Automated Offline E2E (`frontend/e2e/`):** Runs offline against the local frontend server with GAS API calls mocked at the browser boundary (`page.route()`) using strictly synthetic fixtures (`frontend/e2e/fixtures.ts`). Never use live credentials or real individual health records in automated E2E tests. (`@axe-core/playwright` / automated WCAG 2.2 AA scans are deferred to a separate Accessibility Track.)
+- **Automated Offline E2E (`e2e/`):** Runs offline against the local dev server, which runs the Worker and the app, with GAS API calls mocked at the browser boundary (`page.route()`) using strictly synthetic fixtures (`e2e/fixtures.ts`). Never use live credentials or real individual health records in automated E2E tests. (`@axe-core/playwright` / automated WCAG 2.2 AA scans are deferred to a separate Accessibility Track.)
 - **Interactive Offline Browser QA (`playwright-cli`):** Run host-level `playwright-cli` against the local Vite dev/preview server using mocked/synthetic data to inspect layout, responsive breakpoints, focus order, and UI states without contacting live GAS or Google Sheets.
 - **Live GAS Browser Verification (Explicit PO Authorization Only):** Only verify against a live GAS Web App deployment when explicitly authorized for a production/staging release check. Confirm CORS behavior, the Apps Script HTTP `302` redirect to `script.googleusercontent.com`, POST-only action handling with `session_id` verification (`docs/spec.md` §3.1), fail-closed `doGet` `405` (`Issue #156`), and JSON body parsing—while never mutating production Sheets and never capturing screenshots or logs containing real personal health data (`AGENTS.md` §5.1).
 
@@ -68,7 +68,7 @@ Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / 
 - **Incumbent `DESIGN.md`:** EPI Coverage already maintains a canonical root [DESIGN.md](../DESIGN.md). Respect its tokens, typography, and component rules verbatim; never silently overwrite `DESIGN.md` or invent tokens without explicit PO approval.
 - **`CONTEXT.md` Is Sole Domain Vocabulary SSOT:** Keep [CONTEXT.md](../CONTEXT.md) at the repository root—**do not rename it to `GLOSSARY.md`**.
 - **No `PRODUCT.md`:** Do not create `PRODUCT.md`. Prefer existing canonical documentation (`README.md`, `CONTEXT.md`, `docs/features.md`, `docs/schema.md`, `docs/spec.md`, `docs/adr/`, GitHub Issues) and never fabricate product context by guessing.
-- **`.impeccable/` Runtime Artifacts:** `.impeccable/` is ignored across Git (`.gitignore`) and frontend Oxlint (`frontend/.oxlintrc.json`). Never commit `.impeccable/` runtime artifacts or enable shared Impeccable Live Mode without explicit project-level approval.
+- **`.impeccable/` Runtime Artifacts:** `.impeccable/` is ignored across Git (`.gitignore`) and Oxlint (`.oxlintrc.json`). Never commit `.impeccable/` runtime artifacts or enable shared Impeccable Live Mode without explicit project-level approval.
 
 ---
 
@@ -80,7 +80,7 @@ Strictly separate **Governance / Documentation / CI changes** from **Production 
   - Never deploy the GAS backend for Governance-only, documentation, or CI changes.
   - Production GAS releases require explicit PO authorization, green Verification Gates, a diff of remote GAS code against the last deployed commit, and deployment to the **existing** `DEPLOYMENT_ID` via `backend/deploy.sh` (using untracked `backend/deploy.config.sh`).
 - **Cloudflare Pages Deployment:**
-  - Inspect Cloudflare Pages configuration read-only (`frontend/public/_redirects` and any host/branch integration) and obtain **explicit PO Approval** before changing Cloudflare Pages configuration or pushing/merging changes that could trigger a Cloudflare Pages production deployment.
+  - Inspect Cloudflare Pages configuration read-only (host and branch integration) and obtain **explicit PO Approval** before changing Cloudflare Pages configuration or pushing/merging changes that could trigger a Cloudflare Pages production deployment.
 
 ---
 
@@ -102,7 +102,7 @@ Major governance, toolchain, or baseline alignment releases complete **Two-Layer
 
 Run all 3 scenarios under real **Network Isolation permitting Loopback only** (zero external egress):
 
-1. **Standard Offline Verification:** Full offline Verification Gate (`npm run verify`) passes cleanly with network isolated to loopback only.
+1. **Standard Offline Verification:** Full offline Verification Gate (`pnpm verify`) passes cleanly with network isolated to loopback only.
 2. **No-Global-Skills / Agent Homes Isolation:** Full offline Verification Gate passes cleanly with agent home and host Global Skills paths isolated/unavailable—proving zero runtime or verification dependence on AI agents or Global Skills.
 3. **`.impeccable/` Artifact Resilience:** Full offline Verification Gate passes cleanly when synthetic `.impeccable/` runtime artifacts are present locally—proving Git, Oxlint, build, and test ignore resilience.
 

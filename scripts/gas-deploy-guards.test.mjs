@@ -82,7 +82,7 @@ function createTempGasRepo(t, { includeRuntimeChange = true, useTagBaseline = fa
 
   mkdirSync(path.join(repoDir, 'backend', 'src'), { recursive: true });
   mkdirSync(path.join(repoDir, 'backend', 'tests'), { recursive: true });
-  mkdirSync(path.join(repoDir, 'frontend', 'src'), { recursive: true });
+  mkdirSync(path.join(repoDir, 'src', 'client'), { recursive: true });
   mkdirSync(path.join(repoDir, 'scripts'), { recursive: true });
 
   writeFileSync(
@@ -90,7 +90,7 @@ function createTempGasRepo(t, { includeRuntimeChange = true, useTagBaseline = fa
     'backend/deploy.config.sh\nbackend/.clasp.json\n.impeccable/\n'
   );
   writeFileSync(path.join(repoDir, 'AGENTS.md'), '# Rules\n');
-  writeFileSync(path.join(repoDir, 'frontend', 'src', 'App.tsx'), 'export const App = () => null;\n');
+  writeFileSync(path.join(repoDir, 'src', 'client', 'App.tsx'), 'export const App = () => null;\n');
   writeFileSync(path.join(repoDir, 'backend', 'src', 'appsscript.json'), VALID_APPSSCRIPT_JSON);
   writeFileSync(
     path.join(repoDir, 'backend', 'src', 'Router.js'),
@@ -161,15 +161,15 @@ function createMockBinDir(t, { verifyExitCode = 0, claspPushExitCode = 0, claspD
     rmSync(binDir, { recursive: true, force: true });
   });
 
-  const npmShim = path.join(binDir, 'npm');
+  const pnpmShim = path.join(binDir, 'pnpm');
   writeFileSync(
-    npmShim,
+    pnpmShim,
     `#!/bin/sh
-echo "npm $*" >> "${logFile}"
+echo "pnpm $*" >> "${logFile}"
 exit ${verifyExitCode}
 `
   );
-  chmodSync(npmShim, 0o755);
+  chmodSync(pnpmShim, 0o755);
 
   const npxShim = path.join(binDir, 'npx');
   writeFileSync(
@@ -672,9 +672,9 @@ test('Guard 4 (Governance-Only Refusal): fails closed when no backend runtime fi
   assert.throws(run, /Governance-only|no backend runtime changes/i);
 
   // 3. Frontend-only & backend-test-only commit (still zero backend/src runtime changes)
-  writeFileSync(path.join(repoDir, 'frontend', 'src', 'App.tsx'), 'export const App = () => "v2";\n');
+  writeFileSync(path.join(repoDir, 'src', 'client', 'App.tsx'), 'export const App = () => "v2";\n');
   writeFileSync(path.join(repoDir, 'backend', 'tests', 'router.test.cjs'), '// updated test\n');
-  git(repoDir, ['add', 'frontend/src/App.tsx', 'backend/tests/router.test.cjs']);
+  git(repoDir, ['add', 'src/client/App.tsx', 'backend/tests/router.test.cjs']);
   git(repoDir, ['commit', '-m', 'chore: frontend and backend test only']);
   assert.throws(run, /Governance-only|no backend runtime changes/i);
 
@@ -690,7 +690,7 @@ test('Guard 4 (Governance-Only Refusal): fails closed when no backend runtime fi
   assert.throws(run, /Governance-only|no backend runtime changes/i);
 });
 
-test('Guard 5 (Verification Gate & Non-Circular Execution): fails closed on verify failure and detects recursive npm run verify', (t) => {
+test('Guard 5 (Verification Gate & Non-Circular Execution): fails closed on verify failure and detects recursive pnpm verify', (t) => {
   const { repoDir } = createTempGasRepo(t);
   let claspCalls = 0;
 
@@ -777,14 +777,14 @@ test('subprocess: real backend/deploy.sh enforces guards with Mock Commands only
     EPI_VERIFY_ACTIVE: '',
   };
 
-  // 1. --dry-run runs mock npm run verify and ZERO clasp commands
+  // 1. --dry-run runs mock pnpm verify and ZERO clasp commands
   const dryRun = spawnSync('bash', [path.join(repoDir, 'backend', 'deploy.sh'), '--dry-run', 'Dry test'], {
     cwd: repoDir,
     env: testEnv,
     encoding: 'utf8',
   });
   assert.equal(dryRun.status, 0, dryRun.stderr);
-  assert.deepEqual(readLog(), ['npm run verify']);
+  assert.deepEqual(readLog(), ['pnpm verify']);
 
   // 2. Real deploy flow invokes mock verify, clasp push -f, clasp deploy -i <ID> -d <MESSAGE>
   const { binDir: binDir2, readLog: readLog2 } = createMockBinDir(t);
@@ -795,7 +795,7 @@ test('subprocess: real backend/deploy.sh enforces guards with Mock Commands only
   });
   assert.equal(deployRun.status, 0, deployRun.stderr);
   assert.deepEqual(readLog2(), [
-    'npm run verify',
+    'pnpm verify',
     'npx @google/clasp push -f',
     `npx @google/clasp deploy -i ${SYNTHETIC_DEPLOYMENT_ID} -d Release v2`,
   ]);

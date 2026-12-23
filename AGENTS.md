@@ -13,7 +13,7 @@ EPI Coverage is a district-level childhood immunization coverage and follow-up s
 - **Single-Line Claude Adapter (`CLAUDE.md`):** Root `CLAUDE.md` must remain strictly a single-line cross-platform import (`@AGENTS.md`).
 - **Explicit `setup-matt-pocock-skills` Override Rule:** Whenever `setup-matt-pocock-skills` or any agent-instruction update runs, it **must edit only `AGENTS.md` and must never edit or overwrite `CLAUDE.md`**.
 - **Layer 3 (Read-on-Demand Playbook):** Task-proportional workflows, frontend design tiers, release boundaries, and acceptance verification live in [docs/agent-workflow.md](docs/agent-workflow.md). Read it on demand rather than duplicating it here.
-- **Zero-Bundled Skills & Artifact Hygiene:** Rely on host-level Global Skills; keep the repository free of bundled repository skills (`.agents/skills/`), `.claude/skills/` symlinks, `skills-lock.json`, project-level hooks, and duplicate `PRODUCT.md`. Keep `.impeccable/` ignored in Git and frontend Oxlint and never commit `.impeccable/` runtime artifacts without explicit project approval.
+- **Zero-Bundled Skills & Artifact Hygiene:** Rely on host-level Global Skills; keep the repository free of bundled repository skills (`.agents/skills/`), `.claude/skills/` symlinks, `skills-lock.json`, project-level hooks, and duplicate `PRODUCT.md`. Keep `.impeccable/` ignored in Git and Oxlint and never commit `.impeccable/` runtime artifacts without explicit project approval.
 
 ---
 
@@ -30,7 +30,7 @@ Do not duplicate canonical information between documents. When sources appear to
 | Data contract & Google Sheets schema | `docs/schema.md` | Sheets structure, column names, field types, identifiers, storage constraints |
 | Technical architecture & security | `docs/spec.md` | Frontend/backend architecture, integration boundaries, auth, deployment constraints |
 | UI & design system | `DESIGN.md` | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
-| Architectural decisions | `docs/adr/` | `ADR-0001`–`ADR-0015` (see `docs/adr/README.md`); never silently override an Accepted ADR |
+| Architectural decisions | `docs/adr/` | `ADR-0001`–`ADR-0016` (see `docs/adr/README.md`); never silently override an Accepted ADR |
 
 ### Required Reading Before Editing
 
@@ -54,14 +54,24 @@ For task-proportional workflows across the 6 task types, Impact-Driven Impeccabl
 ## 4. Repository Architecture & Boundaries
 
 ```text
-frontend/   React + TypeScript + Vite (Feature-Sliced Design)
-backend/    Plain JS Google Apps Script + Google Sheets (ADR-0001)
-docs/       Canonical business, schema, spec, ADR, workflow, and agent metadata docs
+src/client/   React + TypeScript + Vite (Feature-Sliced Design)
+src/worker/   Cloudflare Worker: the /api/* routes (Hono)
+src/shared/   Code used by both Worker and client, such as response schemas
+migrations/   Numbered D1 SQL migrations
+e2e/          Playwright E2E specs
+backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour is ported
+docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-- **Frontend (Feature-Sliced Design):** `frontend/src/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `frontend/` free of GAS/backend imports.
-- **Backend (GAS + Sheets, `ADR-0001`):** Preserve plain JS GAS constraints, batch Sheets I/O (`getValues()` / `setValues()`, never `setValue()` inside loops), and the existing `backend/deploy.sh` + untracked `DEPLOYMENT_ID` (`backend/deploy.config.sh`) deployment contract.
-- **Generated & Protected Paths:** Never manually edit `node_modules/` or `dist/`. Keep local untracked datasets (`EPI-*YEAR.json`) untouched.
+The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app and `/api/health`; the app still calls GAS for everything else.
+
+- **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
+- **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.
+- **Shared (`@shared/…` → `src/shared/`):** Keep it free of React, DOM, Hono and Worker imports. It is not the client's own `@/shared/…` layer.
+- **Worker + D1 (`ADR-0016`):** Bind every value in SQL. Change the schema only with a new numbered file in `migrations/`; never edit a migration that has been applied to a deployed database.
+- **`cloudflare.config.ts`:** Modes `staging` and `prod` read their D1 database id from `STAGING_D1_DATABASE_ID` / `PROD_D1_DATABASE_ID`; Vite's and Vitest's default modes are local, and any other mode is refused. Never commit an account id or database id. `cf` commands act on the remote account unless `--local` is passed.
+- **Backend (GAS + Sheets, until ported):** Preserve plain JS GAS constraints, batch Sheets I/O (`getValues()` / `setValues()`, never `setValue()` inside loops), and the existing `backend/deploy.sh` + untracked `DEPLOYMENT_ID` (`backend/deploy.config.sh`) deployment contract.
+- **Generated & Protected Paths:** Never manually edit `node_modules/`, `dist/` or `.cloudflare/`. Keep local untracked datasets (`EPI-*YEAR.json`) untouched.
 
 ---
 
@@ -127,32 +137,33 @@ Do not claim a change is complete without running the relevant automated checks.
 
 ### Active Offline Verification Gate
 
-Run the unified root verification gate on **Node.js 26 Active LTS** (`.nvmrc`) and **npm 11** before claiming any change complete:
+Run the unified verification gate on **Node.js 26 Active LTS** (`.nvmrc`) and **pnpm 12** before claiming any change complete:
 
 ```bash
-npm run verify
+pnpm verify
 ```
 
-`npm run verify` executes **100% offline** (strictly separated from online setup commands `npm run setup:deps` and `npm run setup:browsers`) across all eight checks in fail-closed order:
+`pnpm verify` executes **100% offline** (strictly separated from online setup commands `pnpm install` and `pnpm setup:browsers`) across all nine checks in fail-closed order:
 
-1. Node.js 26 / npm 11 toolchain check (`.nvmrc` and root `package.json` `engines`)
-2. Frontend TypeScript typecheck (`npm --prefix frontend run typecheck`)
-3. Frontend canonical Oxlint across full scope (`npm --prefix frontend run lint`, ignoring `.impeccable/`)
-4. Frontend Vitest unit & integration suite (`npm --prefix frontend test`)
-5. Frontend production build (`npm --prefix frontend run build`)
-6. Backend GAS unit & contract tests (`npm --prefix backend test`)
-7. GAS deployment guard tests, mock-only and non-circular (`npm run test:deploy-guards`)
-8. Frontend Playwright E2E under fail-closed loopback-only network isolation (`npm --prefix frontend run test:e2e`, 3 specs)
+1. Node.js 26 / pnpm 12 toolchain check (`.nvmrc` and `package.json` `engines`)
+2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
+3. Oxlint over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored)
+4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
+5. Vitest suite for the client, shared code and configuration (`pnpm test:client`)
+6. Production build of Worker and client (`pnpm build`)
+7. GAS unit & contract tests (`pnpm test:gas`)
+8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)
+9. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`)
 
-For fast inner-loop checks while developing (or testing the orchestrator itself via `npm run test:verify`):
+For fast inner-loop checks while developing (or testing the orchestrator itself via `pnpm test:verify`):
 
 ```bash
-cd frontend && npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e
-cd backend && npm test
+pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e
+pnpm test:gas
 ```
 
-- `npm run test:watch` is for interactive development only and is not a completion gate.
-- Run the full offline `npm run verify` gate whenever a change can affect shared behavior, data handling, wiring, verification/CI scripts, or production builds.
+- `pnpm test:watch` is for interactive development only and is not a completion gate.
+- Run the full offline `pnpm verify` gate whenever a change can affect shared behavior, data handling, wiring, verification/CI scripts, or production builds.
 - Testing, linting, typechecking, building, and E2E are independent verification signals—never report one as evidence that another passed, and never treat manual inspection as equivalent to an available automated check.
 - If an expected verification command is missing, broken, skipped, or cannot be executed, report that explicitly rather than claiming verification succeeded.
 

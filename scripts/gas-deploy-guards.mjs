@@ -41,8 +41,8 @@ const FORBIDDEN_SRC_FILE_PATTERNS = [
   /(^|\/)EPI-.*YEAR\.json$/i,
 ];
 
-function getNpmCommand(platform = process.platform) {
-  return platform === 'win32' ? 'npm.cmd' : 'npm';
+function getPnpmCommand(platform = process.platform) {
+  return platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 }
 
 function getNpxCommand(platform = process.platform) {
@@ -59,7 +59,7 @@ export function formatUsage() {
     '  3. Valid GAS upload manifest (.clasp.json rootDir=src, appsscript.json, .claspignore, runtime files only)',
     '  4. Verified Last Deployed Baseline (LAST_DEPLOYED_COMMIT or git tag gas-deployed)',
     '  5. Non-bypassable Governance-only refusal (requires backend/src runtime changes since baseline)',
-    '  6. Offline Verification Gate (npm run verify)',
+    '  6. Offline Verification Gate (pnpm verify)',
     '',
     'Options:',
     '  --dry-run                  Evaluate all guards honestly without invoking clasp push/deploy',
@@ -693,18 +693,18 @@ export function assertBackendRuntimeChanges({
 function defaultRunVerify({ cwd, env }) {
   if (env.EPI_VERIFY_ACTIVE === '1') {
     throw new Error(
-      'Circular execution detected: default Verification Gate (npm run verify) cannot run recursively while EPI_VERIFY_ACTIVE=1.'
+      'Circular execution detected: default Verification Gate (pnpm verify) cannot run recursively while EPI_VERIFY_ACTIVE=1.'
     );
   }
 
-  const npmCommand = getNpmCommand();
-  const result = spawnSync(npmCommand, ['run', 'verify'], {
+  const pnpmCommand = getPnpmCommand();
+  const result = spawnSync(pnpmCommand, ['verify'], {
     cwd,
     env,
     stdio: 'inherit',
   });
   if (result.error) {
-    throw new Error(`Verification Gate failed to launch (${npmCommand} run verify): ${result.error.message}`);
+    throw new Error(`Verification Gate failed to launch (${pnpmCommand} verify): ${result.error.message}`);
   }
   return { status: result.status ?? 1, signal: result.signal ?? null };
 }
@@ -781,7 +781,7 @@ export function runGasDeploy({
     runGit,
   });
 
-  log('[gas-deploy] 6/6 Running offline Verification Gate (npm run verify)...');
+  log('[gas-deploy] 6/6 Running offline Verification Gate (pnpm verify)...');
   assertVerificationGate({ repoRoot, env, runVerify });
 
   if (parsed.dryRun) {

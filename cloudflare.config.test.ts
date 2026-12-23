@@ -1,0 +1,65 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import config from './cloudflare.config'
+
+const STAGING_ID = '11111111-1111-4111-8111-111111111111'
+const PROD_ID = '22222222-2222-4222-8222-222222222222'
+
+function resolve(mode: string | undefined) {
+  if (typeof config !== 'function') throw new Error('expected a config function')
+  return config({ mode, isPreview: false })
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+describe('cloudflare.config', () => {
+  it('gives staging and prod their own Worker and D1 database', () => {
+    vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID)
+    vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID)
+
+    expect(resolve('staging')).toMatchObject({
+      worker: {
+        name: 'epi-coverage-staging',
+        env: { APP_ENV: { value: 'staging' }, DB: { type: 'd1', id: STAGING_ID } },
+      },
+    })
+    expect(resolve('prod')).toMatchObject({
+      worker: {
+        name: 'epi-coverage-production',
+        env: { APP_ENV: { value: 'production' }, DB: { type: 'd1', id: PROD_ID } },
+      },
+    })
+  })
+
+  it.each([
+    ['staging', 'STAGING_D1_DATABASE_ID'],
+    ['prod', 'PROD_D1_DATABASE_ID'],
+  ])('refuses %s without its database id', (mode, variable) => {
+    vi.stubEnv('STAGING_D1_DATABASE_ID', mode === 'staging' ? '' : STAGING_ID)
+    vi.stubEnv('PROD_D1_DATABASE_ID', mode === 'prod' ? '' : PROD_ID)
+
+    expect(() => resolve(mode)).toThrow(variable)
+  })
+
+  it.each([undefined, 'development', 'production', 'test'])(
+    'keeps mode %s local even when real database ids are set',
+    (mode) => {
+      vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID)
+      vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID)
+
+      expect(resolve(mode)).toMatchObject({
+        worker: {
+          env: {
+            APP_ENV: { value: 'local' },
+            DB: { id: '00000000-0000-4000-8000-000000000000' },
+          },
+        },
+      })
+    },
+  )
+
+  it('refuses a mode it does not know', () => {
+    expect(() => resolve('stagin')).toThrow('stagin')
+  })
+})
