@@ -236,6 +236,18 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
     expect(await screen.findByText(SESSION_END_NOTICE)).toBeTruthy();
   });
 
+  it('a Sign-out in another window that was visible all along is a Session End here on focus', async () => {
+    const { worker } = renderApp('/records');
+    await screen.findByText('Records page');
+    worker.session = null;
+
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    expect(await screen.findByText(SESSION_END_NOTICE)).toBeTruthy();
+  });
+
   it('a sign-in in another tab signs this one in, and the notice is gone', async () => {
     const { router, worker } = renderApp('/records', 'ended');
     await screen.findByText(SESSION_END_NOTICE);
