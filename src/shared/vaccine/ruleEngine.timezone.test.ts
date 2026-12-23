@@ -32,7 +32,7 @@ const rule = (view_type: 1 | 2): VaccineRule => ({
   target_age_months: 9,
 });
 
-const child = (birth: string): EpiRecord => ({
+const child = (birth: string, mmr1_date = ''): EpiRecord => ({
   hoscode: '00001',
   hosname: 'สถานบริการทดสอบ',
   pid: '0001',
@@ -40,7 +40,7 @@ const child = (birth: string): EpiRecord => ({
   name: 'ข้อมูล',
   lname: 'ทดสอบ',
   birth,
-  mmr1_date: '',
+  mmr1_date,
 });
 
 describe.each([
@@ -77,6 +77,23 @@ describe.each([
     // 23:30 on 9 December in Thailand.
     const beforeThaiMidnight = inTimeZone(() => thaiCalendarDay(new Date('2025-12-09T16:30:00Z')));
     expect(evaluate('2025-03-10', beforeThaiMidnight).v2.status).toBe('PENDING');
+  });
+
+  it('reads timestamp birth and dose dates as Thai calendar days', () => {
+    // Midnight on 10 March in Thailand, so the Target Age is still reached on 10 December.
+    const birth = '2025-03-09T17:00:00.000Z';
+    expect(evaluate(birth, '2025-12-09').v2.status).toBe('PENDING');
+    expect(evaluate(birth, '2025-12-10').v2.status).toBe('FAIL');
+
+    const statusWithDose = (dose: string) =>
+      inTimeZone(
+        () => evaluateDynamicV2(child('2025-03-10', dose), [rule(2)], '2025-12-10').status,
+      );
+    // On the birth date, which this rule does not allow, and on the day after it.
+    expect(statusWithDose('2025-03-09T17:00:00.000Z')).toBe('REVIEW');
+    expect(statusWithDose('2025-03-10T23:30:00')).toBe('REVIEW');
+    expect(statusWithDose('2025-03-10T17:00:00.000Z')).toBe('PASS');
+    expect(statusWithDose('2025-03-11T00:30:00')).toBe('PASS');
   });
 
   it('counts full months as before at the end of a month', () => {

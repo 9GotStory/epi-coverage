@@ -3,7 +3,7 @@ import { isOutPlanRule } from './rulePresentation';
 import type { VaccineDateChecks } from './types';
 import { dateKey, getRuleDateWarnings } from './dateWarnings';
 import { calendarDay, fullMonthsBetween } from './calendarDay';
-import { ruleApplicability } from './birthWindow';
+import { isIsoCalendarDate, ruleApplicability } from './birthWindow';
 import type { BirthWindow } from './birthWindow';
 import type { BirthWindowSide, EpiRecord, InapplicableRule, VaccineStatus } from './types';
 export interface View1Evaluation {
@@ -30,7 +30,7 @@ export const getAgeInMonths = (
   birthDateStr: string | Date | undefined,
   evaluationDay: string,
 ): number => {
-  if (!evaluationDay || calendarDay(evaluationDay) !== evaluationDay)
+  if (!isIsoCalendarDate(evaluationDay))
     throw new RangeError(`Evaluation date must be a yyyy-MM-dd calendar day: "${evaluationDay}"`);
   const birthDay = calendarDay(birthDateStr);
   if (!birthDay) return 999; // If no birth date, assume reached age
