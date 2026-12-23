@@ -111,7 +111,7 @@ export function createVerifySteps({ pnpmCommand = getPnpmCommand() } = {}) {
     },
     {
       id: 'e2e',
-      label: 'Playwright E2E (3 specs, loopback-only isolation)',
+      label: 'Playwright E2E (loopback-only isolation)',
       command: pnpmCommand,
       args: ['run', 'test:e2e'],
     },

@@ -276,11 +276,11 @@ pnpm verify
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
 3. Oxlint over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
-5. Client Vitest unit & integration suite (`pnpm test:client`)
+5. Vitest suite for the client, shared code and configuration (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
 7. GAS unit & contract tests (`pnpm test:gas`)
 8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)
-9. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`, 3 specs)
+9. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`)
 
 To test the verification orchestrator itself:
 

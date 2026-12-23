@@ -66,9 +66,10 @@ docs/         Canonical business, schema, spec, ADR, workflow, and agent metadat
 The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app and `/api/health`; the app still calls GAS for everything else.
 
 - **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
+- **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.
 - **Shared (`@shared/…` → `src/shared/`):** Keep it free of React, DOM, Hono and Worker imports. It is not the client's own `@/shared/…` layer.
 - **Worker + D1 (`ADR-0016`):** Bind every value in SQL. Change the schema only with a new numbered file in `migrations/`; never edit a migration that has been applied to a deployed database.
-- **`cloudflare.config.ts`:** Modes `staging` and `prod` read their D1 database id from `STAGING_D1_DATABASE_ID` / `PROD_D1_DATABASE_ID`; every other mode is local. Never commit an account id or database id. `cf` commands act on the remote account unless `--local` is passed.
+- **`cloudflare.config.ts`:** Modes `staging` and `prod` read their D1 database id from `STAGING_D1_DATABASE_ID` / `PROD_D1_DATABASE_ID`; Vite's and Vitest's default modes are local, and any other mode is refused. Never commit an account id or database id. `cf` commands act on the remote account unless `--local` is passed.
 - **Backend (GAS + Sheets, until ported):** Preserve plain JS GAS constraints, batch Sheets I/O (`getValues()` / `setValues()`, never `setValue()` inside loops), and the existing `backend/deploy.sh` + untracked `DEPLOYMENT_ID` (`backend/deploy.config.sh`) deployment contract.
 - **Generated & Protected Paths:** Never manually edit `node_modules/`, `dist/` or `.cloudflare/`. Keep local untracked datasets (`EPI-*YEAR.json`) untouched.
 
@@ -148,11 +149,11 @@ pnpm verify
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
 3. Oxlint over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
-5. Client Vitest unit & integration suite (`pnpm test:client`)
+5. Vitest suite for the client, shared code and configuration (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
 7. GAS unit & contract tests (`pnpm test:gas`)
 8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)
-9. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`, 3 specs)
+9. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`)
 
 For fast inner-loop checks while developing (or testing the orchestrator itself via `pnpm test:verify`):
 

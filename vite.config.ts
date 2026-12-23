@@ -13,6 +13,8 @@ export default defineConfig({
     },
   },
   server: {
+    // The repository root holds untracked files with health data and deployment ids.
+    fs: { allow: ['src', 'node_modules'] },
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     },
