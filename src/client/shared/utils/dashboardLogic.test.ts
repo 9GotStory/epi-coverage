@@ -65,9 +65,27 @@ const rec = (id: string): EpiRecord => ({
 const v1Eval = () => ({ passedCount: 0, missingVaccines: [], results: {} });
 
 /** Post-override View 2 statuses (the states `calcGroupSummary` receives). */
-const passedV2: VaccineStatus = { isFullyImmunized: true, status: 'PASS', missingVaccines: [], pendingVaccines: [], passedVaccines: ['BCG'] };
-const failedV2: VaccineStatus = { isFullyImmunized: false, status: 'FAIL', missingVaccines: ['DTP'], pendingVaccines: [], passedVaccines: ['BCG'] };
-const pendingV2: VaccineStatus = { isFullyImmunized: false, status: 'PENDING', missingVaccines: [], pendingVaccines: ['HBV'], passedVaccines: [] };
+const passedV2: VaccineStatus = {
+  isFullyImmunized: true,
+  status: 'PASS',
+  missingVaccines: [],
+  pendingVaccines: [],
+  passedVaccines: ['BCG'],
+};
+const failedV2: VaccineStatus = {
+  isFullyImmunized: false,
+  status: 'FAIL',
+  missingVaccines: ['DTP'],
+  pendingVaccines: [],
+  passedVaccines: ['BCG'],
+};
+const pendingV2: VaccineStatus = {
+  isFullyImmunized: false,
+  status: 'PENDING',
+  missingVaccines: [],
+  pendingVaccines: ['HBV'],
+  passedVaccines: [],
+};
 
 const cohortWith = (statuses: VaccineStatus[]) => {
   const byName = new Map(statuses.map((status, index) => [`R${index}`, status]));
@@ -171,7 +189,9 @@ describe('Issue #23 — Group D: all-pending cohort', () => {
 
 describe('Issue #23 — Group E: empty cohort', () => {
   it('locks safe zeros and the exact partition 0 + 0 = 0', () => {
-    const s = summarize([], v1Eval, (r: EpiRecord) => { throw new Error(`unexpected record ${r.name}`); });
+    const s = summarize([], v1Eval, (r: EpiRecord) => {
+      throw new Error(`unexpected record ${r.name}`);
+    });
 
     expect(s.total).toBe(0);
     expect(s.view2Passed).toBe(0);
@@ -186,9 +206,18 @@ describe('Issue #23 — Group E: empty cohort', () => {
 // One synthetic view-2 rule with an unreachable target age, so a child without
 // the dose is locally PENDING regardless of when the test runs.
 const pendingRule: VaccineRule = {
-  rule_id: 'fixture-hbv', fiscal_year: 2569, age_group: '1yr', view_type: 2, vaccine_group: 'HBV',
-  display_name: 'HBV', hdc_code: '', required_fields: ['hbv1_date'], logic_type: 'ALL',
-  is_required_for_v2: true, is_active: true, target_age_months: 600,
+  rule_id: 'fixture-hbv',
+  fiscal_year: 2569,
+  age_group: '1yr',
+  view_type: 2,
+  vaccine_group: 'HBV',
+  display_name: 'HBV',
+  hdc_code: '',
+  required_fields: ['hbv1_date'],
+  logic_type: 'ALL',
+  is_required_for_v2: true,
+  is_active: true,
+  target_age_months: 600,
 };
 
 const locallyPendingChild = (): EpiRecord => ({ ...rec('R0'), result: undefined });

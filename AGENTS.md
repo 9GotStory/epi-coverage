@@ -21,16 +21,16 @@ EPI Coverage is a district-level childhood immunization coverage and follow-up s
 
 Do not duplicate canonical information between documents. When sources appear to conflict, stop and identify the conflict rather than silently choosing one.
 
-| Topic | Canonical Document | Notes |
-| --- | --- | --- |
-| Project agent rules & hard guardrails | `AGENTS.md` | Layer 2 SSOT (`CLAUDE.md` imports `@AGENTS.md`) |
-| Execution workflow & UI overlay | `docs/agent-workflow.md` | Layer 3 read-on-demand playbook |
-| Domain vocabulary | `CONTEXT.md` | Sole Domain Vocabulary SSOT — **do not rename to `GLOSSARY.md`** and **do not create `PRODUCT.md`** |
-| Business behavior & vaccine rules | `docs/features.md` | Vaccine evaluation, age groups, coverage views, business rules, field mappings |
-| Data contract & Google Sheets schema | `docs/schema.md` | Sheets structure, column names, field types, identifiers, storage constraints |
-| Technical architecture & security | `docs/spec.md` | Frontend/backend architecture, integration boundaries, auth, deployment constraints |
-| UI & design system | `DESIGN.md` | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
-| Architectural decisions | `docs/adr/` | `ADR-0001`–`ADR-0016` (see `docs/adr/README.md`); never silently override an Accepted ADR |
+| Topic                                 | Canonical Document       | Notes                                                                                                         |
+| ------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Project agent rules & hard guardrails | `AGENTS.md`              | Layer 2 SSOT (`CLAUDE.md` imports `@AGENTS.md`)                                                               |
+| Execution workflow & UI overlay       | `docs/agent-workflow.md` | Layer 3 read-on-demand playbook                                                                               |
+| Domain vocabulary                     | `CONTEXT.md`             | Sole Domain Vocabulary SSOT — **do not rename to `GLOSSARY.md`** and **do not create `PRODUCT.md`**           |
+| Business behavior & vaccine rules     | `docs/features.md`       | Vaccine evaluation, age groups, coverage views, business rules, field mappings                                |
+| Data contract & Google Sheets schema  | `docs/schema.md`         | Sheets structure, column names, field types, identifiers, storage constraints                                 |
+| Technical architecture & security     | `docs/spec.md`           | Frontend/backend architecture, integration boundaries, auth, deployment constraints                           |
+| UI & design system                    | `DESIGN.md`              | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
+| Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0016` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
 
 ### Required Reading Before Editing
 

@@ -14,7 +14,10 @@ vi.mock('../hooks/useVaccineRules', () => ({
   useVaccineRules: () => ({ rules: [], isLoading: false, error: null }),
 }));
 
-afterEach(() => { cleanup(); vi.resetAllMocks(); });
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
 
 // s_epi_complete report IDs per Age Group (docs/hdc-opendata-comparison.md).
 const REPORT_IDS = {
@@ -29,10 +32,15 @@ const PANEL = 'ความครอบคลุมตาม HDC (Fully Immunize
 
 const summary: LegacyCompatibleGroupSummary = {
   total: 20,
-  view1PassedDoses: 16, view1TotalDoses: 20, view1Coverage: 80,
+  view1PassedDoses: 16,
+  view1TotalDoses: 20,
+  view1Coverage: 80,
   view1Breakdown: [{ name: 'BCG', passed: 16, total: 20, coverage: 80, metric_key: 'bcg' }],
   facilityBreakdownV1: [],
-  view2Passed: 10, view2Coverage: 50, view2ApplicableTotal: 20, view2PendingCount: 0,
+  view2Passed: 10,
+  view2Coverage: 50,
+  view2ApplicableTotal: 20,
+  view2PendingCount: 0,
   view2Breakdown: [{ name: 'BCG', passed: 10, total: 20, coverage: 50, metric_key: 'bcg' }],
   facilityBreakdownV2: [],
 };
@@ -40,8 +48,14 @@ const summary: LegacyCompatibleGroupSummary = {
 // Synthetic district rows; codes and counts are invented.
 function row(age: Age, over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    id: REPORT_IDS[age], b_year: '2569', hospcode: '06413', areacode: '54060101',
-    date_com: '202610310301', target: 8, result: 6, ...over,
+    id: REPORT_IDS[age],
+    b_year: '2569',
+    hospcode: '06413',
+    areacode: '54060101',
+    date_com: '202610310301',
+    target: 8,
+    result: 6,
+    ...over,
   };
 }
 
@@ -51,9 +65,17 @@ function respond(rows: unknown[]) {
 
 function renderView(age: Age = '1yr', quarter: 'all' | 1 | 2 | 3 | 4 = 'all') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={queryClient}>
-    <AgeGroupExpandedView signedIn summary={summary} fiscalYear={2569} ageGroup={age} quarter={quarter} />
-  </QueryClientProvider>);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AgeGroupExpandedView
+        signedIn
+        summary={summary}
+        fiscalYear={2569}
+        ageGroup={age}
+        quarter={quarter}
+      />
+    </QueryClientProvider>,
+  );
 }
 
 // Assertions stay inside the panel: the View 2 rule rows above also show percentages.
@@ -78,21 +100,30 @@ describe('Issue #186 — View 2 shows HDC Coverage as a reference panel', () => 
     });
     expect(panel.getByText('6/8 คน')).toBeTruthy();
     expect(panel.getByText('ข้อมูล HDC ณ 31/10/2026 03:01')).toBeTruthy();
-    expect(panel.getByText(
-      'HDC ใช้เกณฑ์และรอบประมวลผลของกระทรวง ผลจึงอาจต่างจากผลประเมินจากข้อมูลที่นำเข้าด้านบน',
-    )).toBeTruthy();
+    expect(
+      panel.getByText('HDC ใช้เกณฑ์และรอบประมวลผลของกระทรวง ผลจึงอาจต่างจากผลประเมินจากข้อมูลที่นำเข้าด้านบน'),
+    ).toBeTruthy();
   });
 
   // Two district rows per report; each group has its own counts.
   const allReports = [
-    row('1yr', { hospcode: '06413', target: 8, result: 6 }), row('1yr', { hospcode: '06414', areacode: '54060202', target: 2, result: 1 }),
-    row('2yr', { hospcode: '06413', target: 10, result: 4 }), row('2yr', { hospcode: '06414', areacode: '54060202', target: 10, result: 1 }),
-    row('3yr', { hospcode: '06413', target: 3, result: 1 }), row('3yr', { hospcode: '06414', areacode: '54060202', target: 1, result: 1 }),
-    row('5yr', { hospcode: '06413', target: 5, result: 5 }), row('5yr', { hospcode: '06414', areacode: '54060202', target: 15, result: 3 }),
+    row('1yr', { hospcode: '06413', target: 8, result: 6 }),
+    row('1yr', { hospcode: '06414', areacode: '54060202', target: 2, result: 1 }),
+    row('2yr', { hospcode: '06413', target: 10, result: 4 }),
+    row('2yr', { hospcode: '06414', areacode: '54060202', target: 10, result: 1 }),
+    row('3yr', { hospcode: '06413', target: 3, result: 1 }),
+    row('3yr', { hospcode: '06414', areacode: '54060202', target: 1, result: 1 }),
+    row('5yr', { hospcode: '06413', target: 5, result: 5 }),
+    row('5yr', { hospcode: '06414', areacode: '54060202', target: 15, result: 3 }),
     // Ignored: another year, another district, an unknown report.
     row('1yr', { b_year: '2568', target: 100, result: 100 }),
     row('1yr', { hospcode: '06501', areacode: '54050101', target: 100, result: 100 }),
-    row('1yr', { id: 'ffffffffffffffffffffffffffffffff', hospcode: '06415', target: 100, result: 0 }),
+    row('1yr', {
+      id: 'ffffffffffffffffffffffffffffffff',
+      hospcode: '06415',
+      target: 100,
+      result: 0,
+    }),
   ];
   it.each([
     ['1yr', '70.0%', '7/10 คน'],
@@ -120,7 +151,13 @@ describe('Issue #186 — View 2 shows HDC Coverage as a reference panel', () => 
 
   it.each([
     ['a duplicate facility/area row', [row('1yr'), row('1yr')]],
-    ['mixed processing rounds', [row('1yr'), row('1yr', { hospcode: '06414', areacode: '54060202', date_com: '202610300301' })]],
+    [
+      'mixed processing rounds',
+      [
+        row('1yr'),
+        row('1yr', { hospcode: '06414', areacode: '54060202', date_com: '202610300301' }),
+      ],
+    ],
     ['a result larger than its target', [row('1yr', { target: 3, result: 4 })]],
     ['a non-integer count', [row('1yr', { result: '6.5' })]],
     ['a missing count', [row('1yr', { target: undefined })]],
@@ -138,7 +175,13 @@ describe('Issue #186 — View 2 shows HDC Coverage as a reference panel', () => 
   });
 
   it.each([
-    ['a non-200 envelope', () => vi.mocked(fetchApi).mockResolvedValue({ status: 200, data: { statusCode: 500, error: 'boom' } })],
+    [
+      'a non-200 envelope',
+      () =>
+        vi
+          .mocked(fetchApi)
+          .mockResolvedValue({ status: 200, data: { statusCode: 500, error: 'boom' } }),
+    ],
     ['a rejected request', () => vi.mocked(fetchApi).mockRejectedValue(new Error('network down'))],
   ])('reports %s as a request error, apart from invalid data', async (_case, arrange) => {
     arrange();

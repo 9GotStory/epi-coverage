@@ -24,27 +24,57 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const USERS_HEADER = ['id', 'google_id', 'email', 'name', 'hoscode', 'role', 'status', 'created_at', 'last_login'];
+const USERS_HEADER = [
+  'id',
+  'google_id',
+  'email',
+  'name',
+  'hoscode',
+  'role',
+  'status',
+  'created_at',
+  'last_login',
+];
 const ADMIN = { userId: 'admin-1', role: 'admin', hoscode: '00588', email: 'admin@example.test' };
-const SUPERADMIN = { userId: 'superadmin-1', role: 'superadmin', hoscode: '00588', email: 'superadmin@example.test' };
+const SUPERADMIN = {
+  userId: 'superadmin-1',
+  role: 'superadmin',
+  hoscode: '00588',
+  email: 'superadmin@example.test',
+};
 
 // Row 2 is the target ('sub-1'); the caller's own row follows ('sub-self'), so own-row requests can be made.
 function setup({ role = 'user', status = 'pending', caller = ADMIN } = {}) {
   const cells = [
     USERS_HEADER,
     ['id-1', 'sub-1', 'target@example.test', 'ข้อมูลจำลอง', '06422', role, status, '', ''],
-    [caller.userId, 'sub-self', caller.email, 'ผู้ดูแลจำลอง', caller.hoscode, caller.role, 'approved', '', ''],
+    [
+      caller.userId,
+      'sub-self',
+      caller.email,
+      'ผู้ดูแลจำลอง',
+      caller.hoscode,
+      caller.role,
+      'approved',
+      '',
+      '',
+    ],
   ];
   const audit = [];
   const users = {
-    getDataRange: () => ({ getValues: () => cells.map(row => [...row]) }),
+    getDataRange: () => ({ getValues: () => cells.map((row) => [...row]) }),
     getRange: (row, column) => ({
-      setValue(value) { cells[row - 1][column - 1] = value; return this; },
-      setNumberFormat() { return this; },
+      setValue(value) {
+        cells[row - 1][column - 1] = value;
+        return this;
+      },
+      setNumberFormat() {
+        return this;
+      },
     }),
   };
   const context = vm.createContext({
-    getSpreadsheet: () => ({ getSheetByName: name => (name === 'Users' ? users : undefined) }),
+    getSpreadsheet: () => ({ getSheetByName: (name) => (name === 'Users' ? users : undefined) }),
     console: { error() {}, log() {} },
     logAction: (userId, email, action, details) => audit.push({ userId, email, action, details }),
   });
@@ -52,8 +82,12 @@ function setup({ role = 'user', status = 'pending', caller = ADMIN } = {}) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/Auth.js'), 'utf8'), context);
 
   return {
-    update: (googleId, newStatus, newRole) => ({ ...context.updateUserStatus(googleId, newStatus, newRole, caller) }),
-    updateFacility: (googleId, hoscode) => ({ ...context.updateUserFacility(googleId, hoscode, caller) }),
+    update: (googleId, newStatus, newRole) => ({
+      ...context.updateUserStatus(googleId, newStatus, newRole, caller),
+    }),
+    updateFacility: (googleId, hoscode) => ({
+      ...context.updateUserFacility(googleId, hoscode, caller),
+    }),
     row: () => Object.fromEntries(USERS_HEADER.map((field, i) => [field, cells[1][i]])),
     ownRow: () => Object.fromEntries(USERS_HEADER.map((field, i) => [field, cells[2][i]])),
     audit,
@@ -84,14 +118,29 @@ test('a Role outside user/admin/superadmin is refused and nothing is written (Is
 
 test('near-miss text and non-text values are not an Approval Status or Role — no normalization (Issue #162)', () => {
   const cases = [
-    ['status', ' approved'], ['status', 'APPROVED'], ['status', 'approved '], ['status', true], ['status', 1], ['status', false], ['status', 0],
-    ['role', 'Admin'], ['role', 'admin '], ['role', 'super admin'], ['role', true], ['role', 1], ['role', false], ['role', 0],
+    ['status', ' approved'],
+    ['status', 'APPROVED'],
+    ['status', 'approved '],
+    ['status', true],
+    ['status', 1],
+    ['status', false],
+    ['status', 0],
+    ['role', 'Admin'],
+    ['role', 'admin '],
+    ['role', 'super admin'],
+    ['role', true],
+    ['role', 1],
+    ['role', false],
+    ['role', 0],
   ];
   for (const [field, value] of cases) {
     const h = setup();
     const label = `${field}=${JSON.stringify(value)}`;
 
-    const result = field === 'status' ? h.update('sub-1', value, undefined) : h.update('sub-1', undefined, value);
+    const result =
+      field === 'status'
+        ? h.update('sub-1', value, undefined)
+        : h.update('sub-1', undefined, value);
 
     assert.match(String(result.error), new RegExp(field), label);
     assert.deepEqual(h.row(), setup().row(), label);
@@ -100,7 +149,10 @@ test('near-miss text and non-text values are not an Approval Status or Role — 
 });
 
 test('one valid and one invalid field change nothing — no half-updated User row (Issue #162)', () => {
-  for (const [newStatus, newRole] of [['approved', 'super-admin'], ['Approved', 'admin']]) {
+  for (const [newStatus, newRole] of [
+    ['approved', 'super-admin'],
+    ['Approved', 'admin'],
+  ]) {
     const h = setup();
     const label = `status=${newStatus} role=${newRole}`;
 
@@ -173,7 +225,12 @@ test('the admin UI promote resends the stored Approval Status: it works for ever
 // ─────────────────────────────────────────────────────────────────────────────
 
 test('an admin that supplies a Role is refused whole, even when it equals the current Role (Issue #166)', () => {
-  for (const [newStatus, newRole] of [[null, 'admin'], ['approved', 'admin'], [null, 'superadmin'], ['approved', 'user']]) {
+  for (const [newStatus, newRole] of [
+    [null, 'admin'],
+    ['approved', 'admin'],
+    [null, 'superadmin'],
+    ['approved', 'user'],
+  ]) {
     const h = setup({ role: 'user', status: 'pending' });
     const label = `status=${newStatus} role=${newRole}`;
 
@@ -188,11 +245,14 @@ test('an admin that supplies a Role is refused whole, even when it equals the cu
 
 test('no one changes their own row: Approval Status, Role or facility, admin and superadmin alike (Issue #166)', () => {
   const requests = [
-    ['status', h => h.update('sub-self', 'rejected', null)],
-    ['facility', h => h.updateFacility('sub-self', '06499')],
+    ['status', (h) => h.update('sub-self', 'rejected', null)],
+    ['facility', (h) => h.updateFacility('sub-self', '06499')],
   ];
   for (const caller of [ADMIN, SUPERADMIN]) {
-    for (const [what, request] of [...requests, ...(caller === SUPERADMIN ? [['role', h => h.update('sub-self', null, 'admin')]] : [])]) {
+    for (const [what, request] of [
+      ...requests,
+      ...(caller === SUPERADMIN ? [['role', (h) => h.update('sub-self', null, 'admin')]] : []),
+    ]) {
       const h = setup({ caller });
       const before = h.ownRow();
       const label = `${caller.role} ${what}`;
@@ -212,10 +272,16 @@ test('an admin changes Approval Status and facility only on rows whose Role is e
   assert.equal(allowed.update('sub-1', 'approved', null).success, true);
   assert.equal(allowed.updateFacility('sub-1', '06499').success, true);
   assert.deepEqual([allowed.row().status, allowed.row().hoscode], ['approved', "'06499"]);
-  assert.deepEqual(allowed.audit.map(entry => entry.action), ['update_user_status', 'update_user_facility']);
+  assert.deepEqual(
+    allowed.audit.map((entry) => entry.action),
+    ['update_user_status', 'update_user_facility'],
+  );
 
   for (const targetRole of ['admin', 'superadmin', 'Admin', '']) {
-    for (const [what, request] of [['status', h => h.update('sub-1', 'rejected', null)], ['facility', h => h.updateFacility('sub-1', '06499')]]) {
+    for (const [what, request] of [
+      ['status', (h) => h.update('sub-1', 'rejected', null)],
+      ['facility', (h) => h.updateFacility('sub-1', '06499')],
+    ]) {
       const h = setup({ role: targetRole, status: 'approved' });
       const before = h.row();
       const label = `target role=${JSON.stringify(targetRole)} ${what}`;
@@ -231,20 +297,33 @@ test('an admin changes Approval Status and facility only on rows whose Role is e
 });
 
 test('a caller whose Role is neither admin nor superadmin gets admin rights only (fail closed, Issue #166)', () => {
-  const caller = { userId: 'odd-1', role: 'Superadmin', hoscode: '00588', email: 'odd@example.test' };
+  const caller = {
+    userId: 'odd-1',
+    role: 'Superadmin',
+    hoscode: '00588',
+    email: 'odd@example.test',
+  };
 
   const role = setup({ role: 'user', caller });
   assert.match(String(role.update('sub-1', null, 'admin').error), /superadmin/);
   assert.equal(role.row().role, 'user');
 
   const adminRow = setup({ role: 'admin', status: 'approved', caller });
-  assert.match(String(adminRow.update('sub-1', 'rejected', null).error), /only be changed by a superadmin/);
+  assert.match(
+    String(adminRow.update('sub-1', 'rejected', null).error),
+    /only be changed by a superadmin/,
+  );
   assert.equal(adminRow.row().status, 'approved');
   assert.deepEqual([...role.audit, ...adminRow.audit], []);
 });
 
-test('a superadmin changes any other row: every Role move, another superadmin\'s Approval Status, an admin\'s facility (Issue #166)', () => {
-  for (const [from, to] of [['user', 'admin'], ['admin', 'user'], ['user', 'superadmin'], ['superadmin', 'admin']]) {
+test("a superadmin changes any other row: every Role move, another superadmin's Approval Status, an admin's facility (Issue #166)", () => {
+  for (const [from, to] of [
+    ['user', 'admin'],
+    ['admin', 'user'],
+    ['user', 'superadmin'],
+    ['superadmin', 'admin'],
+  ]) {
     const h = setup({ role: from, status: 'approved', caller: SUPERADMIN });
 
     assert.equal(h.update('sub-1', null, to).success, true, `${from}→${to}`);

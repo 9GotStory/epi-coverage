@@ -1,10 +1,10 @@
 # ADR-0012: The Finalize Audit Is Rebuilt from the Receipt
 
-* Status: Accepted
-* Date: 2026-11-13
-* Recorded retrospectively: no
-* Supersedes: none
-* Superseded by: none
+- Status: Accepted
+- Date: 2026-11-13
+- Recorded retrospectively: no
+- Supersedes: none
+- Superseded by: none
 
 ## Context
 
@@ -31,31 +31,31 @@ The marker fields are in `docs/hdc-column-upgrade.md`.
 
 ## Rationale
 
-* The admin's next Import is the one step that reliably follows a failed Finalize, so sweeping at every Finalize repairs the lost event without new UI or client state.
-* A rebuilt event stamped with the repair time could move the As-of Date past the real latest import. `finalize.at` keeps it correct, and the note keeps the log honest about the late write.
-* Rebuilding only from recorded facts follows ADR-0009 and ADR-0010: never infer what is not recorded.
+- The admin's next Import is the one step that reliably follows a failed Finalize, so sweeping at every Finalize repairs the lost event without new UI or client state.
+- A rebuilt event stamped with the repair time could move the As-of Date past the real latest import. `finalize.at` keeps it correct, and the note keeps the log honest about the late write.
+- Rebuilding only from recorded facts follows ADR-0009 and ADR-0010: never infer what is not recorded.
 
 ## Consequences
 
-* `audit_logs` rows are no longer strictly in timestamp order. A rebuilt event can sit below newer rows.
-* Each Finalize reads `audit_logs` once more, as each chunk write already does.
-* An admin still sees an error when the current Batch's event fails after the receipt is `complete`. Their re-import then rebuilds the lost event.
-* Events lost before this decision cannot be rebuilt, and none are known.
+- `audit_logs` rows are no longer strictly in timestamp order. A rebuilt event can sit below newer rows.
+- Each Finalize reads `audit_logs` once more, as each chunk write already does.
+- An admin still sees an error when the current Batch's event fails after the receipt is `complete`. Their re-import then rebuilds the lost event.
+- Events lost before this decision cannot be rebuilt, and none are known.
 
 ## Alternatives Considered
 
-* **Repair on replay only.** Rejected: the Upload page never replays a Batch after a failure, so the repair would almost never run.
-* **Write the receipt as `complete` only after the audit, as in ADR-0010.** Rejected: if the audit fails, a sync that already deactivated rows stays `uploading` for good, with no way to reach it from the app, and Import Undo reports it as in progress.
-* **Return success when the audit append fails.** Rejected: a false audited success, and a timeout cannot be caught anyway.
-* **Stamp a rebuilt event with the time it is written.** Rejected: it can move the As-of Date forward.
-* **Rebuild events of receipts that have no `actor`, using the last chunk's audit.** Rejected: before Issue #144 the finalizing admin was whoever called `cleanupEpiData`, which the receipt does not record.
+- **Repair on replay only.** Rejected: the Upload page never replays a Batch after a failure, so the repair would almost never run.
+- **Write the receipt as `complete` only after the audit, as in ADR-0010.** Rejected: if the audit fails, a sync that already deactivated rows stays `uploading` for good, with no way to reach it from the app, and Import Undo reports it as in progress.
+- **Return success when the audit append fails.** Rejected: a false audited success, and a timeout cannot be caught anyway.
+- **Stamp a rebuilt event with the time it is written.** Rejected: it can move the As-of Date forward.
+- **Rebuild events of receipts that have no `actor`, using the last chunk's audit.** Rejected: before Issue #144 the finalizing admin was whoever called `cleanupEpiData`, which the receipt does not record.
 
 ## References
 
-* `0009-import-undo-is-exact-or-refused.md`
-* `0010-import-undo-finishes-or-stays-unfinished.md`
-* `0011-last-chunk-finalizes-the-import.md`
-* `../../CONTEXT.md` §31 As-of Date, §32 Audit Log, §48 Finalize
-* `../hdc-column-upgrade.md`
-* `backend/src/Upload.js`: `epiFinalizeBatch`, `ensureUploadAudit`, `ensureUndoAudit`; `backend/src/Data.js`: `logAction`, `getLatestImportTime`
-* Issues #144, #145, #146
+- `0009-import-undo-is-exact-or-refused.md`
+- `0010-import-undo-finishes-or-stays-unfinished.md`
+- `0011-last-chunk-finalizes-the-import.md`
+- `../../CONTEXT.md` §31 As-of Date, §32 Audit Log, §48 Finalize
+- `../hdc-column-upgrade.md`
+- `backend/src/Upload.js`: `epiFinalizeBatch`, `ensureUploadAudit`, `ensureUndoAudit`; `backend/src/Data.js`: `logAction`, `getLatestImportTime`
+- Issues #144, #145, #146

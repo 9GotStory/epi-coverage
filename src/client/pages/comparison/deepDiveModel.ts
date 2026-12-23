@@ -1,5 +1,8 @@
 import type {
-  DashboardSummaryRow, EpiTargetTable, FacilityBreakdownEntry, VaccineBreakdownEntry,
+  DashboardSummaryRow,
+  EpiTargetTable,
+  FacilityBreakdownEntry,
+  VaccineBreakdownEntry,
 } from '../../shared/types/dashboardSummary';
 import type { ComparisonView } from './model';
 
@@ -10,11 +13,7 @@ import type { ComparisonView } from './model';
  */
 export type DeepDiveKind = 'facility' | 'vaccine';
 export type DeepDivePointState =
-  | 'available'
-  | 'missing-summary'
-  | 'missing-entry'
-  | 'not-evaluable'
-  | 'invalid-entry';
+  'available' | 'missing-summary' | 'missing-entry' | 'not-evaluable' | 'invalid-entry';
 
 export interface DeepDiveDelta {
   previousFiscalYear: number;
@@ -73,7 +72,11 @@ export interface DeepDiveOptions {
   view: ComparisonView;
   kind: DeepDiveKind;
   /** Bind to getTarget('all', view, vaccineGroup, fiscalYear); group absent for facilities. */
-  resolveTarget: (view: ComparisonView, fiscalYear: number, vaccineGroup?: string) => number | undefined;
+  resolveTarget: (
+    view: ComparisonView,
+    fiscalYear: number,
+    vaccineGroup?: string,
+  ) => number | undefined;
 }
 
 interface EntityEntry {
@@ -85,8 +88,9 @@ interface EntityEntry {
 }
 
 const normalizeYears = (years: ReadonlyArray<number>): number[] =>
-  [...new Set(years.filter(year => Number.isSafeInteger(year) && year > 0))]
-    .sort((a, b) => a - b);
+  [...new Set(years.filter((year) => Number.isSafeInteger(year) && year > 0))].sort(
+    (a, b) => a - b,
+  );
 
 const validCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -95,8 +99,21 @@ const validCoverage = (value: unknown): value is number =>
 const validIdentity = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
 
-function noEntry(fiscalYear: number, state: 'missing-summary' | 'missing-entry', updatedAt: string | null): DeepDivePoint {
-  return { fiscalYear, state, coverage: null, passed: null, total: null, target: null, updatedAt, delta: null };
+function noEntry(
+  fiscalYear: number,
+  state: 'missing-summary' | 'missing-entry',
+  updatedAt: string | null,
+): DeepDivePoint {
+  return {
+    fiscalYear,
+    state,
+    coverage: null,
+    passed: null,
+    total: null,
+    target: null,
+    updatedAt,
+    delta: null,
+  };
 }
 
 function entryPoint(
@@ -111,8 +128,14 @@ function entryPoint(
   const passed = validCount(entry.passed) ? entry.passed : null;
   const total = validCount(entry.total) ? entry.total : null;
   const point: DeepDivePoint = {
-    fiscalYear, state: 'invalid-entry', coverage: null,
-    passed, total, target, updatedAt, delta: null,
+    fiscalYear,
+    state: 'invalid-entry',
+    coverage: null,
+    passed,
+    total,
+    target,
+    updatedAt,
+    delta: null,
   };
   if (passed === null || total === null || passed > total) return point;
   if (total === 0) return { ...point, state: 'not-evaluable' };
@@ -122,7 +145,7 @@ function entryPoint(
 
 function withDeltas(points: DeepDivePoint[]): DeepDivePoint[] {
   let previous: DeepDivePoint | null = null;
-  return points.map(point => {
+  return points.map((point) => {
     if (point.coverage === null) return point;
     const delta: DeepDiveDelta | null =
       previous && previous.coverage !== null
@@ -142,14 +165,17 @@ export function buildDeepDiveModel({
   resolveTarget,
 }: DeepDiveOptions): DeepDiveModel {
   const years = normalizeYears(selectedYears);
-  if (years.length > 5) throw new Error('Deep-dive annual comparison allows at most 5 selected fiscal years');
+  if (years.length > 5)
+    throw new Error('Deep-dive annual comparison allows at most 5 selected fiscal years');
 
   const selected = new Set(years);
   const annual = new Map<number, DashboardSummaryRow>();
   for (const row of summaries) {
     if (row.targetTable !== ageGroup || !selected.has(row.fiscalYear)) continue;
     if (annual.has(row.fiscalYear)) {
-      throw new Error('Duplicate canonical deep-dive summary for ' + ageGroup + '/' + row.fiscalYear);
+      throw new Error(
+        'Duplicate canonical deep-dive summary for ' + ageGroup + '/' + row.fiscalYear,
+      );
     }
     annual.set(row.fiscalYear, row);
   }
@@ -167,7 +193,8 @@ export function buildDeepDiveModel({
       yearly = new Map();
       entriesByIdentity.set(key, yearly);
     }
-    if (yearly.has(fiscalYear)) throw new Error('Duplicate deep-dive entity: ' + key + '/' + fiscalYear);
+    if (yearly.has(fiscalYear))
+      throw new Error('Duplicate deep-dive entity: ' + key + '/' + fiscalYear);
     yearly.set(fiscalYear, entry);
     if (validIdentity(entry.label)) displayNameByIdentity.set(key, entry.label);
   };
@@ -186,8 +213,10 @@ export function buildDeepDiveModel({
       for (const entry of breakdown) {
         if (!validIdentity(entry.hoscode)) continue;
         add(entry.hoscode, fiscalYear, {
-          label: entry.hosname, coverage: entry.coverage,
-          passed: entry.passed, total: entry.total,
+          label: entry.hosname,
+          coverage: entry.coverage,
+          passed: entry.passed,
+          total: entry.total,
         });
       }
     } else {
@@ -210,8 +239,10 @@ export function buildDeepDiveModel({
           continue;
         }
         add(entry.metric_key, fiscalYear, {
-          label: entry.name, coverage: entry.coverage,
-          passed: entry.passed, total: entry.total,
+          label: entry.name,
+          coverage: entry.coverage,
+          passed: entry.passed,
+          total: entry.total,
           vaccineGroup: entry.vaccine_group,
         });
       }
@@ -224,24 +255,40 @@ export function buildDeepDiveModel({
   const series: DeepDiveSeries[] = [...entriesByIdentity].map(([key, entries]) => ({
     key,
     label: displayNameByIdentity.get(key) || key,
-    points: withDeltas(years.map(fiscalYear => {
-      const summary = annual.get(fiscalYear);
-      if (!summary) return noEntry(fiscalYear, 'missing-summary', null);
-      const entry = entries.get(fiscalYear);
-      if (!entry) return noEntry(fiscalYear, 'missing-entry', summary.updated_at);
-      return entryPoint(fiscalYear, summary.updated_at, entry, view, resolveTarget);
-    })),
+    points: withDeltas(
+      years.map((fiscalYear) => {
+        const summary = annual.get(fiscalYear);
+        if (!summary) return noEntry(fiscalYear, 'missing-summary', null);
+        const entry = entries.get(fiscalYear);
+        if (!entry) return noEntry(fiscalYear, 'missing-entry', summary.updated_at);
+        return entryPoint(fiscalYear, summary.updated_at, entry, view, resolveTarget);
+      }),
+    ),
   }));
 
   const latest = years.at(-1);
   series.sort((a, b) => {
-    const va = latest === undefined ? null : a.points.find(p => p.fiscalYear === latest)?.coverage ?? null;
-    const vb = latest === undefined ? null : b.points.find(p => p.fiscalYear === latest)?.coverage ?? null;
+    const va =
+      latest === undefined
+        ? null
+        : (a.points.find((p) => p.fiscalYear === latest)?.coverage ?? null);
+    const vb =
+      latest === undefined
+        ? null
+        : (b.points.find((p) => p.fiscalYear === latest)?.coverage ?? null);
     if (va === null && vb !== null) return 1;
     if (vb === null && va !== null) return -1;
     if (va !== null && vb !== null && va !== vb) return va - vb;
     return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
   });
 
-  return { ageGroup, view, kind, selectedYears: years, series, missingBreakdownYears, legacyUnjoinableYears };
+  return {
+    ageGroup,
+    view,
+    kind,
+    selectedYears: years,
+    series,
+    missingBreakdownYears,
+    legacyUnjoinableYears,
+  };
 }

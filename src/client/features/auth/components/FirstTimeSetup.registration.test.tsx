@@ -44,29 +44,48 @@ let answers: Record<string, unknown>;
 let requests: Array<Record<string, unknown>>;
 
 function renderApp(initialEntry = '/login') {
-  const router = createMemoryRouter([
-    { path: '/login', element: <LoginScreen /> },
-    { path: '/setup', element: <FirstTimeSetup /> },
-    { path: '/pending', element: <div>Pending page</div> },
-  ], { initialEntries: [initialEntry] });
-  render(<StrictMode><QueryClientProvider client={new QueryClient()}><AuthProvider><RouterProvider router={router} /></AuthProvider></QueryClientProvider></StrictMode>);
+  const router = createMemoryRouter(
+    [
+      { path: '/login', element: <LoginScreen /> },
+      { path: '/setup', element: <FirstTimeSetup /> },
+      { path: '/pending', element: <div>Pending page</div> },
+    ],
+    { initialEntries: [initialEntry] },
+  );
+  render(
+    <StrictMode>
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
 }
 
 async function signInWithGoogle() {
-  await act(async () => { await google.options.onSuccess({ access_token: 'synthetic-google-token' }); });
+  await act(async () => {
+    await google.options.onSuccess({ access_token: 'synthetic-google-token' });
+  });
 }
 
 async function chooseFacilityAndSubmit(hoscode: string) {
   fireEvent.change(screen.getByRole('combobox'), { target: { value: hoscode } });
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Submit Request' })); });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
+  });
 }
 
 function memoryStorage() {
   const items = new Map<string, string>();
   return {
     getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
-    removeItem: (key: string) => { items.delete(key); },
+    setItem: (key: string, value: string) => {
+      items.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
   };
 }
 
@@ -74,13 +93,23 @@ beforeEach(() => {
   answers = { loginWithGoogle: NEW_ACCOUNT_ANSWER, createUser: { success: true } };
   requests = [];
   vi.stubGlobal('localStorage', memoryStorage());
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
-    const body = JSON.parse(init.body);
-    requests.push(body);
-    // Anything but the two public actions answers as the server does for a request without a Session
-    const data = answers[body.action];
-    return { ok: true, status: 200, json: async () => (data === undefined ? { status: 401, data: { error: 'Unauthorized: No token provided' } } : { status: 200, data }) };
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      // Anything but the two public actions answers as the server does for a request without a Session
+      const data = answers[body.action];
+      return {
+        ok: true,
+        status: 200,
+        json: async () =>
+          data === undefined
+            ? { status: 401, data: { error: 'Unauthorized: No token provided' } }
+            : { status: 200, data },
+      };
+    }),
+  );
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -99,7 +128,7 @@ describe('First-Time Setup — an account that is not registered yet', () => {
     expect(screen.getByText('Complete Profile')).toBeTruthy();
     expect(screen.getByRole('option', { name: '[00588] สสอ. จำลอง' })).toBeTruthy();
     expect(screen.getByRole('option', { name: '[06422] รพ.สต. จำลอง' })).toBeTruthy();
-    expect(requests.map(request => request.action)).toEqual(['loginWithGoogle']);
+    expect(requests.map((request) => request.action)).toEqual(['loginWithGoogle']);
     expect(screen.queryByText(/Unauthorized/)).toBeNull();
   });
 
@@ -109,12 +138,16 @@ describe('First-Time Setup — an account that is not registered yet', () => {
 
     await chooseFacilityAndSubmit('06422');
 
-    expect(requests[1]).toEqual({ action: 'createUser', accessToken: 'synthetic-google-token', hoscode: '06422' });
+    expect(requests[1]).toEqual({
+      action: 'createUser',
+      accessToken: 'synthetic-google-token',
+      hoscode: '06422',
+    });
     expect(screen.getByText('Pending page')).toBeTruthy();
     expect(localStorage.getItem('token')).toBeNull();
   });
 
-  it('shows the server\'s refusal and stays on the page', async () => {
+  it("shows the server's refusal and stays on the page", async () => {
     answers.createUser = { success: false, error: 'This Google account is already registered.' };
     renderApp();
     await signInWithGoogle();
@@ -132,7 +165,9 @@ describe('First-Time Setup — an account that is not registered yet', () => {
     await signInWithGoogle();
 
     expect(screen.getByText('Failed to load facilities list. Please contact admin.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Submit Request' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: 'Submit Request' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it('goes back to sign-in when the page is opened without a sign-in that found no account', async () => {
@@ -147,7 +182,12 @@ describe('First-Time Setup — an account that is not registered yet', () => {
     renderApp();
     await signInWithGoogle();
     cleanup();
-    answers.loginWithGoogle = { success: true, isNewUser: false, status: 'pending', user: { id: 'U-1', status: 'pending' } };
+    answers.loginWithGoogle = {
+      success: true,
+      isNewUser: false,
+      status: 'pending',
+      user: { id: 'U-1', status: 'pending' },
+    };
     renderApp();
     await signInWithGoogle();
     expect(screen.getByText('Pending page')).toBeTruthy();

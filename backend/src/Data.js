@@ -6,7 +6,7 @@ function getFacilities() {
   const sheet = ss.getSheetByName('facilities');
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
-  
+
   const facilities = [];
   for (let i = 1; i < data.length; i++) {
     facilities.push(arrayToObj(headers, data[i]));
@@ -22,46 +22,57 @@ function upsertFacility(hoscode, hosname, isActive, adminEmail) {
   const sheet = ss.getSheetByName('facilities');
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
-  
+
   const hoscodeCol = headers.indexOf('hoscode');
-  
+
   for (let i = 1; i < data.length; i++) {
     if (data[i][hoscodeCol] === hoscode) {
       const existingName = data[i][headers.indexOf('hosname')];
-      
+
       // Update
       const finalName = hosname || existingName;
-      const finalIsActive = isActive !== undefined ? isActive : data[i][headers.indexOf('is_active')];
-      
+      const finalIsActive =
+        isActive !== undefined ? isActive : data[i][headers.indexOf('is_active')];
+
       const updateRange = sheet.getRange(i + 1, headers.indexOf('hosname') + 1, 1, 2);
       // Issue #77: escape formula triggers (=, +, -, @) in admin-supplied facility names.
       updateRange.setValues([[sanitizeSheetText(finalName), finalIsActive]]);
-      
+
       const statusText = isActive !== undefined ? ` (Active: ${isActive})` : '';
 
       // Issue #80: Router ส่งอีเมลจาก session ที่ตรวจสอบแล้ว — fallback 'unknown'
       // เมื่อบัญชีไม่มีอีเมล ไม่เขียน 'Admin' แบบ generic ที่ทำให้ attribution สับสน
-      logAction('SYSTEM', adminEmail || 'unknown', 'update_facility', `Updated facility ${hoscode} - ${finalName}${statusText}`);
-      return { success: true, message: "Facility updated" };
+      logAction(
+        'SYSTEM',
+        adminEmail || 'unknown',
+        'update_facility',
+        `Updated facility ${hoscode} - ${finalName}${statusText}`,
+      );
+      return { success: true, message: 'Facility updated' };
     }
   }
-  
+
   // Insert new
   const nextRow = sheet.getLastRow() + 1;
   const range = sheet.getRange(nextRow, 1, 1, headers.length);
-  
-  const newRow = headers.map(header => {
+
+  const newRow = headers.map((header) => {
     if (header === 'hoscode') return "'" + hoscode;
     if (header === 'hosname') return sanitizeSheetText(hosname);
     if (header === 'is_active') return isActive !== undefined ? isActive : true;
-    return "";
+    return '';
   });
-  
-  range.setNumberFormat("@");
+
+  range.setNumberFormat('@');
   range.setValues([newRow]);
-  
-  logAction('SYSTEM', adminEmail || 'unknown', 'add_facility', `Added facility ${hoscode} - ${hosname}`);
-  return { success: true, message: "Facility created" };
+
+  logAction(
+    'SYSTEM',
+    adminEmail || 'unknown',
+    'add_facility',
+    `Added facility ${hoscode} - ${hosname}`,
+  );
+  return { success: true, message: 'Facility created' };
 }
 
 /**
@@ -96,23 +107,23 @@ function getEpiData(hoscode, targetTable = 'Epi_1_Year', fiscalYear = null) {
   // ใช้ตาราง Base ตรงๆ (เช่น Epi_1_Year) ตามที่ตกลงกันไว้ ไม่แยก Sheet ตามปี
   const sheetName = targetTable;
   let sheet = ss.getSheetByName(sheetName);
-  
+
   if (!sheet) {
     // ถ้าไม่มี Sheet สำหรับปีนั้น → return เปล่า ไม่ Fallback ไปใช้ Sheet เก่า
     // (เพราะ Sheet เก่าอาจเป็นปีอื่น การ Fallback จะทำให้ข้อมูลปนเปื้อนกัน)
     console.warn(`Sheet not found: ${sheetName}`);
     return [];
   }
-  
+
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
-  
+
   const records = [];
   const timeZone = getSpreadsheet().getSpreadsheetTimeZone();
   for (let i = 1; i < data.length; i++) {
     const row = data[i];
     const obj = normalizeEpiDateFields_(arrayToObj(headers, row), timeZone);
-    
+
     // 1. สสอ. (00588) เห็นข้อมูลทั้งหมด | รพ.สต. อื่นเห็นเฉพาะของตนเอง
     // 2. เฉพาะบรรทัดที่ Active — fail closed (Issue #80): แถวที่กรอกมือแล้ว is_active
     //    ว่าง/สะกดผิดถือว่าไม่ active มีเพียง TRUE (boolean หรือข้อความ) เท่านั้นที่ active
@@ -156,7 +167,15 @@ function findAiTargetRow(data, headers, recordKey, timeZone) {
   const iSex = headers.indexOf('sex');
   const iBirth = headers.indexOf('birth');
   const iCheckVhid = headers.indexOf('check_vhid');
-  if (iHoscode === -1 || iPid === -1 || iCid === -1 || iSex === -1 || iBirth === -1 || iCheckVhid === -1) return -1;
+  if (
+    iHoscode === -1 ||
+    iPid === -1 ||
+    iCid === -1 ||
+    iSex === -1 ||
+    iBirth === -1 ||
+    iCheckVhid === -1
+  )
+    return -1;
   const targetBirth = aiBirthDay_(recordKey.birth, timeZone);
   for (let i = 1; i < data.length; i++) {
     const row = data[i];
@@ -194,23 +213,30 @@ function saveAiAnalysis(recordKey, targetTable, aiAnalysis, auth) {
 
   const aiAnalysisCol = headers.indexOf('ai_analysis');
   const aiAnalyzedAtCol = headers.indexOf('ai_analyzed_at');
-  const hasKeyColumns = ['hoscode', 'pid', 'cid', 'sex', 'birth', 'check_vhid'].every(field => headers.includes(field));
+  const hasKeyColumns = ['hoscode', 'pid', 'cid', 'sex', 'birth', 'check_vhid'].every((field) =>
+    headers.includes(field),
+  );
   if (!hasKeyColumns || aiAnalysisCol === -1 || aiAnalyzedAtCol === -1) {
-    return { success: false, error: "Missing required columns in database schema for AI Analysis (Composite Key)." };
+    return {
+      success: false,
+      error: 'Missing required columns in database schema for AI Analysis (Composite Key).',
+    };
   }
 
   const targetRow = findAiTargetRow(data, headers, recordKey, ss.getSpreadsheetTimeZone());
   if (targetRow === -1) {
-    return { success: false, error: "Record not found for Composite Key" };
+    return { success: false, error: 'Record not found for Composite Key' };
   }
 
   const now = new Date();
   // Issue #77: escape formula triggers (=, +, -, @) in user/AI-supplied analysis free text.
-  sheet.getRange(targetRow, aiAnalysisCol + 1, 1, 2).setValues([[sanitizeSheetText(aiAnalysis), now.toISOString()]]);
+  sheet
+    .getRange(targetRow, aiAnalysisCol + 1, 1, 2)
+    .setValues([[sanitizeSheetText(aiAnalysis), now.toISOString()]]);
   // Issue #80: ไม่บันทึก CID ลง audit_logs (data minimization) — ตัวตนผู้กระทำและตาราง
   // เพียงพอต่อการตรวจสอบ ส่วนเวลาวิเคราะห์บันทึกอยู่ในแถวข้อมูล (ai_analyzed_at) แล้ว
   logAction(auth.userId, auth.email, 'save_ai_analysis', `Saved AI analysis in ${targetTable}`);
-  return { success: true, message: "AI Analysis saved", aiAnalyzedAt: now.toISOString() };
+  return { success: true, message: 'AI Analysis saved', aiAnalyzedAt: now.toISOString() };
 }
 
 /**
@@ -218,7 +244,8 @@ function saveAiAnalysis(recordKey, targetTable, aiAnalysis, auth) {
  * ต้องพิสูจน์ว่า target มีจริงและอยู่ในขอบเขตที่อนุญาต ก่อนเรียกทรัพยากรภายนอกทุกครั้ง (fail-closed)
  */
 function analyzeVaccineData(prompt, recordKey, targetTable, auth) {
-  if (!auth) return { success: false, error: 'Forbidden: AI analysis is limited to your facility.' };
+  if (!auth)
+    return { success: false, error: 'Forbidden: AI analysis is limited to your facility.' };
   if (!getEpiSchemas()[targetTable]) return { success: false, error: 'Unknown EPI table' };
   // Read-only resolution of the exact target record: recordKey.hoscode alone proves nothing.
   const ss = getSpreadsheet();
@@ -234,45 +261,48 @@ function analyzeVaccineData(prompt, recordKey, targetTable, auth) {
     // 1. Get API Key from Script Properties (Security Best Practice)
     const scriptProperties = PropertiesService.getScriptProperties();
     const apiKey = scriptProperties.getProperty('GEMINI_API_KEY');
-    
+
     if (!apiKey) {
-      return { success: false, error: "ไม่พบ GEMINI_API_KEY ใน Script Properties (Project Settings)" };
+      return {
+        success: false,
+        error: 'ไม่พบ GEMINI_API_KEY ใน Script Properties (Project Settings)',
+      };
     }
-    
+
     // 2. Call Gemini API
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
     const payload = {
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2 }
+      generationConfig: { temperature: 0.2 },
     };
-    
+
     const options = {
       method: 'post',
       contentType: 'application/json',
       payload: JSON.stringify(payload),
-      muteHttpExceptions: true
+      muteHttpExceptions: true,
     };
-    
+
     const response = UrlFetchApp.fetch(url, options);
     const result = JSON.parse(response.getContentText());
-    
+
     if (result.error) {
       return { success: false, error: `Gemini API Error: ${result.error.message}` };
     }
-    
+
     if (result.candidates && result.candidates[0].content.parts[0].text) {
       const aiAnalysis = result.candidates[0].content.parts[0].text;
-      
+
       // 3. Save to DB
       const saveResult = saveAiAnalysis(recordKey, targetTable, aiAnalysis, auth);
-      
-      return { 
-        success: true, 
+
+      return {
+        success: true,
         aiAnalysis: aiAnalysis,
-        aiAnalyzedAt: saveResult.success ? saveResult.aiAnalyzedAt : new Date().toISOString()
+        aiAnalyzedAt: saveResult.success ? saveResult.aiAnalyzedAt : new Date().toISOString(),
       };
     } else {
-      return { success: false, error: "ไม่สามารถประมวลผลคำตอบจาก AI ได้" };
+      return { success: false, error: 'ไม่สามารถประมวลผลคำตอบจาก AI ได้' };
     }
   } catch (err) {
     return { success: false, error: err.toString() };
@@ -287,7 +317,7 @@ function getAuditLogs() {
   const sheet = ss.getSheetByName('audit_logs');
   const data = sheet.getDataRange().getValues();
   if (data.length <= 1) return [];
-  
+
   const headers = data[0];
   const logs = [];
   for (let i = 1; i < data.length; i++) {
@@ -339,11 +369,11 @@ function getTargetConfig() {
 
   const data = sheet.getDataRange().getValues();
   if (data.length <= 1) return {};
-  
+
   const headers = data[0]; // ['config_key', 'config_value', 'description']
   const keyCol = headers.indexOf('config_key');
   const valueCol = headers.indexOf('config_value');
-  
+
   if (keyCol === -1 || valueCol === -1) return {};
 
   const config = {};
@@ -365,7 +395,7 @@ function logAction(userId, email, action, details, at) {
   const sheet = ss.getSheetByName('audit_logs');
   const timestamp = at || new Date().toISOString(); // Issue #146: a rebuilt event keeps the time of the action it records
   const logId = Utilities.getUuid();
-  
+
   // Issue #77: escape formula triggers (=, +, -, @) — email/details can embed user-supplied
   // text (e.g. the self-declared signup email audited by the public createUser endpoint).
   sheet.appendRow([logId, userId, email, action, details, timestamp].map(sanitizeSheetText));
@@ -378,12 +408,12 @@ function getAvailableYears() {
   const ss = getSpreadsheet();
   const sheets = ss.getSheets();
   const years = new Set();
-  
+
   // เพิ่มปีปัจจุบันไว้เป็นพื้นฐานเสมอ
   const d = new Date();
   const currentYear = d.getFullYear() + 543 + (d.getMonth() >= 9 ? 1 : 0);
   years.add(currentYear);
-  
+
   // หาปีจากชื่อ Sheet (เช่น Epi_1_Year_2568)
   for (const sheet of sheets) {
     const name = sheet.getName();
@@ -392,7 +422,7 @@ function getAvailableYears() {
       years.add(Number(match[1]));
     }
   }
-  
+
   // หาปีจาก Dashboard Cache
   const cacheSheet = ss.getSheetByName('dashboard_cache');
   if (cacheSheet && cacheSheet.getLastRow() > 1) {
@@ -418,7 +448,7 @@ function getAvailableYears() {
       }
     }
   }
-  
+
   return Array.from(years).sort((a, b) => a - b);
 }
 
@@ -432,6 +462,6 @@ function getAuthorizedEpiData(auth, requestedHoscode, targetTable, fiscalYear) {
   if (!getEpiSchemas()[targetTable]) throw new Error('Unknown EPI table');
   const district = isDistrictScope(auth);
   if (!district && !auth.hoscode) throw new Error('No facility assigned');
-  const scope = district ? (requestedHoscode || '00588') : auth.hoscode;
+  const scope = district ? requestedHoscode || '00588' : auth.hoscode;
   return getEpiData(scope, targetTable, fiscalYear);
 }

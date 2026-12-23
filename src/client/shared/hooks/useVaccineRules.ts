@@ -4,10 +4,13 @@ import { markSourceAware } from '../utils/vaccine/ruleEngine';
 import type { VaccineRule } from '../utils/vaccine/ruleEngine';
 
 export const useVaccineRules = (fiscalYear: number, ageGroup: string) => {
-
   const queryKey = ['vaccineRules', fiscalYear, ageGroup];
 
-  const { data: rules, isLoading, error } = useQuery({
+  const {
+    data: rules,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey,
     queryFn: async () => {
       const res = await fetchApi('getVaccineRules', { fiscalYear, ageGroup });
@@ -22,6 +25,6 @@ export const useVaccineRules = (fiscalYear: number, ageGroup: string) => {
   return {
     rules: rules || [],
     isLoading,
-    error: error ? error.message : null
+    error: error ? error.message : null,
   };
 };

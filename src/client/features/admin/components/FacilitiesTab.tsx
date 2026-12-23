@@ -30,7 +30,7 @@ export function FacilitiesTab() {
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Dialog State
   const [isOpen, setIsOpen] = useState(false);
   const [newHoscode, setNewHoscode] = useState('');
@@ -61,7 +61,7 @@ export function FacilitiesTab() {
       const res = await fetchApi('upsertFacility', {
         hoscode,
         isActive: !currentActive,
-        adminEmail: user?.email
+        adminEmail: user?.email,
       });
       if (res.data?.success) {
         toast.success(`อัปเดตสถานะสถานบริการ ${hoscode} สำเร็จ`);
@@ -79,14 +79,14 @@ export function FacilitiesTab() {
       toast.warning('โปรดกรอกข้อมูลให้ครบทั้ง 2 ช่อง');
       return;
     }
-    
+
     setIsSubmitting(true);
     try {
       const res = await fetchApi('upsertFacility', {
         hoscode: newHoscode,
         hosname: newHosname,
         isActive: true,
-        adminEmail: user?.email
+        adminEmail: user?.email,
       });
       if (res.data?.success) {
         toast.success(`เพิ่มสถานบริการใหม่เรียบร้อยแล้ว`);
@@ -112,9 +112,11 @@ export function FacilitiesTab() {
             <Building2 className="w-5 h-5 text-slate-400" />
             รายชื่อสถานบริการในเครือข่าย
           </h2>
-          <p className="text-sm text-slate-500 mt-1">จัดการรายชื่อ รพ.สต. และเปิด/ปิดสถานะการทำงานเพื่อคำนวณเป้าหมาย</p>
+          <p className="text-sm text-slate-500 mt-1">
+            จัดการรายชื่อ รพ.สต. และเปิด/ปิดสถานะการทำงานเพื่อคำนวณเป้าหมาย
+          </p>
         </div>
-        
+
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
           <DialogTrigger asChild>
             <Button className="bg-primary hover:bg-primary/90 text-white">
@@ -165,14 +167,14 @@ export function FacilitiesTab() {
       )}
 
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <DataTable 
+        <DataTable
           columns={facilityColumns as any}
-          data={facilities} 
-          isLoading={isLoading} 
+          data={facilities}
+          isLoading={isLoading}
           searchKey="hosname"
           searchPlaceholder="ค้นหาชื่อสถานบริการ..."
           meta={{
-            handleToggleActive
+            handleToggleActive,
           }}
         />
       </div>

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { DashboardSummaryData, DashboardSummaryRow, EpiTargetTable } from '../../shared/types/dashboardSummary';
+import type {
+  DashboardSummaryData,
+  DashboardSummaryRow,
+  EpiTargetTable,
+} from '../../shared/types/dashboardSummary';
 import {
   COMPARISON_AGE_GROUPS,
   buildAnnualComparisonModel,
@@ -37,7 +41,7 @@ function annualRow(
 }
 
 const age = (model: ReturnType<typeof buildAnnualComparisonModel>, group: EpiTargetTable) => {
-  const entry = model.ageGroups.find(item => item.targetTable === group);
+  const entry = model.ageGroups.find((item) => item.targetTable === group);
   expect(entry, 'must render all four group identities').toBeDefined();
   return entry!;
 };
@@ -65,102 +69,179 @@ describe('Ticket #46 — fiscal-year authority and cross-group selector', () => 
       () => undefined,
     );
     expect(model.selectedYears).toEqual([2567, 2568, 2569]);
-    expect(model.ageGroups.map(item => item.targetTable)).toEqual(
-      COMPARISON_AGE_GROUPS.map(item => item.targetTable),
+    expect(model.ageGroups.map((item) => item.targetTable)).toEqual(
+      COMPARISON_AGE_GROUPS.map((item) => item.targetTable),
     );
-    expect(model.ageGroups.map(item => item.view1.map(point => point.fiscalYear))).toEqual([
-      [2567, 2568, 2569], [2567, 2568, 2569],
-      [2567, 2568, 2569], [2567, 2568, 2569],
+    expect(model.ageGroups.map((item) => item.view1.map((point) => point.fiscalYear))).toEqual([
+      [2567, 2568, 2569],
+      [2567, 2568, 2569],
+      [2567, 2568, 2569],
+      [2567, 2568, 2569],
     ]);
     expect(age(model, 'Epi_1_Year').view2[0].state).toBe('no-summary');
     expect(age(model, 'Epi_2_Year').view2[2].state).toBe('no-summary');
-    expect(buildAnnualComparisonModel([], [], () => undefined).ageGroups.every(item =>
-      item.view1.length === 0 && item.view2.length === 0,
-    )).toBe(true);
+    expect(
+      buildAnnualComparisonModel([], [], () => undefined).ageGroups.every(
+        (item) => item.view1.length === 0 && item.view2.length === 0,
+      ),
+    ).toBe(true);
   });
 });
 
 describe('Ticket #46 — View 1 and View 2 measurement boundaries', () => {
   it('T03 does not mix dose-level View 1 and person-level View 2 coverage, counts or targets', () => {
-    const model = buildAnnualComparisonModel([
-      annualRow('Epi_1_Year', 2569, {
-        view1Coverage: 72.5, view1PassedDoses: 145, view1TotalDoses: 200,
-        view2Coverage: 60, view2Passed: 30, view2ApplicableTotal: 50,
-        view2PendingCount: 50,
-      }),
-    ], [2569], (view) => view === 1 ? 95 : 90);
+    const model = buildAnnualComparisonModel(
+      [
+        annualRow('Epi_1_Year', 2569, {
+          view1Coverage: 72.5,
+          view1PassedDoses: 145,
+          view1TotalDoses: 200,
+          view2Coverage: 60,
+          view2Passed: 30,
+          view2ApplicableTotal: 50,
+          view2PendingCount: 50,
+        }),
+      ],
+      [2569],
+      (view) => (view === 1 ? 95 : 90),
+    );
     const group = age(model, 'Epi_1_Year');
     expect(group.view1[0]).toMatchObject({
-      state: 'available', coverage: 72.5, numerator: 145, denominator: 200, target: 95,
-      pending: null, failed: null,
+      state: 'available',
+      coverage: 72.5,
+      numerator: 145,
+      denominator: 200,
+      target: 95,
+      pending: null,
+      failed: null,
     });
     expect(group.view2[0]).toMatchObject({
-      state: 'available', coverage: 60, numerator: 30, denominator: 50,
-      pending: 50, failed: 20, target: 90,
+      state: 'available',
+      coverage: 60,
+      numerator: 30,
+      denominator: 50,
+      pending: 50,
+      failed: 20,
+      target: 90,
     });
     expect(group.view1[0].delta).toBeNull();
     expect(group.view2[0].delta).toBeNull();
   });
 
   it('T04 keeps a missing annual group/FY distinct from a genuine 0 percent of positive denominator', () => {
-    const model = buildAnnualComparisonModel([
-      annualRow('Epi_5_Year', 2569, {
-        view1Coverage: 0, view1PassedDoses: 0, view1TotalDoses: 12,
-        view2Coverage: 0, view2Passed: 0, view2ApplicableTotal: 7, view2PendingCount: 5,
-      }),
-    ], [2569], () => undefined);
+    const model = buildAnnualComparisonModel(
+      [
+        annualRow('Epi_5_Year', 2569, {
+          view1Coverage: 0,
+          view1PassedDoses: 0,
+          view1TotalDoses: 12,
+          view2Coverage: 0,
+          view2Passed: 0,
+          view2ApplicableTotal: 7,
+          view2PendingCount: 5,
+        }),
+      ],
+      [2569],
+      () => undefined,
+    );
     expect(age(model, 'Epi_1_Year').view1[0]).toMatchObject({
-      state: 'no-summary', coverage: null, updatedAt: null,
+      state: 'no-summary',
+      coverage: null,
+      updatedAt: null,
     });
     expect(age(model, 'Epi_5_Year').view1[0]).toMatchObject({
-      state: 'available', coverage: 0, numerator: 0, denominator: 12,
+      state: 'available',
+      coverage: 0,
+      numerator: 0,
+      denominator: 12,
     });
     expect(age(model, 'Epi_5_Year').view2[0]).toMatchObject({
-      state: 'available', coverage: 0, numerator: 0, denominator: 7, failed: 7,
+      state: 'available',
+      coverage: 0,
+      numerator: 0,
+      denominator: 7,
+      failed: 7,
     });
   });
 
   it('T05 does not chart a fake 0% when View 1 or View 2 has a known zero denominator', () => {
-    const model = buildAnnualComparisonModel([
-      annualRow('Epi_3_Year', 2569, {
-        view1Coverage: 0, view1PassedDoses: 0, view1TotalDoses: 0,
-        view2Coverage: 0, view2Passed: 0, view2ApplicableTotal: 0, view2PendingCount: 10,
-      }),
-    ], [2569], () => 90);
+    const model = buildAnnualComparisonModel(
+      [
+        annualRow('Epi_3_Year', 2569, {
+          view1Coverage: 0,
+          view1PassedDoses: 0,
+          view1TotalDoses: 0,
+          view2Coverage: 0,
+          view2Passed: 0,
+          view2ApplicableTotal: 0,
+          view2PendingCount: 10,
+        }),
+      ],
+      [2569],
+      () => 90,
+    );
     expect(age(model, 'Epi_3_Year').view1[0]).toMatchObject({
-      state: 'not-evaluable', coverage: null, numerator: 0, denominator: 0, target: 90,
+      state: 'not-evaluable',
+      coverage: null,
+      numerator: 0,
+      denominator: 0,
+      target: 90,
     });
     expect(age(model, 'Epi_3_Year').view2[0]).toMatchObject({
-      state: 'not-evaluable', coverage: null, numerator: 0, denominator: 0, pending: 10,
+      state: 'not-evaluable',
+      coverage: null,
+      numerator: 0,
+      denominator: 0,
+      pending: 10,
     });
   });
 
   it('T06 preserves supported legacy V2 coverage without inventing denominator, failed or pending', () => {
-    const model = buildAnnualComparisonModel([
-      annualRow('Epi_1_Year', 2568, {
-        total: 100, view2Coverage: 80, view2Passed: 8,
-        view2ApplicableTotal: undefined, view2PendingCount: undefined,
-        view1Coverage: undefined, view1PassedDoses: undefined, view1TotalDoses: undefined,
-      }),
-    ], [2568], () => undefined);
+    const model = buildAnnualComparisonModel(
+      [
+        annualRow('Epi_1_Year', 2568, {
+          total: 100,
+          view2Coverage: 80,
+          view2Passed: 8,
+          view2ApplicableTotal: undefined,
+          view2PendingCount: undefined,
+          view1Coverage: undefined,
+          view1PassedDoses: undefined,
+          view1TotalDoses: undefined,
+        }),
+      ],
+      [2568],
+      () => undefined,
+    );
     expect(age(model, 'Epi_1_Year').view2[0]).toMatchObject({
-      state: 'legacy-denominator-unavailable', coverage: 80, numerator: 8,
-      denominator: null, failed: null, pending: null,
+      state: 'legacy-denominator-unavailable',
+      coverage: 80,
+      numerator: 8,
+      denominator: null,
+      failed: null,
+      pending: null,
     });
     expect(age(model, 'Epi_1_Year').view1[0]).toMatchObject({
-      state: 'metric-unavailable', coverage: null, numerator: null, denominator: null,
+      state: 'metric-unavailable',
+      coverage: null,
+      numerator: null,
+      denominator: null,
     });
   });
 });
 
 describe('Ticket #46 — change detection, provenance and safety', () => {
   it('T07 finds deltas only within same age/view across actual selected FYs including gaps and flat results', () => {
-    const model = buildAnnualComparisonModel([
-      annualRow('Epi_1_Year', 2567, { view1Coverage: 80, view2Coverage: 70 }),
-      annualRow('Epi_1_Year', 2569, { view1Coverage: 80, view2Coverage: 90 }),
-      annualRow('Epi_2_Year', 2567, { view1Coverage: 40, view2Coverage: 80 }),
-      annualRow('Epi_2_Year', 2569, { view1Coverage: 60, view2Coverage: 50 }),
-    ], [2569, 2568, 2567], () => undefined);
+    const model = buildAnnualComparisonModel(
+      [
+        annualRow('Epi_1_Year', 2567, { view1Coverage: 80, view2Coverage: 70 }),
+        annualRow('Epi_1_Year', 2569, { view1Coverage: 80, view2Coverage: 90 }),
+        annualRow('Epi_2_Year', 2567, { view1Coverage: 40, view2Coverage: 80 }),
+        annualRow('Epi_2_Year', 2569, { view1Coverage: 60, view2Coverage: 50 }),
+      ],
+      [2569, 2568, 2567],
+      () => undefined,
+    );
     const first = age(model, 'Epi_1_Year');
     const second = age(model, 'Epi_2_Year');
     expect(first.view1[0].delta).toBeNull();
@@ -176,28 +257,34 @@ describe('Ticket #46 — change detection, provenance and safety', () => {
   it('T08 resolves per-view/FY targets independently and keeps original computation timestamps', () => {
     const first = annualRow('Epi_1_Year', 2568);
     const second = { ...annualRow('Epi_1_Year', 2569), updated_at: '2026-09-23T12:22:00.000Z' };
-    const model = buildAnnualComparisonModel(
-      [first, second],
-      [2568, 2569],
-      (view, fiscalYear) => view === 1 ? (fiscalYear === 2568 ? 87 : 92) : (fiscalYear === 2569 ? 90 : undefined),
+    const model = buildAnnualComparisonModel([first, second], [2568, 2569], (view, fiscalYear) =>
+      view === 1 ? (fiscalYear === 2568 ? 87 : 92) : fiscalYear === 2569 ? 90 : undefined,
     );
     const group = age(model, 'Epi_1_Year');
-    expect(group.view1.map(point => point.target)).toEqual([87, 92]);
-    expect(group.view2.map(point => point.target)).toEqual([null, 90]);
+    expect(group.view1.map((point) => point.target)).toEqual([87, 92]);
+    expect(group.view2.map((point) => point.target)).toEqual([null, 90]);
     expect(group.view1[1].updatedAt).toBe('2026-09-23T12:22:00.000Z');
     expect(group.view2[0].updatedAt).toBe(first.updated_at);
   });
 
   it('T09 rejects invalid metric numbers and denominator inconsistencies instead of producing NaN charts', () => {
-    const model = buildAnnualComparisonModel([
-      annualRow('Epi_1_Year', 2568, {
-        view1Coverage: Number.NaN, view2Coverage: Number.POSITIVE_INFINITY,
-      }),
-      annualRow('Epi_1_Year', 2569, {
-        view1Coverage: 105, view2Coverage: 90,
-        view2ApplicableTotal: 10, view2Passed: 90, view2PendingCount: 0,
-      }),
-    ], [2569, 2568], () => Number.NaN);
+    const model = buildAnnualComparisonModel(
+      [
+        annualRow('Epi_1_Year', 2568, {
+          view1Coverage: Number.NaN,
+          view2Coverage: Number.POSITIVE_INFINITY,
+        }),
+        annualRow('Epi_1_Year', 2569, {
+          view1Coverage: 105,
+          view2Coverage: 90,
+          view2ApplicableTotal: 10,
+          view2Passed: 90,
+          view2PendingCount: 0,
+        }),
+      ],
+      [2569, 2568],
+      () => Number.NaN,
+    );
     expect(age(model, 'Epi_1_Year').view1[0].coverage).toBeNull();
     expect(age(model, 'Epi_1_Year').view2[0].state).toBe('metric-unavailable');
     expect(age(model, 'Epi_1_Year').view1[1].state).toBe('metric-unavailable');
@@ -221,10 +308,8 @@ describe('Ticket #46 — change detection, provenance and safety', () => {
   });
 
   it('T12 preserves configured target 0, while missing target is not silently 0', () => {
-    const model = buildAnnualComparisonModel(
-      [annualRow('Epi_1_Year', 2569)],
-      [2569],
-      view => view === 1 ? 0 : undefined,
+    const model = buildAnnualComparisonModel([annualRow('Epi_1_Year', 2569)], [2569], (view) =>
+      view === 1 ? 0 : undefined,
     );
     expect(age(model, 'Epi_1_Year').view1[0].target).toBe(0);
     expect(age(model, 'Epi_1_Year').view2[0].target).toBeNull();

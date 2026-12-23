@@ -1,19 +1,19 @@
 # ADR-0016: Run EPI Coverage on One Cloudflare Worker with D1
 
-* Status: Accepted
-* Date: 2026-12-23
-* Recorded retrospectively: no
-* Supersedes: ADR-0001
-* Superseded by: none
+- Status: Accepted
+- Date: 2026-12-23
+- Recorded retrospectively: no
+- Supersedes: ADR-0001
+- Superseded by: none
 
 ## Context
 
 ADR-0001 kept Google Apps Script (GAS) as the backend and Google Sheets as the store. That platform causes the system's hardest problems (Issue #229):
 
-* Sheets has no transactions, so an Import or an Import Undo can stop half-way. ADR-0010, ADR-0011 and ADR-0012 exist to repair that.
-* The API cannot use HTTP methods, status codes or cookies, so the browser holds the Session credential and supplies its own IP address for the Audit Log.
-* The browser computes Dashboard Summaries and the backend stores them unchecked.
-* There is no staging environment and no record of which commit is deployed.
+- Sheets has no transactions, so an Import or an Import Undo can stop half-way. ADR-0010, ADR-0011 and ADR-0012 exist to repair that.
+- The API cannot use HTTP methods, status codes or cookies, so the browser holds the Session credential and supplies its own IP address for the Audit Log.
+- The browser computes Dashboard Summaries and the backend stores them unchecked.
+- There is no staging environment and no record of which commit is deployed.
 
 The system has only test users, so the platform can be replaced without running two systems side by side.
 
@@ -29,30 +29,30 @@ The move happens one ticket at a time. Until a behaviour is ported, the app keep
 
 ## Rationale
 
-* A D1 batch is one transaction, which removes the cause of half-written Imports instead of repairing it.
-* One Worker for app and API gives one origin: no CORS, `HttpOnly` cookies are possible, and app and API are always the same version.
-* A Worker runs TypeScript, so the vaccine rule engine and the request and response shapes can each exist once, in `src/shared/`.
-* Tests run the real Worker app against a real local D1, offline and without an account.
+- A D1 batch is one transaction, which removes the cause of half-written Imports instead of repairing it.
+- One Worker for app and API gives one origin: no CORS, `HttpOnly` cookies are possible, and app and API are always the same version.
+- A Worker runs TypeScript, so the vaccine rule engine and the request and response shapes can each exist once, in `src/shared/`.
+- Tests run the real Worker app against a real local D1, offline and without an account.
 
 ## Consequences
 
-* Workers and D1 limits now shape the design, such as 100 columns per table and 100 bound parameters per query.
-* A Worker's clock is UTC. Code that needs a Thai calendar day must ask for one explicitly.
-* `cf` commands act on the remote account unless `--local` is passed.
-* Cloudflare Pages stops being the host. Its automatic builds must be off before this layout reaches `main`, because the Pages project is set up for the old `frontend/` folder (Issue #231).
-* The ADRs about GAS mechanisms (ADR-0010, ADR-0011, ADR-0012) hold until the ticket that ports the behaviour supersedes them.
-* ADR-0004 and ADR-0006 name GAS and the `vaccine_rules` sheet. Their decisions stay in force on the new platform: paced, bounded OpenData retries, and staff-owned rules as the primary source. Only the place that carries them out changes when each is ported.
-* The Vite root is now the repository root, which also holds untracked health datasets. The dev server may serve only the app's own folders.
+- Workers and D1 limits now shape the design, such as 100 columns per table and 100 bound parameters per query.
+- A Worker's clock is UTC. Code that needs a Thai calendar day must ask for one explicitly.
+- `cf` commands act on the remote account unless `--local` is passed.
+- Cloudflare Pages stops being the host. Its automatic builds must be off before this layout reaches `main`, because the Pages project is set up for the old `frontend/` folder (Issue #231).
+- The ADRs about GAS mechanisms (ADR-0010, ADR-0011, ADR-0012) hold until the ticket that ports the behaviour supersedes them.
+- ADR-0004 and ADR-0006 name GAS and the `vaccine_rules` sheet. Their decisions stay in force on the new platform: paced, bounded OpenData retries, and staff-owned rules as the primary source. Only the place that carries them out changes when each is ported.
+- The Vite root is now the repository root, which also holds untracked health datasets. The dev server may serve only the app's own folders.
 
 ## Alternatives Considered
 
-* **Stay on GAS and Sheets.** Rejected: the problems above come from the platform.
-* **Keep Cloudflare Pages for the app and add a separate API Worker.** Rejected, as in the starter template: two deployments and two origins for one small system.
-* **Run GAS and the Worker in parallel for users.** Rejected: there are no real users to protect, and two stores would have to be kept in step.
+- **Stay on GAS and Sheets.** Rejected: the problems above come from the platform.
+- **Keep Cloudflare Pages for the app and add a separate API Worker.** Rejected, as in the starter template: two deployments and two origins for one small system.
+- **Run GAS and the Worker in parallel for users.** Rejected: there are no real users to protect, and two stores would have to be kept in step.
 
 ## References
 
-* Issue #229 (specification), Issue #233
-* `../../cloudflare.config.ts`, `../../migrations/`
-* `../spec.md` §1
-* ADR-0001, ADR-0004, ADR-0006, ADR-0010, ADR-0011, ADR-0012
+- Issue #229 (specification), Issue #233
+- `../../cloudflare.config.ts`, `../../migrations/`
+- `../spec.md` §1
+- ADR-0001, ADR-0004, ADR-0006, ADR-0010, ADR-0011, ADR-0012

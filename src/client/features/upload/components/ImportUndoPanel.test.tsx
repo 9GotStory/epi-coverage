@@ -9,18 +9,43 @@ import { ImportUndoPanel } from './ImportUndoPanel';
 import type { ImportUndoPreview, UndoRefusalReason } from '../hooks/useUploadManager';
 
 const eligible: ImportUndoPreview = {
-  eligible: true, batchId: 'wrong-file', targetTable: 'Epi_1_Year', fiscalYear: '2569', mode: 'sync',
-  importedAt: '2026-11-11T03:00:00.000Z', importedBy: 'admin@example.test',
-  wouldDeactivate: 143, wouldReactivate: 181, activeAfter: 181, summariesWillBeRemoved: false,
-  byHoscode: [{ hoscode: '00001', wouldDeactivate: 140, wouldReactivate: 181 }, { hoscode: '00002', wouldDeactivate: 3, wouldReactivate: 0 }],
+  eligible: true,
+  batchId: 'wrong-file',
+  targetTable: 'Epi_1_Year',
+  fiscalYear: '2569',
+  mode: 'sync',
+  importedAt: '2026-11-11T03:00:00.000Z',
+  importedBy: 'admin@example.test',
+  wouldDeactivate: 143,
+  wouldReactivate: 181,
+  activeAfter: 181,
+  summariesWillBeRemoved: false,
+  byHoscode: [
+    { hoscode: '00001', wouldDeactivate: 140, wouldReactivate: 181 },
+    { hoscode: '00002', wouldDeactivate: 3, wouldReactivate: 0 },
+  ],
 };
-const refused = (reason: Exclude<UndoRefusalReason, 'stale' | 'unfinished_mismatch'>): ImportUndoPreview =>
-  ({ eligible: false, reason, targetTable: 'Epi_2_Year', fiscalYear: '2570', batchId: 'b1', mode: 'merge', importedAt: null, importedBy: null });
+const refused = (
+  reason: Exclude<UndoRefusalReason, 'stale' | 'unfinished_mismatch'>,
+): ImportUndoPreview => ({
+  eligible: false,
+  reason,
+  targetTable: 'Epi_2_Year',
+  fiscalYear: '2570',
+  batchId: 'b1',
+  mode: 'merge',
+  importedAt: null,
+  importedBy: null,
+});
 
-const renderPanel = (preview: ImportUndoPreview, handlers = { onConfirm: vi.fn(), onCancel: vi.fn() }) =>
-  render(<ImportUndoPanel preview={preview} isBusy={false} errorMsg="" {...handlers} />);
+const renderPanel = (
+  preview: ImportUndoPreview,
+  handlers = { onConfirm: vi.fn(), onCancel: vi.fn() },
+) => render(<ImportUndoPanel preview={preview} isBusy={false} errorMsg="" {...handlers} />);
 
-afterEach(() => { cleanup(); });
+afterEach(() => {
+  cleanup();
+});
 
 describe('Issue #139 — ImportUndoPanel', () => {
   it('states the table and Fiscal Year prominently, with who imported, when and in which mode', () => {
@@ -35,7 +60,9 @@ describe('Issue #139 — ImportUndoPanel', () => {
     renderPanel(eligible);
     const row = screen.getByRole('cell', { name: '00002' }).closest('tr')!;
     expect(row.textContent).toContain('3');
-    expect(screen.getByRole('cell', { name: '00001' }).closest('tr')!.textContent).toMatch(/140.*181/);
+    expect(screen.getByRole('cell', { name: '00001' }).closest('tr')!.textContent).toMatch(
+      /140.*181/,
+    );
   });
 
   it('warns that the Dashboard Summaries will be removed when no Active Records remain', () => {
@@ -49,7 +76,8 @@ describe('Issue #139 — ImportUndoPanel', () => {
   });
 
   it('confirms with one click and cancels without confirming', () => {
-    const onConfirm = vi.fn(), onCancel = vi.fn();
+    const onConfirm = vi.fn(),
+      onCancel = vi.fn();
     renderPanel(eligible, { onConfirm, onCancel });
     fireEvent.click(screen.getByRole('button', { name: 'ยกเลิก' }));
     expect(onCancel).toHaveBeenCalled();
@@ -59,7 +87,9 @@ describe('Issue #139 — ImportUndoPanel', () => {
   });
 
   it('explains each refusal in Thai and names the recovery where one exists, with no confirm button', () => {
-    const expected: Array<[Exclude<UndoRefusalReason, 'stale' | 'unfinished_mismatch'>, RegExp, boolean]> = [
+    const expected: Array<
+      [Exclude<UndoRefusalReason, 'stale' | 'unfinished_mismatch'>, RegExp, boolean]
+    > = [
       ['no_batch', /ยังไม่มีการนำเข้า/, false],
       ['in_progress', /ยังอัปโหลดไม่เสร็จ/, true],
       ['already_undone', /ถูกย้อนไปแล้ว/, true],
@@ -80,9 +110,20 @@ describe('Issue #139 — ImportUndoPanel', () => {
 
 describe('Issue #140 — an Unfinished Import Undo in ImportUndoPanel', () => {
   const unfinished: ImportUndoPreview = {
-    eligible: true, unfinished: true, batchId: 'wrong-file', targetTable: 'Epi_1_Year', fiscalYear: '2569', mode: 'sync',
-    importedAt: '2026-11-11T03:00:00.000Z', importedBy: 'importer@example.test', startedBy: 'admin@example.test', startedAt: '2026-11-12T03:00:00.000Z',
-    wouldDeactivate: 143, wouldReactivate: 181, activeAfter: 0, summariesWillBeRemoved: true,
+    eligible: true,
+    unfinished: true,
+    batchId: 'wrong-file',
+    targetTable: 'Epi_1_Year',
+    fiscalYear: '2569',
+    mode: 'sync',
+    importedAt: '2026-11-11T03:00:00.000Z',
+    importedBy: 'importer@example.test',
+    startedBy: 'admin@example.test',
+    startedAt: '2026-11-12T03:00:00.000Z',
+    wouldDeactivate: 143,
+    wouldReactivate: 181,
+    activeAfter: 0,
+    summariesWillBeRemoved: true,
   };
 
   it('says the undo is unfinished and shows which Batch, who started it, when, and the planned totals', () => {
@@ -101,7 +142,8 @@ describe('Issue #140 — an Unfinished Import Undo in ImportUndoPanel', () => {
   });
 
   it('finishes with one click on "ย้อนต่อให้เสร็จ"', () => {
-    const onConfirm = vi.fn(), onCancel = vi.fn();
+    const onConfirm = vi.fn(),
+      onCancel = vi.fn();
     renderPanel(unfinished, { onConfirm, onCancel });
     expect(screen.queryByRole('button', { name: /ยืนยันย้อนการนำเข้า/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /ย้อนต่อให้เสร็จ/ }));

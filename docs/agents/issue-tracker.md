@@ -16,6 +16,7 @@ GitHub Issues (`9GotStory/epi-coverage`) managed through the `gh` CLI is the **s
   ```
 
   Confirm that the resolved repository is **`9GotStory/epi-coverage`**. If it resolves to any other repository, stop immediately and confirm with the user before proceeding.
+
 - **Explicit `--repo` targeting:** Always pass `--repo 9GotStory/epi-coverage` explicitly on every `gh` Issues, Labels, and PR command, and use `repos/9GotStory/epi-coverage/...` explicitly in `gh api` paths so fork or upstream defaults can never misroute reads or writes.
 - **Never write to upstream templates or skill repos:** Never file issues, post comments, or create labels in `9GotStory/react-gas-starter-template`, `9GotStory/fedora-handbook`, `mattpocock/skills`, or any other upstream repository.
 - **No automatic remote creation during bootstrap:** Setup or governance updates must never automatically create GitHub Issues or Labels on the remote repository without explicit authorization.

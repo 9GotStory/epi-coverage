@@ -6,6 +6,10 @@
  */
 let registrationToken: string | null = null;
 
-export const holdRegistrationToken = (token: string) => { registrationToken = token; };
+export const holdRegistrationToken = (token: string) => {
+  registrationToken = token;
+};
 export const heldRegistrationToken = () => registrationToken;
-export const clearRegistrationToken = () => { registrationToken = null; };
+export const clearRegistrationToken = () => {
+  registrationToken = null;
+};

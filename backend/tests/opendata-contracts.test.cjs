@@ -27,26 +27,40 @@ const upstreamResponse = (code, body, headers = {}) => ({
   getHeaders: () => headers,
 });
 
-const SUCCESS_BODY = JSON.stringify({ statusCode: 200, data: [{ areacode: '540601', hospcode: '00001', bcg_01: '1' }] });
+const SUCCESS_BODY = JSON.stringify({
+  statusCode: 200,
+  data: [{ areacode: '540601', hospcode: '00001', bcg_01: '1' }],
+});
 
 function createContext({ upstreamBody = SUCCESS_BODY, upstreamCode = 200 } = {}) {
   const sheets = new Map();
   const ss = {
     getSpreadsheetTimeZone: () => 'Asia/Bangkok',
-    getSheetByName: name => sheets.get(name) || null,
+    getSheetByName: (name) => sheets.get(name) || null,
     getSheets: () => [...sheets.values()],
-    insertSheet: name => { throw new Error('test harness: unexpected insertSheet'); },
+    insertSheet: (name) => {
+      throw new Error('test harness: unexpected insertSheet');
+    },
   };
   const upstreamFetches = [];
   const cachePuts = [];
   const context = vm.createContext({
     getSpreadsheet: () => ss,
-    console, logAction() {},
-    arrayToObj: (headers, row) => Object.fromEntries(headers.map((field, index) => [field, row[index]])),
+    console,
+    logAction() {},
+    arrayToObj: (headers, row) =>
+      Object.fromEntries(headers.map((field, index) => [field, row[index]])),
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    CacheService: { getScriptCache: () => ({ get: () => null, put: (...args) => cachePuts.push(args) }) },
-    Utilities: { getUuid: () => 'uuid', formatDate: value => value.toISOString() },
-    UrlFetchApp: { fetch: (...args) => { upstreamFetches.push(args); return upstreamResponse(upstreamCode, upstreamBody); } },
+    CacheService: {
+      getScriptCache: () => ({ get: () => null, put: (...args) => cachePuts.push(args) }),
+    },
+    Utilities: { getUuid: () => 'uuid', formatDate: (value) => value.toISOString() },
+    UrlFetchApp: {
+      fetch: (...args) => {
+        upstreamFetches.push(args);
+        return upstreamResponse(upstreamCode, upstreamBody);
+      },
+    },
   });
   for (const file of ['Data.js', 'OpenData.js', 'Router.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../src', file), 'utf8'), context);
@@ -57,66 +71,121 @@ function createContext({ upstreamBody = SUCCESS_BODY, upstreamCode = 200 } = {})
 
 // Router-level call helper: posts a public getOpenData request with the given payload.
 const callGetOpenData = (c, payload) =>
-  c.handleRequest('POST', { parameter: { action: 'getOpenData' }, postData: { contents: JSON.stringify({ action: 'getOpenData', payload }) } });
+  c.handleRequest('POST', {
+    parameter: { action: 'getOpenData' },
+    postData: { contents: JSON.stringify({ action: 'getOpenData', payload }) },
+  });
 
 // --- Group A: shared upstream response classification (issue tests #1–#5) ---
 
 test('#1 upstream classifier: 2xx valid OpenData contract JSON is success and preserves data', () => {
   const { context: c } = createContext();
-  assert.equal(typeof c.classifyOpenDataResponse, 'function', 'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)');
-  const result = c.classifyOpenDataResponse(upstreamResponse(200, SUCCESS_BODY, { 'Content-Type': 'application/json' }));
+  assert.equal(
+    typeof c.classifyOpenDataResponse,
+    'function',
+    'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)',
+  );
+  const result = c.classifyOpenDataResponse(
+    upstreamResponse(200, SUCCESS_BODY, { 'Content-Type': 'application/json' }),
+  );
   assert.equal(result.category, 'success');
   // Realm-neutral content equality: the data array is created inside the VM context,
   // so host assert.deepEqual would reject on prototype identity, not content.
-  assert.deepEqual(JSON.parse(JSON.stringify(result.data)), [{ areacode: '540601', hospcode: '00001', bcg_01: '1' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.data)), [
+    { areacode: '540601', hospcode: '00001', bcg_01: '1' },
+  ]);
 });
 
 test('#1 upstream classifier: valid zero-row data array is also success', () => {
   const { context: c } = createContext();
-  assert.equal(typeof c.classifyOpenDataResponse, 'function', 'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)');
-  const result = c.classifyOpenDataResponse(upstreamResponse(200, JSON.stringify({ statusCode: 200, data: [] })));
+  assert.equal(
+    typeof c.classifyOpenDataResponse,
+    'function',
+    'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)',
+  );
+  const result = c.classifyOpenDataResponse(
+    upstreamResponse(200, JSON.stringify({ statusCode: 200, data: [] })),
+  );
   assert.equal(result.category, 'success');
   assert.deepEqual(JSON.parse(JSON.stringify(result.data)), []); // realm-neutral: see #1 above
 });
 
 test('#2 upstream classifier: HTML body is non_json with bounded sanitized diagnostics, never a thrown SyntaxError', () => {
   const { context: c } = createContext();
-  assert.equal(typeof c.classifyOpenDataResponse, 'function', 'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)');
-  const html = '<!DOCTYPE html><html><body>Synthetic upstream maintenance page (synthetic test fixture only)</body></html>';
+  assert.equal(
+    typeof c.classifyOpenDataResponse,
+    'function',
+    'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)',
+  );
+  const html =
+    '<!DOCTYPE html><html><body>Synthetic upstream maintenance page (synthetic test fixture only)</body></html>';
   let result;
-  assert.doesNotThrow(() => { result = c.classifyOpenDataResponse(upstreamResponse(200, html, { 'Content-Type': 'text/html' })); },
-    'a raw JSON.parse SyntaxError must not escape the classifier contract');
+  assert.doesNotThrow(() => {
+    result = c.classifyOpenDataResponse(
+      upstreamResponse(200, html, { 'Content-Type': 'text/html' }),
+    );
+  }, 'a raw JSON.parse SyntaxError must not escape the classifier contract');
   assert.equal(result.category, 'non_json');
   const diagnostic = result.diagnostic || '';
   assert.ok(diagnostic.length <= 200, 'diagnostic must be bounded');
-  assert.ok(!('rawBody' in result) && !('body' in result), 'no raw upstream body may be persisted on the result');
-  assert.ok(!JSON.stringify(result).includes('Synthetic upstream maintenance page'), 'full HTML body must not be retained');
+  assert.ok(
+    !('rawBody' in result) && !('body' in result),
+    'no raw upstream body may be persisted on the result',
+  );
+  assert.ok(
+    !JSON.stringify(result).includes('Synthetic upstream maintenance page'),
+    'full HTML body must not be retained',
+  );
 });
 
 test('#3 upstream classifier: non-2xx is http_error with status retained as sanitized metadata, even when body parses', () => {
   const { context: c } = createContext();
-  assert.equal(typeof c.classifyOpenDataResponse, 'function', 'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)');
-  const result = c.classifyOpenDataResponse(upstreamResponse(503, JSON.stringify({ data: [{ x: 1 }] })));
+  assert.equal(
+    typeof c.classifyOpenDataResponse,
+    'function',
+    'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)',
+  );
+  const result = c.classifyOpenDataResponse(
+    upstreamResponse(503, JSON.stringify({ data: [{ x: 1 }] })),
+  );
   assert.equal(result.category, 'http_error');
-  assert.ok(String(result.diagnostic || '').includes('503'), 'HTTP status must be retained as sanitized diagnostic metadata');
+  assert.ok(
+    String(result.diagnostic || '').includes('503'),
+    'HTTP status must be retained as sanitized diagnostic metadata',
+  );
 });
 
 test('#4 upstream classifier: 2xx syntactically malformed JSON is malformed_json', () => {
   const { context: c } = createContext();
-  assert.equal(typeof c.classifyOpenDataResponse, 'function', 'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)');
+  assert.equal(
+    typeof c.classifyOpenDataResponse,
+    'function',
+    'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)',
+  );
   let result;
-  assert.doesNotThrow(() => { result = c.classifyOpenDataResponse(upstreamResponse(200, '{"data": [')); });
+  assert.doesNotThrow(() => {
+    result = c.classifyOpenDataResponse(upstreamResponse(200, '{"data": ['));
+  });
   assert.equal(result.category, 'malformed_json');
 });
 
 test('#5 upstream classifier: valid JSON failing the response contract is invalid_contract; upstream-declared JSON error is json_error', () => {
   const { context: c } = createContext();
-  assert.equal(typeof c.classifyOpenDataResponse, 'function', 'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)');
+  assert.equal(
+    typeof c.classifyOpenDataResponse,
+    'function',
+    'classifyOpenDataResponse helper is not implemented (Issue #14 Group A)',
+  );
   const invalid = c.classifyOpenDataResponse(upstreamResponse(200, '{"foo":"bar"}'));
   assert.equal(invalid.category, 'invalid_contract');
   assert.notEqual(invalid.category, 'success');
-  assert.ok(!Array.isArray(invalid.data), 'structurally invalid JSON must not become a successful dataset');
-  const upstreamError = c.classifyOpenDataResponse(upstreamResponse(200, JSON.stringify({ error: 'synthetic upstream refusal' })));
+  assert.ok(
+    !Array.isArray(invalid.data),
+    'structurally invalid JSON must not become a successful dataset',
+  );
+  const upstreamError = c.classifyOpenDataResponse(
+    upstreamResponse(200, JSON.stringify({ error: 'synthetic upstream refusal' })),
+  );
   assert.equal(upstreamError.category, 'json_error');
 });
 
@@ -127,15 +196,26 @@ test('#15 public getOpenData: valid payload, allowed dataset, supported FY passe
   const supportedFy = String(c.getAvailableYears().at(-1)); // canonical server-side FY source
   const res = callGetOpenData(c, { tableName: 's_epi1', year: supportedFy, province: '54' });
   assert.equal(res.status, 200, 'valid request must not be rejected by boundary validation');
-  assert.ok(!res.data || !res.data.error, 'valid request must reach the OpenData path without an error envelope');
-  assert.equal(upstreamFetches.length, 1, 'empty-cache fallback reached the upstream path for the valid request');
+  assert.ok(
+    !res.data || !res.data.error,
+    'valid request must reach the OpenData path without an error envelope',
+  );
+  assert.equal(
+    upstreamFetches.length,
+    1,
+    'empty-cache fallback reached the upstream path for the valid request',
+  );
 });
 
 test('#16 public getOpenData: missing payload is deterministically rejected without crashing and without upstream access', () => {
   const { context: c, upstreamFetches } = createContext();
   const res = callGetOpenData(c, undefined);
   assert.notEqual(res.status, 500, 'a TypeError crash is not deterministic validation');
-  assert.equal(upstreamFetches.length, 0, 'missing payload must never reach the external MOPH fetch');
+  assert.equal(
+    upstreamFetches.length,
+    0,
+    'missing payload must never reach the external MOPH fetch',
+  );
 });
 
 test('#16 public getOpenData: unknown dataset is deterministically rejected before upstream access', () => {
@@ -143,7 +223,11 @@ test('#16 public getOpenData: unknown dataset is deterministically rejected befo
   const supportedFy = String(c.getAvailableYears().at(-1));
   const res = callGetOpenData(c, { tableName: 's_epi99', year: supportedFy, province: '54' });
   assert.ok(res.status !== 200 || (res.data && res.data.error), 'unknown dataset must be rejected');
-  assert.equal(upstreamFetches.length, 0, 'unknown dataset must never reach the external MOPH fetch');
+  assert.equal(
+    upstreamFetches.length,
+    0,
+    'unknown dataset must never reach the external MOPH fetch',
+  );
 });
 
 test('#17 public getOpenData: malformed fiscal year is rejected before upstream access', () => {
@@ -165,8 +249,15 @@ test('#18 public getOpenData: syntactically valid but unsupported fiscal year is
   const supported = c.getAvailableYears().map(String);
   assert.ok(!supported.includes('9999'), 'test premise: 9999 is not in the canonical FY source');
   const res = callGetOpenData(c, { tableName: 's_epi1', year: '9999', province: '54' });
-  assert.ok(res.status !== 200 || (res.data && res.data.error), 'four-digit but unsupported FY must be rejected');
-  assert.equal(upstreamFetches.length, 0, 'unsupported FY must never reach the external MOPH fetch');
+  assert.ok(
+    res.status !== 200 || (res.data && res.data.error),
+    'four-digit but unsupported FY must be rejected',
+  );
+  assert.equal(
+    upstreamFetches.length,
+    0,
+    'unsupported FY must never reach the external MOPH fetch',
+  );
 });
 
 test('cache-guard regression: success responses with body statusCode 400/404 are returned but NOT cached', () => {
@@ -174,11 +265,22 @@ test('cache-guard regression: success responses with body statusCode 400/404 are
   // Classifier semantics stay unchanged — these still classify as success (data is an array);
   // only the cache write is suppressed, and the current request still gets the parsed body.
   for (const bodyStatus of [400, 404]) {
-    const { context: c, upstreamFetches, cachePuts } =
-      createContext({ upstreamBody: JSON.stringify({ statusCode: bodyStatus, data: [] }) });
+    const {
+      context: c,
+      upstreamFetches,
+      cachePuts,
+    } = createContext({ upstreamBody: JSON.stringify({ statusCode: bodyStatus, data: [] }) });
     const result = c.fetchOpenDataProxy({ tableName: 's_epi1', year: '2569', province: '54' });
-    assert.equal(result.statusCode, bodyStatus, `body ${bodyStatus}: per-request return semantics unchanged`);
-    assert.deepEqual(JSON.parse(JSON.stringify(result.data)), [], `body ${bodyStatus}: data array returned as-is`);
+    assert.equal(
+      result.statusCode,
+      bodyStatus,
+      `body ${bodyStatus}: per-request return semantics unchanged`,
+    );
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(result.data)),
+      [],
+      `body ${bodyStatus}: data array returned as-is`,
+    );
     assert.equal(upstreamFetches.length, 1, `body ${bodyStatus}: upstream was fetched once`);
     assert.equal(cachePuts.length, 0, `body statusCode ${bodyStatus} must NOT be written to cache`);
   }

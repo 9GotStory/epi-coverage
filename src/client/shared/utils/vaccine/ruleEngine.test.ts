@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { hasDose, getDataErrors, evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from './ruleEngine';
+import {
+  hasDose,
+  getDataErrors,
+  evaluateDynamicV1,
+  evaluateDynamicV2,
+  markSourceAware,
+} from './ruleEngine';
 import type { VaccineRule } from './ruleEngine';
 import type { EpiRecord } from '../../types';
 
@@ -58,22 +64,56 @@ describe('ruleEngine', () => {
   describe('getDataErrors (birth-dose vaccines)', () => {
     // จำลอง rule ของ BCG/HBV1 ที่ config target_age_months = 0 (birth dose) ตาม seed จริง
     const birthDoseRules: VaccineRule[] = [
-      { rule_id: 'bcg', fiscal_year: 2568, age_group: '1yr', view_type: 1,
-        vaccine_group: 'BCG', display_name: 'BCG (010)', hdc_code: '010',
-        required_fields: ['bcg_date'], logic_type: 'ALL', is_required_for_v2: true, is_active: true, target_age_months: 0 },
-      { rule_id: 'hbv1', fiscal_year: 2568, age_group: '1yr', view_type: 1,
-        vaccine_group: 'HBV', display_name: 'HBV เข็ม 1 (041)', hdc_code: '041',
-        required_fields: ['hbv1_date'], logic_type: 'ALL', is_required_for_v2: true, is_active: true, target_age_months: 0 },
-      { rule_id: 'dtp1', fiscal_year: 2568, age_group: '1yr', view_type: 1,
-        vaccine_group: 'DTP', display_name: 'DTP1 (031)', hdc_code: '031',
-        required_fields: ['dtp1_date'], logic_type: 'ALL', is_required_for_v2: true, is_active: true },
+      {
+        rule_id: 'bcg',
+        fiscal_year: 2568,
+        age_group: '1yr',
+        view_type: 1,
+        vaccine_group: 'BCG',
+        display_name: 'BCG (010)',
+        hdc_code: '010',
+        required_fields: ['bcg_date'],
+        logic_type: 'ALL',
+        is_required_for_v2: true,
+        is_active: true,
+        target_age_months: 0,
+      },
+      {
+        rule_id: 'hbv1',
+        fiscal_year: 2568,
+        age_group: '1yr',
+        view_type: 1,
+        vaccine_group: 'HBV',
+        display_name: 'HBV เข็ม 1 (041)',
+        hdc_code: '041',
+        required_fields: ['hbv1_date'],
+        logic_type: 'ALL',
+        is_required_for_v2: true,
+        is_active: true,
+        target_age_months: 0,
+      },
+      {
+        rule_id: 'dtp1',
+        fiscal_year: 2568,
+        age_group: '1yr',
+        view_type: 1,
+        vaccine_group: 'DTP',
+        display_name: 'DTP1 (031)',
+        hdc_code: '031',
+        required_fields: ['dtp1_date'],
+        logic_type: 'ALL',
+        is_required_for_v2: true,
+        is_active: true,
+      },
     ];
 
     it('does NOT flag BCG/HBV1 when given on the birth date (birth-dose)', () => {
       // เด็กเกิดและได้ BCG+HBV1 วันเดียวกัน → ถูกต้อง ห้ามฟ้อง "ข้อมูลวันที่ผิด"
       const rec: EpiRecord = {
         ...mockRecord,
-        birth: '2024-10-08', bcg_date: '2024-10-08', hbv1_date: '2024-10-08',
+        birth: '2024-10-08',
+        bcg_date: '2024-10-08',
+        hbv1_date: '2024-10-08',
         dtp1_date: undefined as unknown as string, // กัน dtp1 เก่าของ mock ตอนแปลงเป็น before-birth
       };
       const errors = getDataErrors(rec, birthDoseRules);
@@ -109,25 +149,59 @@ describe('ruleEngine', () => {
   describe('evaluateDynamicV1 & V2', () => {
     const rules: VaccineRule[] = [
       {
-        rule_id: '1', fiscal_year: 2568, age_group: '1yr', view_type: 1,
-        vaccine_group: 'DTP', display_name: 'DTP1', hdc_code: '031',
-        required_fields: ['dtp1_date'], logic_type: 'ALL', is_required_for_v2: true, is_active: true
+        rule_id: '1',
+        fiscal_year: 2568,
+        age_group: '1yr',
+        view_type: 1,
+        vaccine_group: 'DTP',
+        display_name: 'DTP1',
+        hdc_code: '031',
+        required_fields: ['dtp1_date'],
+        logic_type: 'ALL',
+        is_required_for_v2: true,
+        is_active: true,
       },
       {
-        rule_id: '2', fiscal_year: 2568, age_group: '1yr', view_type: 1,
-        vaccine_group: 'Rota', display_name: 'Rota1', hdc_code: 'R11/R21',
-        required_fields: ['rv21_date'], branch_alt_fields: ['rv31_date'], logic_type: 'BRANCH', is_required_for_v2: true, is_active: true
+        rule_id: '2',
+        fiscal_year: 2568,
+        age_group: '1yr',
+        view_type: 1,
+        vaccine_group: 'Rota',
+        display_name: 'Rota1',
+        hdc_code: 'R11/R21',
+        required_fields: ['rv21_date'],
+        branch_alt_fields: ['rv31_date'],
+        logic_type: 'BRANCH',
+        is_required_for_v2: true,
+        is_active: true,
       },
       {
-        rule_id: '3', fiscal_year: 2568, age_group: '1yr', view_type: 2,
-        vaccine_group: 'DTP', display_name: 'DTP ครบ 3 เข็ม', hdc_code: '031-033',
-        required_fields: ['dtp1_date', 'dtp2_date', 'dtp3_date'], logic_type: 'ALL', is_required_for_v2: true, is_active: true
+        rule_id: '3',
+        fiscal_year: 2568,
+        age_group: '1yr',
+        view_type: 2,
+        vaccine_group: 'DTP',
+        display_name: 'DTP ครบ 3 เข็ม',
+        hdc_code: '031-033',
+        required_fields: ['dtp1_date', 'dtp2_date', 'dtp3_date'],
+        logic_type: 'ALL',
+        is_required_for_v2: true,
+        is_active: true,
       },
       {
-        rule_id: '4', fiscal_year: 2568, age_group: '1yr', view_type: 2,
-        vaccine_group: 'Rota', display_name: 'Rota (ครบ)', hdc_code: '',
-        required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'], logic_type: 'BRANCH', is_required_for_v2: true, is_active: true
-      }
+        rule_id: '4',
+        fiscal_year: 2568,
+        age_group: '1yr',
+        view_type: 2,
+        vaccine_group: 'Rota',
+        display_name: 'Rota (ครบ)',
+        hdc_code: '',
+        required_fields: ['rv21_date', 'rv22_date'],
+        branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+        logic_type: 'BRANCH',
+        is_required_for_v2: true,
+        is_active: true,
+      },
     ];
 
     it('evaluateDynamicV1 - ALL logic (passed)', () => {
@@ -172,12 +246,24 @@ describe('ruleEngine', () => {
     it('classifies a not-yet-due child as PENDING and reports pendingRuleNames', () => {
       // MMR1 เกณฑ์อายุ 9 เดือน — เด็กอายุ 4 เดือน (ณ evaluationDate) ต้องเป็น pending ไม่ใช่ missing
       const mmrRule: VaccineRule = {
-        rule_id: '5', fiscal_year: 2568, age_group: '1yr', view_type: 1,
-        vaccine_group: 'MMR', display_name: 'MMR1', hdc_code: '061',
-        required_fields: ['mmr1_date'], logic_type: 'ALL', is_required_for_v2: true,
-        is_active: true, target_age_months: 9
+        rule_id: '5',
+        fiscal_year: 2568,
+        age_group: '1yr',
+        view_type: 1,
+        vaccine_group: 'MMR',
+        display_name: 'MMR1',
+        hdc_code: '061',
+        required_fields: ['mmr1_date'],
+        logic_type: 'ALL',
+        is_required_for_v2: true,
+        is_active: true,
+        target_age_months: 9,
       };
-      const result = evaluateDynamicV1({ ...mockRecord, mmr1_date: undefined as unknown as string }, [mmrRule], new Date('2022-05-01'));
+      const result = evaluateDynamicV1(
+        { ...mockRecord, mmr1_date: undefined as unknown as string },
+        [mmrRule],
+        new Date('2022-05-01'),
+      );
       expect(result.missingVaccines).toEqual([]);
       expect(result.pendingVaccines).toContain('MMR1');
       expect(result.pendingRuleNames).toContain('MMR1');
@@ -205,33 +291,80 @@ describe('ruleEngine', () => {
     });
 
     it('Issue #101: fails closed without active View 2 rules — NOT_EVALUABLE, never PASS', () => {
-      const v1Only = rules.filter(rule => rule.view_type === 1);
-      expect(evaluateDynamicV2({ ...mockRecord, result: 'ไม่ผ่าน' }, v1Only)).toMatchObject({ status: 'NOT_EVALUABLE', isFullyImmunized: false, hdcMismatch: false });
-      expect(evaluateDynamicV2(mockRecord, rules.map(rule => ({ ...rule, is_active: false }))).status).toBe('NOT_EVALUABLE');
+      const v1Only = rules.filter((rule) => rule.view_type === 1);
+      expect(evaluateDynamicV2({ ...mockRecord, result: 'ไม่ผ่าน' }, v1Only)).toMatchObject({
+        status: 'NOT_EVALUABLE',
+        isFullyImmunized: false,
+        hdcMismatch: false,
+      });
+      expect(
+        evaluateDynamicV2(
+          mockRecord,
+          rules.map((rule) => ({ ...rule, is_active: false })),
+        ).status,
+      ).toBe('NOT_EVALUABLE');
     });
 
     it('Issue #101: no mismatch when HDC and the rules agree', () => {
-      expect(evaluateDynamicV2({ ...mockRecord, result: 'ผ่าน' }, rules)).toMatchObject({ status: 'PASS', hdcVerdict: 'PASS', hdcMismatch: false });
-      expect(evaluateDynamicV2({ ...mockRecord, dtp3_date: '-', result: 'ไม่ผ่าน' }, rules)).toMatchObject({ status: 'FAIL', hdcVerdict: 'FAIL', hdcMismatch: false });
-      expect(evaluateDynamicV2({ ...mockRecord, result: '' }, rules)).toMatchObject({ status: 'PASS', hdcVerdict: null, hdcMismatch: false });
+      expect(evaluateDynamicV2({ ...mockRecord, result: 'ผ่าน' }, rules)).toMatchObject({
+        status: 'PASS',
+        hdcVerdict: 'PASS',
+        hdcMismatch: false,
+      });
+      expect(
+        evaluateDynamicV2({ ...mockRecord, dtp3_date: '-', result: 'ไม่ผ่าน' }, rules),
+      ).toMatchObject({ status: 'FAIL', hdcVerdict: 'FAIL', hdcMismatch: false });
+      expect(evaluateDynamicV2({ ...mockRecord, result: '' }, rules)).toMatchObject({
+        status: 'PASS',
+        hdcVerdict: null,
+        hdcMismatch: false,
+      });
     });
   });
 });
 
 describe('rules-driven View 1 evaluation (no hardcode)', () => {
   const baseRecord: EpiRecord = {
-    hoscode: '00000', hosname: 'Mock', pid: '00000', cid: '1234567890123',
-    name: 'Test', lname: 'User', birth: '2022-01-01', bcg_date: '2022-01-01', dtp1_date: '2022-03-01',
+    hoscode: '00000',
+    hosname: 'Mock',
+    pid: '00000',
+    cid: '1234567890123',
+    name: 'Test',
+    lname: 'User',
+    birth: '2022-01-01',
+    bcg_date: '2022-01-01',
+    dtp1_date: '2022-03-01',
   };
   const v1Rule = (overrides: Partial<VaccineRule>): VaccineRule => ({
-    rule_id: 'r', fiscal_year: 2569, age_group: '1yr', view_type: 1, vaccine_group: 'DTP',
-    display_name: 'DTP เข็ม 1', hdc_code: '031', required_fields: ['dtp1_date'], logic_type: 'ALL',
-    is_required_for_v2: true, is_active: true, target_age_months: 2, ...overrides,
+    rule_id: 'r',
+    fiscal_year: 2569,
+    age_group: '1yr',
+    view_type: 1,
+    vaccine_group: 'DTP',
+    display_name: 'DTP เข็ม 1',
+    hdc_code: '031',
+    required_fields: ['dtp1_date'],
+    logic_type: 'ALL',
+    is_required_for_v2: true,
+    is_active: true,
+    target_age_months: 2,
+    ...overrides,
   });
 
   it('excludes out-of-plan rules (view_type=1, is_required_for_v2=false) from counting', () => {
-    const rules = [v1Rule({}), v1Rule({ rule_id: 'pcv', display_name: 'PCV เข็ม 1', required_fields: ['pcv1_date'], is_required_for_v2: false })];
-    const result = evaluateDynamicV1({ ...baseRecord, pcv1_date: undefined } as unknown as EpiRecord, rules);
+    const rules = [
+      v1Rule({}),
+      v1Rule({
+        rule_id: 'pcv',
+        display_name: 'PCV เข็ม 1',
+        required_fields: ['pcv1_date'],
+        is_required_for_v2: false,
+      }),
+    ];
+    const result = evaluateDynamicV1(
+      { ...baseRecord, pcv1_date: undefined } as unknown as EpiRecord,
+      rules,
+    );
     expect(Object.keys(result.results)).toEqual(['DTP เข็ม 1']);
     expect(result.unknownVaccines).toEqual([]);
     expect(result.missingVaccines).toEqual([]);
@@ -245,24 +378,34 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
     expect(unknown.unknownRuleNames).toEqual(['DTP เข็ม 1']);
     expect(unknown.missingVaccines).toEqual([]);
     // manifest ระบุคอลัมน์แล้ว แต่เซลล์ว่าง → missing จริง
-    const blank = evaluateDynamicV1({ ...missing, source_columns: '["bcg_date","dtp1_date"]' }, rules);
+    const blank = evaluateDynamicV1(
+      { ...missing, source_columns: '["bcg_date","dtp1_date"]' },
+      rules,
+    );
     expect(blank.unknownRuleNames).toEqual([]);
     expect(blank.missingVaccines).toEqual(['DTP เข็ม 1']);
   });
 
   // Issue #78: BRANCH ตัดสินได้ต่อเมื่อไฟล์/manifest ยืนยันคอลัมน์ครบทั้งสองทางเลือก
-  const rotaFullRules = markSourceAware([v1Rule({
-    rule_id: 'rota-full', display_name: 'Rota (ครบ)', vaccine_group: 'Rota',
-    required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
-    logic_type: 'BRANCH', target_age_months: 6,
-  })]);
+  const rotaFullRules = markSourceAware([
+    v1Rule({
+      rule_id: 'rota-full',
+      display_name: 'Rota (ครบ)',
+      vaccine_group: 'Rota',
+      required_fields: ['rv21_date', 'rv22_date'],
+      branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+      logic_type: 'BRANCH',
+      target_age_months: 6,
+    }),
+  ]);
 
-  it('marks a BRANCH rule not evaluable when the file lacks one branch\'s columns, even for a child who completed the visible branch (Issue #78)', () => {
+  it("marks a BRANCH rule not evaluable when the file lacks one branch's columns, even for a child who completed the visible branch (Issue #78)", () => {
     // ไฟล์มีคอลัมน์ชุด 2 เข็ม (rv21, rv22) แต่ไม่มี rv31-33 — เด็กครบชุด 2 เข็มก็ตัดสิน "ครบ" ทั้งกฎไม่ได้
     // เพราะเด็กที่ได้ชุด 3 เข็มดูไม่เห็น นับเฉพาะคนผ่านเป็นตัวหารจะได้ coverage เทียม 100%
     const record = {
       ...baseRecord,
-      rv21_date: '2024-03-01', rv22_date: '2024-05-01',
+      rv21_date: '2024-03-01',
+      rv22_date: '2024-05-01',
       source_columns: JSON.stringify(['bcg_date', 'dtp1_date', 'rv21_date', 'rv22_date']),
     } as EpiRecord;
     const result = evaluateDynamicV1(record, rotaFullRules);
@@ -273,8 +416,21 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
   });
 
   it('evaluates a BRANCH rule normally when the file confirms both branches — pass and missing both count in the denominator', () => {
-    const columns = { source_columns: JSON.stringify(['bcg_date', 'dtp1_date', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']) };
-    const complete2Dose = evaluateDynamicV1({ ...baseRecord, rv21_date: '2024-03-01', rv22_date: '2024-05-01', ...columns } as EpiRecord, rotaFullRules);
+    const columns = {
+      source_columns: JSON.stringify([
+        'bcg_date',
+        'dtp1_date',
+        'rv21_date',
+        'rv22_date',
+        'rv31_date',
+        'rv32_date',
+        'rv33_date',
+      ]),
+    };
+    const complete2Dose = evaluateDynamicV1(
+      { ...baseRecord, rv21_date: '2024-03-01', rv22_date: '2024-05-01', ...columns } as EpiRecord,
+      rotaFullRules,
+    );
     expect(complete2Dose.unknownRuleNames).toEqual([]);
     expect(complete2Dose.results['Rota (ครบ)']).toBe(true);
     expect(complete2Dose.passedCount).toBe(1);
@@ -286,13 +442,20 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
 
   it('applies the same rule to the LAJE/JE alternative — j12 without je3 columns is not evaluable (Issue #78)', () => {
     // ตัวอย่างที่สองของ Issue #78: ไฟล์ 3/5 ปีมี LAJE แต่ไม่มีคอลัมน์ JE — กลไกเดียวกันทุกกฎ BRANCH
-    const rules = markSourceAware([v1Rule({
-      rule_id: 'laje-je3', display_name: 'LAJE เข็ม 2 / JE เข็ม 3', vaccine_group: 'JE',
-      required_fields: ['j12_date'], branch_alt_fields: ['je3_date'],
-      logic_type: 'BRANCH', target_age_months: 30,
-    })]);
+    const rules = markSourceAware([
+      v1Rule({
+        rule_id: 'laje-je3',
+        display_name: 'LAJE เข็ม 2 / JE เข็ม 3',
+        vaccine_group: 'JE',
+        required_fields: ['j12_date'],
+        branch_alt_fields: ['je3_date'],
+        logic_type: 'BRANCH',
+        target_age_months: 30,
+      }),
+    ]);
     const record = {
-      ...baseRecord, j12_date: '2024-07-01',
+      ...baseRecord,
+      j12_date: '2024-07-01',
       source_columns: JSON.stringify(['bcg_date', 'dtp1_date', 'j12_date']),
     } as EpiRecord;
     const result = evaluateDynamicV1(record, rules);
@@ -303,7 +466,12 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
   it('treats a legacy row without a manifest as unconfirmable for the hidden branch — not evaluable, not passed (Issue #78)', () => {
     // แถวเก่าก่อนมี source_columns: ค่าว่างยืนยันไม่ได้ว่าไฟล์มีคอลัมน์นั้นจริง (docs/hdc-column-upgrade.md)
     // เด็กที่ครบชุด 2 เข็มจึงผ่านเกณฑ์ "อย่างเป็นทางการ" ไม่ได้ — ตัวเลข coverage รวมจะเทียม
-    const legacy = { ...baseRecord, rv21_date: '2024-03-01', rv22_date: '2024-05-01', source_columns: '' } as EpiRecord;
+    const legacy = {
+      ...baseRecord,
+      rv21_date: '2024-03-01',
+      rv22_date: '2024-05-01',
+      source_columns: '',
+    } as EpiRecord;
     const result = evaluateDynamicV1(legacy, rotaFullRules);
     expect(result.unknownRuleNames).toEqual(['Rota (ครบ)']);
     expect(result.passedCount).toBe(0);
@@ -313,8 +481,11 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
     // ขอบเขตของแถวเก่า: ค่าไม่ว่างคือหลักฐานคอลัมน์ — แถวที่มีค่าครบทั้งสองทางยังประเมินได้ (และผ่านอยู่แล้วโดยผลของข้อมูล)
     const legacy = {
       ...baseRecord,
-      rv21_date: '2024-03-01', rv22_date: '2024-05-01',
-      rv31_date: '2024-03-01', rv32_date: '2024-05-01', rv33_date: '2024-07-01',
+      rv21_date: '2024-03-01',
+      rv22_date: '2024-05-01',
+      rv31_date: '2024-03-01',
+      rv32_date: '2024-05-01',
+      rv33_date: '2024-07-01',
       source_columns: '',
     } as EpiRecord;
     const result = evaluateDynamicV1(legacy, rotaFullRules);
@@ -324,10 +495,20 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
 
   it('degenerates a BRANCH rule without branch_alt_fields to primary-only evaluation', () => {
     // กติกาไม่มีทางเลือก = ไม่มีคอลัมน์ที่ต้องยืนยันเพิ่ม ห้ามกลายเป็นประเมินไม่ได้ถาวร
-    const noAlt = v1Rule({ rule_id: 'rota-1', display_name: 'Rota เข็ม 1', vaccine_group: 'Rota', required_fields: ['rv21_date'], logic_type: 'BRANCH', target_age_months: 2 });
+    const noAlt = v1Rule({
+      rule_id: 'rota-1',
+      display_name: 'Rota เข็ม 1',
+      vaccine_group: 'Rota',
+      required_fields: ['rv21_date'],
+      logic_type: 'BRANCH',
+      target_age_months: 2,
+    });
     const rules = markSourceAware([noAlt]);
     const columns = { source_columns: JSON.stringify(['bcg_date', 'dtp1_date', 'rv21_date']) };
-    const withDose = evaluateDynamicV1({ ...baseRecord, rv21_date: '2024-03-01', ...columns } as EpiRecord, rules);
+    const withDose = evaluateDynamicV1(
+      { ...baseRecord, rv21_date: '2024-03-01', ...columns } as EpiRecord,
+      rules,
+    );
     expect(withDose.unknownRuleNames).toEqual([]);
     expect(withDose.results['Rota เข็ม 1']).toBe(true);
     const noDose = evaluateDynamicV1({ ...baseRecord, ...columns } as EpiRecord, rules);
@@ -354,23 +535,49 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
 describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ ≠ ขาดวัคซีน)', () => {
   // กฎ V2 จำลองจาก seed 1 ปี: BCG (ALL), MMR เข็ม 1 (ALL), Rota ครบชุด (BRANCH สองทางเลือก)
   const v2Rule = (overrides: Partial<VaccineRule>): VaccineRule => ({
-    rule_id: 'v2', fiscal_year: 2569, age_group: '1yr', view_type: 2, vaccine_group: 'MMR',
-    display_name: 'MMR เข็ม 1', hdc_code: '061', required_fields: ['mmr1_date'], logic_type: 'ALL',
-    is_required_for_v2: true, is_active: true, target_age_months: 9, ...overrides,
+    rule_id: 'v2',
+    fiscal_year: 2569,
+    age_group: '1yr',
+    view_type: 2,
+    vaccine_group: 'MMR',
+    display_name: 'MMR เข็ม 1',
+    hdc_code: '061',
+    required_fields: ['mmr1_date'],
+    logic_type: 'ALL',
+    is_required_for_v2: true,
+    is_active: true,
+    target_age_months: 9,
+    ...overrides,
   });
-  const bcgRule = v2Rule({ rule_id: 'v2-bcg', vaccine_group: 'BCG', display_name: 'BCG 1 เข็ม', required_fields: ['bcg_date'], target_age_months: 0 });
+  const bcgRule = v2Rule({
+    rule_id: 'v2-bcg',
+    vaccine_group: 'BCG',
+    display_name: 'BCG 1 เข็ม',
+    required_fields: ['bcg_date'],
+    target_age_months: 0,
+  });
   const mmrRule = v2Rule({});
   const rotaRule = v2Rule({
-    rule_id: 'v2-rota', vaccine_group: 'Rota', display_name: 'Rota (ครบถ้วนตามเกณฑ์)',
-    required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
-    logic_type: 'BRANCH', target_age_months: 6,
+    rule_id: 'v2-rota',
+    vaccine_group: 'Rota',
+    display_name: 'Rota (ครบถ้วนตามเกณฑ์)',
+    required_fields: ['rv21_date', 'rv22_date'],
+    branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+    logic_type: 'BRANCH',
+    target_age_months: 6,
   });
   const rules = markSourceAware([bcgRule, mmrRule, rotaRule]);
 
   /** เด็กอายุ ~12 เดือน ณ วันประเมิน — ผ่านอายุเกณฑ์ทุกกฎแล้ว จึงไม่มีสถานะ pending */
   const child = (extra: Partial<EpiRecord>): EpiRecord => ({
-    hoscode: '00000', hosname: 'สถานบริการจำลอง', pid: 'P-89', cid: '0000000000000',
-    name: 'เด็กทดสอบ', lname: 'สังเคราะห์', birth: '2022-01-01', ...extra,
+    hoscode: '00000',
+    hosname: 'สถานบริการจำลอง',
+    pid: 'P-89',
+    cid: '0000000000000',
+    name: 'เด็กทดสอบ',
+    lname: 'สังเคราะห์',
+    birth: '2022-01-01',
+    ...extra,
   });
   // วันประเมินคงที่ — เด็กเกิด 2022-01-01 อายุ 12 เดือนพอดี มากกว่า target 9 เดือนของทุกกฎ
   const evalDate = new Date('2023-01-01');
@@ -379,8 +586,17 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
     // ไฟล์ 1 ปีไม่มีคอลัมน์ mmr1_date — เด็กครบทุกเข็มที่มองเห็นก็ตัดสิน Fully Immunized ไม่ได้
     const record = child({
       bcg_date: '2022-01-01',
-      rv21_date: '2022-03-01', rv22_date: '2022-05-01',
-      source_columns: JSON.stringify(['birth', 'bcg_date', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']),
+      rv21_date: '2022-03-01',
+      rv22_date: '2022-05-01',
+      source_columns: JSON.stringify([
+        'birth',
+        'bcg_date',
+        'rv21_date',
+        'rv22_date',
+        'rv31_date',
+        'rv32_date',
+        'rv33_date',
+      ]),
     });
     const result = evaluateDynamicV2(record, rules, evalDate);
     expect(result.status).toBe('NOT_EVALUABLE');
@@ -395,12 +611,29 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
     // ไฟล์ยืนยัน bcg_date (เซลล์ว่าง = ขาดจริง) แต่ไม่มีคอลัมน์ mmr1_date
     // ADR-0006: ระบบติดตาม — เข็มที่ขาดจริงตัดสินได้แล้ว เด็กต้องอยู่ในรายชื่อตามฉีด
     const record = child({
-      source_columns: JSON.stringify(['birth', 'bcg_date', 'mmr1_date', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']),
+      source_columns: JSON.stringify([
+        'birth',
+        'bcg_date',
+        'mmr1_date',
+        'rv21_date',
+        'rv22_date',
+        'rv31_date',
+        'rv32_date',
+        'rv33_date',
+      ]),
     });
     const allConfirmed = evaluateDynamicV2(record, rules, evalDate);
     expect(allConfirmed.status).toBe('FAIL'); // คอลัมน์ครบ → ขาดจริง นับ FAIL ตามเดิม
     const noMmrColumn = child({
-      source_columns: JSON.stringify(['birth', 'bcg_date', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']),
+      source_columns: JSON.stringify([
+        'birth',
+        'bcg_date',
+        'rv21_date',
+        'rv22_date',
+        'rv31_date',
+        'rv32_date',
+        'rv33_date',
+      ]),
     });
     const blocked = evaluateDynamicV2(noMmrColumn, rules, evalDate);
     expect(blocked.status).toBe('FAIL');
@@ -426,8 +659,10 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
   it('requires BOTH branches of a BRANCH rule (mirror of Issue #78 for View 2)', () => {
     // ไฟล์มี rv21/rv22 แต่ไม่มี rv31-33 — กฎ Rota ประเมินไม่ได้ทั้งกฎ แม้เด็กครบชุด 2 เข็มที่มองเห็น
     const record = child({
-      bcg_date: '2022-01-01', mmr1_date: '2022-10-01',
-      rv21_date: '2022-03-01', rv22_date: '2022-05-01',
+      bcg_date: '2022-01-01',
+      mmr1_date: '2022-10-01',
+      rv21_date: '2022-03-01',
+      rv22_date: '2022-05-01',
       source_columns: JSON.stringify(['birth', 'bcg_date', 'mmr1_date', 'rv21_date', 'rv22_date']),
     });
     const result = evaluateDynamicV2(record, rules, evalDate);
@@ -436,20 +671,57 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
   });
 
   it('evaluates locally as before when the file confirms every required column', () => {
-    const columns = { source_columns: JSON.stringify(['birth', 'bcg_date', 'mmr1_date', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']) };
-    const complete = evaluateDynamicV2(child({ bcg_date: '2022-01-01', mmr1_date: '2022-10-01', rv21_date: '2022-03-01', rv22_date: '2022-05-01', ...columns }), rules, evalDate);
+    const columns = {
+      source_columns: JSON.stringify([
+        'birth',
+        'bcg_date',
+        'mmr1_date',
+        'rv21_date',
+        'rv22_date',
+        'rv31_date',
+        'rv32_date',
+        'rv33_date',
+      ]),
+    };
+    const complete = evaluateDynamicV2(
+      child({
+        bcg_date: '2022-01-01',
+        mmr1_date: '2022-10-01',
+        rv21_date: '2022-03-01',
+        rv22_date: '2022-05-01',
+        ...columns,
+      }),
+      rules,
+      evalDate,
+    );
     expect(complete.status).toBe('PASS');
     expect(complete.isFullyImmunized).toBe(true);
     expect(complete.notEvaluableVaccines).toEqual([]);
-    const incomplete = evaluateDynamicV2(child({ bcg_date: '2022-01-01', ...columns }), rules, evalDate);
+    const incomplete = evaluateDynamicV2(
+      child({ bcg_date: '2022-01-01', ...columns }),
+      rules,
+      evalDate,
+    );
     expect(incomplete.status).toBe('FAIL');
-    expect(incomplete.missingVaccines).toEqual(expect.arrayContaining(['MMR เข็ม 1', 'Rota (ครบถ้วนตามเกณฑ์)']));
+    expect(incomplete.missingVaccines).toEqual(
+      expect.arrayContaining(['MMR เข็ม 1', 'Rota (ครบถ้วนตามเกณฑ์)']),
+    );
   });
 
   it('Issue #101: HDC "ผ่าน" does not resolve a not-evaluable rule — NOT_EVALUABLE, no mismatch flag', () => {
     const record = child({
-      bcg_date: '2022-01-01', rv21_date: '2022-03-01', rv22_date: '2022-05-01',
-      source_columns: JSON.stringify(['birth', 'bcg_date', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']),
+      bcg_date: '2022-01-01',
+      rv21_date: '2022-03-01',
+      rv22_date: '2022-05-01',
+      source_columns: JSON.stringify([
+        'birth',
+        'bcg_date',
+        'rv21_date',
+        'rv22_date',
+        'rv31_date',
+        'rv32_date',
+        'rv33_date',
+      ]),
       result: 'ผ่าน',
     });
     const result = evaluateDynamicV2(record, rules, evalDate);
@@ -463,7 +735,8 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
 
   it('Issue #101: HDC "ไม่ผ่าน" does not turn a not-evaluable child into FAIL — no verdict bucket, no mismatch flag', () => {
     const record = child({
-      bcg_date: '2022-01-01', mmr1_date: '2022-10-01',
+      bcg_date: '2022-01-01',
+      mmr1_date: '2022-10-01',
       source_columns: JSON.stringify(['birth', 'bcg_date', 'mmr1_date']), // ไม่มี rv* เลย
       result: 'ไม่ผ่าน',
     });
@@ -477,8 +750,18 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
   it('treats an unrecognized non-empty result (e.g. "-") as no HDC verdict — NOT_EVALUABLE still applies', () => {
     // Rota ครบชุด — ไม่มีเข็มที่ขาดจริง (Issue #103) จึงเหลือเฉพาะกฎ MMR ที่ประเมินไม่ได้
     const record = child({
-      bcg_date: '2022-01-01', rv21_date: '2022-03-01', rv22_date: '2022-05-01',
-      source_columns: JSON.stringify(['birth', 'bcg_date', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']),
+      bcg_date: '2022-01-01',
+      rv21_date: '2022-03-01',
+      rv22_date: '2022-05-01',
+      source_columns: JSON.stringify([
+        'birth',
+        'bcg_date',
+        'rv21_date',
+        'rv22_date',
+        'rv31_date',
+        'rv32_date',
+        'rv33_date',
+      ]),
       result: '-',
     });
     const result = evaluateDynamicV2(record, rules, evalDate);
@@ -492,8 +775,17 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
     // ระดับรายคน: ยังมีกฎ pending (Rota) → สถานะ PENDING ตามสัญญา #23 ไม่หายไปอยู่ในกลุ่มอื่น
     // พออายุเกินเกณฑ์ทุกกฎและคอลัมน์ยังไม่ครบ สถานะจึงเปลี่ยนเป็น NOT_EVALUABLE
     const record = child({
-      birth: '2022-09-01', bcg_date: '2022-09-01',
-      source_columns: JSON.stringify(['birth', 'bcg_date', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']),
+      birth: '2022-09-01',
+      bcg_date: '2022-09-01',
+      source_columns: JSON.stringify([
+        'birth',
+        'bcg_date',
+        'rv21_date',
+        'rv22_date',
+        'rv31_date',
+        'rv32_date',
+        'rv33_date',
+      ]),
     });
     const result = evaluateDynamicV2(record, rules, new Date('2023-01-01')); // อายุ 4 เดือน
     expect(result.status).toBe('PENDING');
@@ -506,8 +798,10 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
   it('legacy rows without a manifest use non-empty values as the only column evidence (#78 precedent)', () => {
     // แถวเก่ามีค่า rv2 ครบแต่ไม่มีค่า rv3 ใดๆ ยืนยันทางเลือกที่สองไม่ได้ → ประเมินไม่ได้ ไม่ใช่ผ่าน
     const legacy = child({
-      bcg_date: '2022-01-01', mmr1_date: '2022-10-01',
-      rv21_date: '2022-03-01', rv22_date: '2022-05-01',
+      bcg_date: '2022-01-01',
+      mmr1_date: '2022-10-01',
+      rv21_date: '2022-03-01',
+      rv22_date: '2022-05-01',
       source_columns: '',
     });
     const result = evaluateDynamicV2(legacy, rules, evalDate);
@@ -544,19 +838,61 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
 });
 
 describe('date configuration drives evaluation', () => {
-  const rule: VaccineRule = { rule_id: 'hbv', fiscal_year: 2569, age_group: '1yr', view_type: 1, vaccine_group: 'HBV', display_name: 'HBV', hdc_code: '', required_fields: ['hbv1_date'], logic_type: 'ALL', is_active: true, is_required_for_v2: true, date_checks: { before_birth: false, allow_on_birth: true, same_day_pairs: [], ordered_pairs: [] } };
+  const rule: VaccineRule = {
+    rule_id: 'hbv',
+    fiscal_year: 2569,
+    age_group: '1yr',
+    view_type: 1,
+    vaccine_group: 'HBV',
+    display_name: 'HBV',
+    hdc_code: '',
+    required_fields: ['hbv1_date'],
+    logic_type: 'ALL',
+    is_active: true,
+    is_required_for_v2: true,
+    date_checks: {
+      before_birth: false,
+      allow_on_birth: true,
+      same_day_pairs: [],
+      ordered_pairs: [],
+    },
+  };
   it('respects disabled birth checks and explicit cross-vaccine pairs', () => {
-    const record = { birth: '2024-01-01', hbv1_date: '2023-12-31', dtp1_date: '2023-12-31' } as EpiRecord;
+    const record = {
+      birth: '2024-01-01',
+      hbv1_date: '2023-12-31',
+      dtp1_date: '2023-12-31',
+    } as EpiRecord;
     expect(evaluateDynamicV1(record, [rule]).results.HBV).toBe(true);
-    const configured = { ...rule, date_checks: { ...rule.date_checks!, same_day_pairs: [{ field: 'hbv1_date', other_field: 'dtp1_date' }] } };
+    const configured = {
+      ...rule,
+      date_checks: {
+        ...rule.date_checks!,
+        same_day_pairs: [{ field: 'hbv1_date', other_field: 'dtp1_date' }],
+      },
+    };
     expect(evaluateDynamicV1(record, [configured]).results.HBV).toBe(false);
     // Issue #101: กฎวันที่ตัดสิน View 2 — `result` ของ HDC ยังคงแสดงประกอบตามเดิม ไม่ถูกแก้
     // Issue #102: คำเตือนวันที่ทำให้เป็นตรวจสอบประวัติ ไม่ใช่ไม่ผ่าน
-    expect(evaluateDynamicV2({ ...record, result: 'ผ่าน' }, [{ ...configured, view_type: 2 }])).toMatchObject({ status: 'REVIEW', hdcVerdict: 'PASS' });
+    expect(
+      evaluateDynamicV2({ ...record, result: 'ผ่าน' }, [{ ...configured, view_type: 2 }]),
+    ).toMatchObject({ status: 'REVIEW', hdcVerdict: 'PASS' });
   });
   it('does not compare Rota alternatives as if they were separate doses', () => {
-    const rota = { ...rule, vaccine_group: 'Rota', display_name: 'Rota เข็ม 1', required_fields: ['rv21_date'], branch_alt_fields: ['rv31_date'], logic_type: 'BRANCH' as const, date_checks: undefined };
-    const record = { birth: '2024-01-01', rv21_date: '2024-03-01', rv31_date: '2024-03-01' } as EpiRecord;
+    const rota = {
+      ...rule,
+      vaccine_group: 'Rota',
+      display_name: 'Rota เข็ม 1',
+      required_fields: ['rv21_date'],
+      branch_alt_fields: ['rv31_date'],
+      logic_type: 'BRANCH' as const,
+      date_checks: undefined,
+    };
+    const record = {
+      birth: '2024-01-01',
+      rv21_date: '2024-03-01',
+      rv31_date: '2024-03-01',
+    } as EpiRecord;
     expect(evaluateDynamicV1(record, [rota]).results['Rota เข็ม 1']).toBe(true);
   });
 });

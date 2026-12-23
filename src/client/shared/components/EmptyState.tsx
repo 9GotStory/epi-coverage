@@ -1,6 +1,6 @@
-import React from "react";
-import { FolderX } from "lucide-react";
-import { cn } from "@/shared/lib/utils";
+import React from 'react';
+import { FolderX } from 'lucide-react';
+import { cn } from '@/shared/lib/utils';
 
 interface EmptyStateProps {
   title?: string;
@@ -11,8 +11,8 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({
-  title = "ไม่มีข้อมูล",
-  description = "ยังไม่มีข้อมูลที่จะแสดงในขณะนี้",
+  title = 'ไม่มีข้อมูล',
+  description = 'ยังไม่มีข้อมูลที่จะแสดงในขณะนี้',
   icon = <FolderX className="h-10 w-10 text-muted-foreground" />,
   action,
   className,
@@ -20,8 +20,8 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex min-h-[300px] flex-col items-center justify-center rounded-md border border-dashed p-8 text-center animate-in fade-in-50",
-        className
+        'flex min-h-[300px] flex-col items-center justify-center rounded-md border border-dashed p-8 text-center animate-in fade-in-50',
+        className,
       )}
     >
       <div className="mx-auto flex max-w-[420px] flex-col items-center justify-center space-y-4">

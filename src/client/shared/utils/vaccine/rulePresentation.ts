@@ -14,7 +14,8 @@ export function isOutPlanRule(rule: VaccineRule): boolean {
  * แล้วเรียงตามกลุ่มวัคซีน และชื่อแสดงผล
  */
 export function sortRulesForDisplay(rules: VaccineRule[]): VaccineRule[] {
-  const ageOf = (rule: VaccineRule) => (typeof rule.target_age_months === 'number' ? rule.target_age_months : Number.POSITIVE_INFINITY);
+  const ageOf = (rule: VaccineRule) =>
+    typeof rule.target_age_months === 'number' ? rule.target_age_months : Number.POSITIVE_INFINITY;
   return [...rules].sort((a, b) => {
     const ageA = ageOf(a);
     const ageB = ageOf(b);
@@ -40,11 +41,14 @@ export function buildDoseLabeler(rules: VaccineRule[]): (field: string) => strin
   if (!map) {
     map = new Map<string, string>();
     for (const rule of rules) {
-      const fields = [...new Set([...rule.required_fields, ...(rule.branch_alt_fields || [])].filter(Boolean))];
-      if (fields.length === 1 && rule.display_name && !map.has(fields[0])) map.set(fields[0], rule.display_name);
+      const fields = [
+        ...new Set([...rule.required_fields, ...(rule.branch_alt_fields || [])].filter(Boolean)),
+      ];
+      if (fields.length === 1 && rule.display_name && !map.has(fields[0]))
+        map.set(fields[0], rule.display_name);
     }
     labelMapCache.set(rules, map);
   }
   const labels = map;
-  return field => labels.get(field) ?? vaccineFieldLabel(field);
+  return (field) => labels.get(field) ?? vaccineFieldLabel(field);
 }

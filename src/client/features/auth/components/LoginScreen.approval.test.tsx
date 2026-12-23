@@ -34,30 +34,54 @@ const INVALID_STATUS_REFUSAL = 'ไม่สามารถเข้าสู่
 let loginAnswer: unknown;
 
 function renderLogin() {
-  const router = createMemoryRouter([
-    { path: '/login', element: <LoginScreen /> },
-    { path: '/dashboard', element: <div>Dashboard page</div> },
-  ], { initialEntries: ['/login'] });
+  const router = createMemoryRouter(
+    [
+      { path: '/login', element: <LoginScreen /> },
+      { path: '/dashboard', element: <div>Dashboard page</div> },
+    ],
+    { initialEntries: ['/login'] },
+  );
   // main.tsx places AuthProvider inside QueryClientProvider (Issue #200: it clears the cache on sign-in, Sign-out and Session End)
-  render(<StrictMode><QueryClientProvider client={new QueryClient()}><AuthProvider><RouterProvider router={router} /></AuthProvider></QueryClientProvider></StrictMode>);
+  render(
+    <StrictMode>
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
 }
 
 async function signInWithGoogle() {
-  await act(async () => { await google.options.onSuccess({ access_token: 'synthetic-google-token' }); });
+  await act(async () => {
+    await google.options.onSuccess({ access_token: 'synthetic-google-token' });
+  });
 }
 
 function memoryStorage() {
   const items = new Map<string, string>();
   return {
     getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
-    removeItem: (key: string) => { items.delete(key); },
+    setItem: (key: string, value: string) => {
+      items.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
   };
 }
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage());
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ status: 200, data: loginAnswer }) })));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: 200, data: loginAnswer }),
+    })),
+  );
 });
 afterEach(() => {
   cleanup();
@@ -66,29 +90,38 @@ afterEach(() => {
 });
 
 describe('Issue #172 — the LoginScreen signs a User in on Approval Status approved alone', () => {
-  it.each(['admin', 'superadmin'])('keeps a %s whose Approval Status is not approved signed out', async role => {
-    loginAnswer = {
-      success: true,
-      isNewUser: false,
-      status: 'rejected',
-      user: { id: 'U-1', name: 'Synthetic Admin', role, status: 'rejected', hoscode: '00001' },
-      session_id: 'synthetic-session-id',
-    };
-    renderLogin();
+  it.each(['admin', 'superadmin'])(
+    'keeps a %s whose Approval Status is not approved signed out',
+    async (role) => {
+      loginAnswer = {
+        success: true,
+        isNewUser: false,
+        status: 'rejected',
+        user: { id: 'U-1', name: 'Synthetic Admin', role, status: 'rejected', hoscode: '00001' },
+        session_id: 'synthetic-session-id',
+      };
+      renderLogin();
 
-    await signInWithGoogle();
+      await signInWithGoogle();
 
-    expect(screen.getByText(INVALID_STATUS_REFUSAL)).toBeTruthy();
-    expect(screen.queryByText('Dashboard page')).toBeNull();
-    expect(localStorage.getItem('token')).toBeNull();
-  });
+      expect(screen.getByText(INVALID_STATUS_REFUSAL)).toBeTruthy();
+      expect(screen.queryByText('Dashboard page')).toBeNull();
+      expect(localStorage.getItem('token')).toBeNull();
+    },
+  );
 
   it('signs in a User whose Approval Status is approved and takes them to the dashboard', async () => {
     loginAnswer = {
       success: true,
       isNewUser: false,
       status: 'approved',
-      user: { id: 'U-2', name: 'Synthetic User', role: 'user', status: 'approved', hoscode: '00001' },
+      user: {
+        id: 'U-2',
+        name: 'Synthetic User',
+        role: 'user',
+        status: 'approved',
+        hoscode: '00001',
+      },
       session_id: 'synthetic-session-id',
     };
     renderLogin();
@@ -100,8 +133,8 @@ describe('Issue #172 — the LoginScreen signs a User in on Approval Status appr
   });
 });
 
-describe('Issue #175 — a refused sign-in shows the server\'s refusal as given', () => {
-  it('shows the server\'s ระงับสิทธิ์ refusal and stores no session', async () => {
+describe("Issue #175 — a refused sign-in shows the server's refusal as given", () => {
+  it("shows the server's ระงับสิทธิ์ refusal and stores no session", async () => {
     loginAnswer = { success: false, error: REJECTED_REFUSAL };
     renderLogin();
 

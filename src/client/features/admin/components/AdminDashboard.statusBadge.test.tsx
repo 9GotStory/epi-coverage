@@ -18,18 +18,25 @@ afterEach(() => {
 
 it('a stored status that is not an Approval Status shows สถานะไม่ถูกต้อง, not ระงับสิทธิ์ (Issue #174)', async () => {
   const stored = { blank: '', legacy: 'admin', 'wrong-case': 'Approved', padded: ' approved' };
-  renderAdminDashboardAs('admin', Object.entries(stored).map(([id, status]) => userWithStoredStatus(id, status)));
+  renderAdminDashboardAs(
+    'admin',
+    Object.entries(stored).map(([id, status]) => userWithStoredStatus(id, status)),
+  );
 
   for (const id of Object.keys(stored)) {
     const row = await rowOf(id);
     expect(within(row).getByText('สถานะไม่ถูกต้อง')).toBeTruthy();
-    for (const name of ['อนุญาต', 'รออนุมัติ', 'ระงับสิทธิ์']) expect(within(row).queryByText(name)).toBeNull();
+    for (const name of ['อนุญาต', 'รออนุมัติ', 'ระงับสิทธิ์'])
+      expect(within(row).queryByText(name)).toBeNull();
   }
 });
 
 it('each Approval Status shows its own name: อนุญาต, รออนุมัติ, ระงับสิทธิ์ (Issue #174)', async () => {
   const named = { approved: 'อนุญาต', pending: 'รออนุมัติ', rejected: 'ระงับสิทธิ์' };
-  renderAdminDashboardAs('admin', Object.keys(named).map(status => userWithStoredStatus(`is-${status}`, status)));
+  renderAdminDashboardAs(
+    'admin',
+    Object.keys(named).map((status) => userWithStoredStatus(`is-${status}`, status)),
+  );
 
   for (const [status, name] of Object.entries(named)) {
     const row = await rowOf(`is-${status}`);

@@ -48,10 +48,10 @@ export function AuditLogsTab() {
       )}
 
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <DataTable 
+        <DataTable
           columns={auditColumns}
-          data={logs} 
-          isLoading={isLoading} 
+          data={logs}
+          isLoading={isLoading}
           searchKey="email"
           searchPlaceholder="ค้นหาประวัติจากอีเมล..."
           meta={{}}

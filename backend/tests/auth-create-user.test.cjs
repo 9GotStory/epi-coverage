@@ -32,12 +32,29 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const USERS_HEADER = ['id', 'google_id', 'email', 'name', 'hoscode', 'role', 'status', 'created_at', 'last_login'];
+const USERS_HEADER = [
+  'id',
+  'google_id',
+  'email',
+  'name',
+  'hoscode',
+  'role',
+  'status',
+  'created_at',
+  'last_login',
+];
 const FACILITIES_HEADER = ['hoscode', 'hosname', 'is_active'];
 const CLIENT_ID = 'synthetic-client.apps.example.test';
 const GOOGLE = { sub: 'new-sub', email: 'nurse@example.test', name: 'ข้อมูลจำลอง' };
 
-function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokeninfoStatus = 200, users = [], failOnFlush = false } = {}) {
+function setup({
+  google = GOOGLE,
+  tokenAudience = CLIENT_ID,
+  clientId = CLIENT_ID,
+  tokeninfoStatus = 200,
+  users = [],
+  failOnFlush = false,
+} = {}) {
   const sheets = new Map();
   const numberFormats = [];
   const audit = [];
@@ -47,29 +64,47 @@ function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_I
   let appliedUsers = [];
   const appliedAtRelease = [];
   function createSheet(name, initial = []) {
-    const cells = initial.map(row => [...row]);
-    let maxRows = Math.max(2, cells.length + 1), maxColumns = 10;
+    const cells = initial.map((row) => [...row]);
+    let maxRows = Math.max(2, cells.length + 1),
+      maxColumns = 10;
     const sheet = {
-      cells, getName: () => name, getLastRow: () => cells.length,
-      getLastColumn: () => Math.max(0, ...cells.map(row => row.length)),
-      getMaxRows: () => maxRows, getMaxColumns: () => maxColumns,
-      getDataRange() { return this.getRange(1, 1, Math.max(1, cells.length), Math.max(1, this.getLastColumn())); },
+      cells,
+      getName: () => name,
+      getLastRow: () => cells.length,
+      getLastColumn: () => Math.max(0, ...cells.map((row) => row.length)),
+      getMaxRows: () => maxRows,
+      getMaxColumns: () => maxColumns,
+      getDataRange() {
+        return this.getRange(1, 1, Math.max(1, cells.length), Math.max(1, this.getLastColumn()));
+      },
       getRange(row, column, height = 1, width = 1) {
         assert.ok(column + width - 1 <= maxColumns, 'must expand columns before writing');
         assert.ok(row + height - 1 <= maxRows, 'must expand rows before writing');
         return {
-          getValues() { return Array.from({ length: height }, (_, i) => Array.from({ length: width }, (_, j) => cells[row - 1 + i]?.[column - 1 + j] ?? '')); },
+          getValues() {
+            return Array.from({ length: height }, (_, i) =>
+              Array.from({ length: width }, (_, j) => cells[row - 1 + i]?.[column - 1 + j] ?? ''),
+            );
+          },
           setValues(values) {
             assert.equal(values.length, height);
             values.forEach((entry, i) => {
               assert.equal(entry.length, width);
               cells[row - 1 + i] ||= [];
-              entry.forEach((value, j) => { cells[row - 1 + i][column - 1 + j] = value; });
+              entry.forEach((value, j) => {
+                cells[row - 1 + i][column - 1 + j] = value;
+              });
             });
             return this;
           },
-          setValue(value) { cells[row - 1][column - 1] = value; return this; },
-          setNumberFormat(format) { numberFormats.push({ sheet: name, row, column, height, width, format }); return this; },
+          setValue(value) {
+            cells[row - 1][column - 1] = value;
+            return this;
+          },
+          setNumberFormat(format) {
+            numberFormats.push({ sheet: name, row, column, height, width, format });
+            return this;
+          },
         };
       },
     };
@@ -79,15 +114,23 @@ function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_I
   }
   const ss = {
     getSpreadsheetTimeZone: () => 'Asia/Bangkok',
-    getSheetByName: name => sheets.get(name), getSheets: () => [...sheets.values()],
-    insertSheet: name => createSheet(name),
+    getSheetByName: (name) => sheets.get(name),
+    getSheets: () => [...sheets.values()],
+    insertSheet: (name) => createSheet(name),
   };
   let uuid = 0;
   const context = vm.createContext({
     getSpreadsheet: () => ss,
     console: { error() {}, log() {} },
     logAction: (userId, email, action, details) => audit.push({ userId, email, action, details }),
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() { appliedAtRelease.push(appliedUsers); } }) },
+    LockService: {
+      getScriptLock: () => ({
+        waitLock() {},
+        releaseLock() {
+          appliedAtRelease.push(appliedUsers);
+        },
+      }),
+    },
     SpreadsheetApp: {
       flush() {
         if (failOnFlush) throw new Error('harness: configured flush failure');
@@ -95,12 +138,19 @@ function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_I
       },
     },
     Utilities: { getUuid: () => `server-uuid-${++uuid}` },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: name => (name === 'GOOGLE_CLIENT_ID' ? clientId : null) }) },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (name) => (name === 'GOOGLE_CLIENT_ID' ? clientId : null),
+      }),
+    },
     UrlFetchApp: {
       fetch(url, options) {
         fetched.push({ url, options });
         if (url.includes('tokeninfo')) {
-          return { getResponseCode: () => tokeninfoStatus, getContentText: () => JSON.stringify({ aud: tokenAudience, azp: tokenAudience }) };
+          return {
+            getResponseCode: () => tokeninfoStatus,
+            getContentText: () => JSON.stringify({ aud: tokenAudience, azp: tokenAudience }),
+          };
         }
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify(google) };
       },
@@ -108,8 +158,12 @@ function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_I
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/SheetText.js'), 'utf8'), context); // Issue #77: shared formula-injection escape
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/Auth.js'), 'utf8'), context);
-  createSheet('Users', [USERS_HEADER, ...users.map(u => USERS_HEADER.map(field => u[field] ?? ''))]);
-  createSheet('facilities', [FACILITIES_HEADER,
+  createSheet('Users', [
+    USERS_HEADER,
+    ...users.map((u) => USERS_HEADER.map((field) => u[field] ?? '')),
+  ]);
+  createSheet('facilities', [
+    FACILITIES_HEADER,
     ['00588', 'สสอ. จำลอง', true],
     ['06422', 'รพ.สต. จำลอง', 'TRUE'],
     ['06499', 'รพ.สต. ปิดแล้ว', false],
@@ -117,10 +171,20 @@ function setup({ google = GOOGLE, tokenAudience = CLIENT_ID, clientId = CLIENT_I
   ]);
   const readUsers = () => {
     const rows = sheets.get('Users').cells.slice(1);
-    return rows.map(row => Object.fromEntries(USERS_HEADER.map((field, i) => [field, row[i] ?? ''])));
+    return rows.map((row) =>
+      Object.fromEntries(USERS_HEADER.map((field, i) => [field, row[i] ?? ''])),
+    );
   };
   appliedUsers = readUsers();
-  return { context, audit, readUsers, numberFormats, fetched, appliedAtRelease, register: (token, hoscode) => ({ ...context.createUser(token, hoscode) }) };
+  return {
+    context,
+    audit,
+    readUsers,
+    numberFormats,
+    fetched,
+    appliedAtRelease,
+    register: (token, hoscode) => ({ ...context.createUser(token, hoscode) }),
+  };
 }
 
 function assertRefused(h, result, rowsBefore = 0) {
@@ -144,14 +208,31 @@ test('a registration enters as a pending user with the identity Google reports (
   assert.equal(stored[0].role, 'user');
   assert.equal(stored[0].status, 'pending');
   assert.equal(stored[0].last_login, '');
-  assert.ok(String(stored[0].hoscode).startsWith("'"), 'leading-zero hoscode keeps its text-forcing apostrophe');
+  assert.ok(
+    String(stored[0].hoscode).startsWith("'"),
+    'leading-zero hoscode keeps its text-forcing apostrophe',
+  );
   assert.equal(String(stored[0].hoscode).slice(1), '06422');
-  assert.ok(h.numberFormats.some(f => f.sheet === 'Users' && f.format === '@'), 'the written row is still text-formatted');
-  assert.ok(h.audit.some(a => a.action === 'create_user' && a.email === 'nurse@example.test'), 'create_user audit still emitted');
+  assert.ok(
+    h.numberFormats.some((f) => f.sheet === 'Users' && f.format === '@'),
+    'the written row is still text-formatted',
+  );
+  assert.ok(
+    h.audit.some((a) => a.action === 'create_user' && a.email === 'nurse@example.test'),
+    'create_user audit still emitted',
+  );
 });
 
-test('the server generates id and created_at — the caller cannot choose another User\'s id', () => {
-  const superadmin = { id: 'superadmin-1', google_id: 'sub-super', email: 'superadmin@example.test', name: 'ข้อมูลจำลอง', hoscode: '00588', role: 'superadmin', status: 'approved' };
+test("the server generates id and created_at — the caller cannot choose another User's id", () => {
+  const superadmin = {
+    id: 'superadmin-1',
+    google_id: 'sub-super',
+    email: 'superadmin@example.test',
+    name: 'ข้อมูลจำลอง',
+    hoscode: '00588',
+    role: 'superadmin',
+    status: 'approved',
+  };
   const h = setup({ users: [superadmin] });
   const before = Date.now();
 
@@ -167,10 +248,20 @@ test('the server generates id and created_at — the caller cannot choose anothe
 test('the pre-fix payload — a userData object carrying identity and privilege — is refused and writes nothing (Issue #72)', () => {
   const h = setup();
   // Hostile shape: exactly what an attacker used to post to mint superadmin or take another User's id.
-  const result = h.register({
-    id: 'superadmin-1', google_id: 'attacker-sub', email: 'trusted@example.test', name: 'ข้อมูลจำลอง',
-    hoscode: '00588', role: 'superadmin', status: 'approved', created_at: '2026-10-30T00:00:00Z', last_login: '',
-  }, undefined);
+  const result = h.register(
+    {
+      id: 'superadmin-1',
+      google_id: 'attacker-sub',
+      email: 'trusted@example.test',
+      name: 'ข้อมูลจำลอง',
+      hoscode: '00588',
+      role: 'superadmin',
+      status: 'approved',
+      created_at: '2026-10-30T00:00:00Z',
+      last_login: '',
+    },
+    undefined,
+  );
 
   assertRefused(h, result);
   assert.deepEqual(h.fetched, [], 'nothing is sent to Google without a token');
@@ -187,7 +278,10 @@ test('a token issued to another app is refused before any identity is read', () 
   const h = setup({ tokenAudience: 'another-app.apps.example.test' });
 
   assertRefused(h, h.register('token-from-another-app', '06422'));
-  assert.ok(h.fetched.every(call => call.url.includes('tokeninfo')), 'userinfo is never asked for a token that is not ours');
+  assert.ok(
+    h.fetched.every((call) => call.url.includes('tokeninfo')),
+    'userinfo is never asked for a token that is not ours',
+  );
 });
 
 test('a token Google does not accept is refused', () => {
@@ -201,7 +295,11 @@ test('registration fails closed while the server has no GOOGLE_CLIENT_ID', () =>
     const h = setup({ clientId });
 
     assertRefused(h, h.register('synthetic-access-token', '06422'));
-    assert.deepEqual(h.fetched, [], 'no token is sent anywhere while the audience cannot be checked');
+    assert.deepEqual(
+      h.fetched,
+      [],
+      'no token is sent anywhere while the audience cannot be checked',
+    );
   }
 });
 
@@ -215,7 +313,15 @@ test('the access token is sent to Google in the request body or header, never in
 });
 
 test('a Google account registers once', () => {
-  const existing = { id: 'id-1', google_id: 'new-sub', email: 'nurse@example.test', name: 'ข้อมูลจำลอง', hoscode: '06422', role: 'user', status: 'rejected' };
+  const existing = {
+    id: 'id-1',
+    google_id: 'new-sub',
+    email: 'nurse@example.test',
+    name: 'ข้อมูลจำลอง',
+    hoscode: '06422',
+    role: 'user',
+    status: 'rejected',
+  };
   const h = setup({ users: [existing] });
 
   assertRefused(h, h.register('synthetic-access-token', '00588'), 1);
@@ -230,20 +336,37 @@ test('the Users row is applied before the script lock is released (Issue #220)',
 
   assert.equal(result.success, true);
   assert.equal(h.appliedAtRelease.length, 1, 'the script lock is released once');
-  assert.deepEqual(h.appliedAtRelease[0].map(user => user.google_id), ['new-sub'],
-    'the request waiting on the lock reads the new row, so the same Google account is refused');
+  assert.deepEqual(
+    h.appliedAtRelease[0].map((user) => user.google_id),
+    ['new-sub'],
+    'the request waiting on the lock reads the new row, so the same Google account is refused',
+  );
 });
 
 test('the script lock is released even when applying the write fails (Issue #220)', () => {
   const h = setup({ failOnFlush: true });
 
-  assert.throws(() => h.register('synthetic-access-token', '06422'), /harness: configured flush failure/,
-    'the caller is not told the registration succeeded when its write could not be applied');
+  assert.throws(
+    () => h.register('synthetic-access-token', '06422'),
+    /harness: configured flush failure/,
+    'the caller is not told the registration succeeded when its write could not be applied',
+  );
   assert.equal(h.appliedAtRelease.length, 1, 'the next request is not left waiting on a held lock');
 });
 
 test('only an active Facility can be chosen', () => {
-  for (const hoscode of ['06499', '06498', '99999', '6422', ' 06422', '', undefined, null, 6422, ['06422']]) {
+  for (const hoscode of [
+    '06499',
+    '06498',
+    '99999',
+    '6422',
+    ' 06422',
+    '',
+    undefined,
+    null,
+    6422,
+    ['06422'],
+  ]) {
     const h = setup();
     assertRefused(h, h.register('synthetic-access-token', hoscode));
   }
@@ -252,15 +375,29 @@ test('only an active Facility can be chosen', () => {
 test('createUser escapes formula trigger prefixes in the Google profile text (Issue #77)', () => {
   for (const trigger of ['=', '+', '-', '@']) {
     const namePayload = `${trigger}HYPERLINK("http://evil.example","คลิก")`;
-    const h = setup({ google: { sub: 'g-1', email: `${trigger}attacker@example.test`, name: namePayload } });
+    const h = setup({
+      google: { sub: 'g-1', email: `${trigger}attacker@example.test`, name: namePayload },
+    });
 
     const result = h.register('synthetic-access-token', '06422');
 
     assert.equal(result.success, true, `a ${trigger}-prefixed profile still registers`);
     const stored = h.readUsers()[0];
-    assert.equal(stored.name, `'${namePayload}`, `name starting with '${trigger}' is persisted escaped`);
-    assert.equal(stored.email, `'${trigger}attacker@example.test`, `email starting with '${trigger}' is persisted escaped`);
-    assert.equal(String(stored.hoscode), "'06422", 'the manual hoscode apostrophe is not double-processed');
+    assert.equal(
+      stored.name,
+      `'${namePayload}`,
+      `name starting with '${trigger}' is persisted escaped`,
+    );
+    assert.equal(
+      stored.email,
+      `'${trigger}attacker@example.test`,
+      `email starting with '${trigger}' is persisted escaped`,
+    );
+    assert.equal(
+      String(stored.hoscode),
+      "'06422",
+      'the manual hoscode apostrophe is not double-processed',
+    );
     assert.equal(stored.role, 'user', 'privilege contract unchanged by the escape');
     assert.equal(stored.status, 'pending', 'privilege contract unchanged by the escape');
   }

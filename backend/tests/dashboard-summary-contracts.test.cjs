@@ -43,36 +43,63 @@ function validBaseSummary({ total = 10, view2Coverage = 55.5, view2Passed = 5 } 
 
 /** Build one synthetic Dashboard_Summaries row. `summaryData` may be a pre-stringified value. */
 function summaryRow(id, targetTable, fiscalYear, summaryData, updatedAt) {
-  return [id, targetTable, fiscalYear, typeof summaryData === 'string' ? summaryData : JSON.stringify(summaryData), updatedAt];
+  return [
+    id,
+    targetTable,
+    fiscalYear,
+    typeof summaryData === 'string' ? summaryData : JSON.stringify(summaryData),
+    updatedAt,
+  ];
 }
 
 function createDashboardCacheHarness({ rows = [] } = {}) {
-  const cells = [[...SUMMARY_HEADER], ...rows.map(row => [...row])];
+  const cells = [[...SUMMARY_HEADER], ...rows.map((row) => [...row])];
   const sheet = {
     cells,
     getName: () => 'Dashboard_Summaries',
     getLastRow: () => cells.length,
-    setFrozenRows() {}, setFontWeight() {},
-    getDataRange() { return this.getRange(1, 1, Math.max(1, cells.length), SUMMARY_HEADER.length); },
+    setFrozenRows() {},
+    setFontWeight() {},
+    getDataRange() {
+      return this.getRange(1, 1, Math.max(1, cells.length), SUMMARY_HEADER.length);
+    },
     getRange(row, column, height = 1, width = 1) {
       return {
-        getValues: () => Array.from({ length: height }, (_, i) =>
-          Array.from({ length: width }, (_, j) => cells[row - 1 + i]?.[column - 1 + j] ?? '')),
+        getValues: () =>
+          Array.from({ length: height }, (_, i) =>
+            Array.from({ length: width }, (_, j) => cells[row - 1 + i]?.[column - 1 + j] ?? ''),
+          ),
         setValues(values) {
           values.forEach((entry, i) => {
-            entry.forEach((value, j) => { cells[row - 1 + i] ||= []; cells[row - 1 + i][column - 1 + j] = value; });
+            entry.forEach((value, j) => {
+              cells[row - 1 + i] ||= [];
+              cells[row - 1 + i][column - 1 + j] = value;
+            });
           });
           return this;
         },
       };
     },
-    appendRow(values) { cells.push([...values]); return this; },
+    appendRow(values) {
+      cells.push([...values]);
+      return this;
+    },
   };
   const sheets = new Map([['Dashboard_Summaries', sheet]]);
   const ss = {
-    getSheetByName: name => sheets.get(name) || null,
-    insertSheet: name => {
-      const created = { getName: () => name, getDataRange() { return { getValues: () => [[...SUMMARY_HEADER]] }; }, getRange() { return { setValues() {}, getValues: () => [[]] }; }, setFrozenRows() {}, appendRow() {} } ;
+    getSheetByName: (name) => sheets.get(name) || null,
+    insertSheet: (name) => {
+      const created = {
+        getName: () => name,
+        getDataRange() {
+          return { getValues: () => [[...SUMMARY_HEADER]] };
+        },
+        getRange() {
+          return { setValues() {}, getValues: () => [[]] };
+        },
+        setFrozenRows() {},
+        appendRow() {},
+      };
       sheets.set(name, created);
       return created;
     },
@@ -81,7 +108,10 @@ function createDashboardCacheHarness({ rows = [] } = {}) {
     getSpreadsheet: () => ss,
     console,
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/DashboardCache.js'), 'utf8'), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '../src/DashboardCache.js'), 'utf8'),
+    context,
+  );
   return { context, sheet };
 }
 
@@ -96,7 +126,12 @@ function createRouterHarness() {
     getDashboardSummaryYears: () => summaryYearsMarker,
     ContentService: {
       MimeType: { JSON: 'JSON' },
-      createTextOutput: text => ({ payload: text, setMimeType() { return this; } }),
+      createTextOutput: (text) => ({
+        payload: text,
+        setMimeType() {
+          return this;
+        },
+      }),
     },
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/Router.js'), 'utf8'), context);
@@ -120,22 +155,58 @@ test('#22.A1 multi-year reader returns ONLY the canonical _all annual row when l
   // picks it by updated_at, which is exactly the duplicate-authority defect.
   const { context: c } = createDashboardCacheHarness({
     rows: [
-      summaryRow('Epi_1_Year_2567', 'Epi_1_Year', 2567, { ...validBaseSummary({ total: 111 }) }, '2026-09-18T10:00:00Z'),
-      summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, { ...validBaseSummary({ total: 222 }) }, '2026-08-01T10:00:00Z'),
+      summaryRow(
+        'Epi_1_Year_2567',
+        'Epi_1_Year',
+        2567,
+        { ...validBaseSummary({ total: 111 }) },
+        '2026-09-18T10:00:00Z',
+      ),
+      summaryRow(
+        'Epi_1_Year_2567_all',
+        'Epi_1_Year',
+        2567,
+        { ...validBaseSummary({ total: 222 }) },
+        '2026-08-01T10:00:00Z',
+      ),
     ],
   });
   const result = c.getDashboardSummariesMultiYear([2567]);
   assert.equal(result.success, true);
-  assert.equal(result.summaries.length, 1, 'exactly one annual row per (targetTable, fiscalYear) — never competing canonical+legacy rows');
-  assert.equal(result.summaries[0].id, 'Epi_1_Year_2567_all', 'canonical _all must win by row identity');
-  assert.equal(result.summaries[0].summaryData.total, 222, 'the returned values must come from the _all snapshot, not the newer legacy row');
+  assert.equal(
+    result.summaries.length,
+    1,
+    'exactly one annual row per (targetTable, fiscalYear) — never competing canonical+legacy rows',
+  );
+  assert.equal(
+    result.summaries[0].id,
+    'Epi_1_Year_2567_all',
+    'canonical _all must win by row identity',
+  );
+  assert.equal(
+    result.summaries[0].summaryData.total,
+    222,
+    'the returned values must come from the _all snapshot, not the newer legacy row',
+  );
 });
 
 test('#22.A2 single-year annual reader (quarter "all") returns ONLY the canonical _all row when legacy also exists', () => {
   const { context: c } = createDashboardCacheHarness({
     rows: [
-      summaryRow('Epi_1_Year_2567', 'Epi_1_Year', 2567, { ...validBaseSummary({ total: 111 }) }, '2026-09-18T10:00:00Z'),
-      summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, { ...validBaseSummary({ total: 222 }) }, '2026-08-01T10:00:00Z'),
+      summaryRow(
+        'Epi_1_Year_2567',
+        'Epi_1_Year',
+        2567,
+        { ...validBaseSummary({ total: 111 }) },
+        '2026-09-18T10:00:00Z',
+      ),
+      summaryRow(
+        'Epi_1_Year_2567_all',
+        'Epi_1_Year',
+        2567,
+        { ...validBaseSummary({ total: 222 }) },
+        '2026-08-01T10:00:00Z',
+      ),
     ],
   });
   const result = c.getDashboardSummaries(2567, 'all');
@@ -147,7 +218,9 @@ test('#22.A2 single-year annual reader (quarter "all") returns ONLY the canonica
 
 test('#22.A3 legacy fallback: when _all is absent a valid legacy annual row is still returned (preservation)', () => {
   const { context: c } = createDashboardCacheHarness({
-    rows: [summaryRow('Epi_1_Year_2566', 'Epi_1_Year', 2566, validBaseSummary(), '2026-05-01T10:00:00Z')],
+    rows: [
+      summaryRow('Epi_1_Year_2566', 'Epi_1_Year', 2566, validBaseSummary(), '2026-05-01T10:00:00Z'),
+    ],
   });
   const multi = c.getDashboardSummariesMultiYear([2566]);
   assert.equal(multi.success, true);
@@ -162,11 +235,41 @@ test('#22.A3 legacy fallback: when _all is absent a valid legacy annual row is s
 test('#22.A4 quarter isolation: annual precedence must not swallow Q1–Q4 rows (preservation)', () => {
   const { context: c } = createDashboardCacheHarness({
     rows: [
-      summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, validBaseSummary(), '2026-08-01T10:00:00Z'),
-      summaryRow('Epi_1_Year_2567_1', 'Epi_1_Year', 2567, validBaseSummary({ total: 3 }), '2026-05-01T10:00:00Z'),
-      summaryRow('Epi_1_Year_2567_2', 'Epi_1_Year', 2567, validBaseSummary({ total: 4 }), '2026-05-02T10:00:00Z'),
-      summaryRow('Epi_1_Year_2567_3', 'Epi_1_Year', 2567, validBaseSummary({ total: 5 }), '2026-05-03T10:00:00Z'),
-      summaryRow('Epi_1_Year_2567_4', 'Epi_1_Year', 2567, validBaseSummary({ total: 6 }), '2026-05-04T10:00:00Z'),
+      summaryRow(
+        'Epi_1_Year_2567_all',
+        'Epi_1_Year',
+        2567,
+        validBaseSummary(),
+        '2026-08-01T10:00:00Z',
+      ),
+      summaryRow(
+        'Epi_1_Year_2567_1',
+        'Epi_1_Year',
+        2567,
+        validBaseSummary({ total: 3 }),
+        '2026-05-01T10:00:00Z',
+      ),
+      summaryRow(
+        'Epi_1_Year_2567_2',
+        'Epi_1_Year',
+        2567,
+        validBaseSummary({ total: 4 }),
+        '2026-05-02T10:00:00Z',
+      ),
+      summaryRow(
+        'Epi_1_Year_2567_3',
+        'Epi_1_Year',
+        2567,
+        validBaseSummary({ total: 5 }),
+        '2026-05-03T10:00:00Z',
+      ),
+      summaryRow(
+        'Epi_1_Year_2567_4',
+        'Epi_1_Year',
+        2567,
+        validBaseSummary({ total: 6 }),
+        '2026-05-04T10:00:00Z',
+      ),
     ],
   });
   const multi = c.getDashboardSummariesMultiYear([2567]);
@@ -176,7 +279,11 @@ test('#22.A4 quarter isolation: annual precedence must not swallow Q1–Q4 rows 
   for (const q of [1, 2, 3, 4]) {
     const quarterRead = c.getDashboardSummaries(2567, q);
     assert.equal(quarterRead.success, true);
-    assert.equal(quarterRead.summaries.length, 1, `quarter ${q} read must keep returning its own row`);
+    assert.equal(
+      quarterRead.summaries.length,
+      1,
+      `quarter ${q} read must keep returning its own row`,
+    );
     assert.equal(quarterRead.summaries[0].id, `Epi_1_Year_2567_${q}`);
   }
 });
@@ -194,15 +301,37 @@ function readUsableYears(harnessRows) {
 test('#22.B1/B2 usable years: per-table ascending numeric FYs with usable annual summaries; quarter-only rows never make a year usable', () => {
   const result = readUsableYears([
     // Deliberately seeded out of chronological order to prove ascending output.
-    summaryRow('Epi_1_Year_2568_all', 'Epi_1_Year', 2568, validBaseSummary(), '2026-08-03T10:00:00Z'),
-    summaryRow('Epi_1_Year_2566_all', 'Epi_1_Year', 2566, validBaseSummary(), '2026-08-01T10:00:00Z'),
-    summaryRow('Epi_2_Year_2567_all', 'Epi_2_Year', 2567, validBaseSummary(), '2026-08-02T10:00:00Z'),
+    summaryRow(
+      'Epi_1_Year_2568_all',
+      'Epi_1_Year',
+      2568,
+      validBaseSummary(),
+      '2026-08-03T10:00:00Z',
+    ),
+    summaryRow(
+      'Epi_1_Year_2566_all',
+      'Epi_1_Year',
+      2566,
+      validBaseSummary(),
+      '2026-08-01T10:00:00Z',
+    ),
+    summaryRow(
+      'Epi_2_Year_2567_all',
+      'Epi_2_Year',
+      2567,
+      validBaseSummary(),
+      '2026-08-02T10:00:00Z',
+    ),
     // 2569 exists ONLY as a quarter row — it has no annual summary.
     summaryRow('Epi_1_Year_2569_1', 'Epi_1_Year', 2569, validBaseSummary(), '2026-08-04T10:00:00Z'),
   ]);
   assert.equal(result.success, true);
   assert.ok(result.tables, 'result must expose a per-table years map');
-  assert.deepEqual(Array.from(result.tables.Epi_1_Year), [2566, 2568], 'ascending numeric years, quarter-only 2569 excluded');
+  assert.deepEqual(
+    Array.from(result.tables.Epi_1_Year),
+    [2566, 2568],
+    'ascending numeric years, quarter-only 2569 excluded',
+  );
   assert.deepEqual(Array.from(result.tables.Epi_2_Year), [2567]);
   for (const year of result.tables.Epi_1_Year) {
     assert.equal(typeof year, 'number', 'years must be numbers, not sheet strings');
@@ -212,9 +341,19 @@ test('#22.B1/B2 usable years: per-table ascending numeric FYs with usable annual
 test('#22.B3 precedence applies before usability: an invalid legacy row must not disqualify a valid _all row for the same FY', () => {
   const result = readUsableYears([
     summaryRow('Epi_1_Year_2567', 'Epi_1_Year', 2567, {}, '2026-05-01T10:00:00Z'), // legacy = parseable {}
-    summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, validBaseSummary(), '2026-08-01T10:00:00Z'),
+    summaryRow(
+      'Epi_1_Year_2567_all',
+      'Epi_1_Year',
+      2567,
+      validBaseSummary(),
+      '2026-08-01T10:00:00Z',
+    ),
   ]);
-  assert.deepEqual(Array.from(result.tables.Epi_1_Year), [2567], 'the selected _all row is usable, so the FY is usable');
+  assert.deepEqual(
+    Array.from(result.tables.Epi_1_Year),
+    [2567],
+    'the selected _all row is usable, so the FY is usable',
+  );
 });
 
 test('#22.B3 (inverse) an unusable _all row must not fall back to a valid legacy row — precedence decides first', () => {
@@ -223,7 +362,11 @@ test('#22.B3 (inverse) an unusable _all row must not fall back to a valid legacy
     summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, {}, '2026-08-01T10:00:00Z'), // selected row = parseable {}
   ]);
   const years = result.tables.Epi_1_Year || [];
-  assert.equal(years.includes(2567), false, 'once _all is selected it is the only candidate; legacy must not rescue the FY');
+  assert.equal(
+    years.includes(2567),
+    false,
+    'once _all is selected it is the only candidate; legacy must not rescue the FY',
+  );
 });
 
 test('#22.B4 legacy fallback counts as usable when _all is absent', () => {
@@ -235,7 +378,13 @@ test('#22.B4 legacy fallback counts as usable when _all is absent', () => {
 
 test('#22.B5 invalid JSON summaryData does NOT make a year usable', () => {
   const result = readUsableYears([
-    summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, '{not-valid-json', '2026-08-01T10:00:00Z'),
+    summaryRow(
+      'Epi_1_Year_2567_all',
+      'Epi_1_Year',
+      2567,
+      '{not-valid-json',
+      '2026-08-01T10:00:00Z',
+    ),
   ]);
   const years = result.tables.Epi_1_Year || [];
   assert.equal(years.includes(2567), false);
@@ -246,21 +395,29 @@ test('#22.B6 parseable {} does NOT make a year usable', () => {
     summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, {}, '2026-08-01T10:00:00Z'),
   ]);
   const years = result.tables.Epi_1_Year || [];
-  assert.equal(years.includes(2567), false, 'an empty object has none of the required base Comparison fields');
+  assert.equal(
+    years.includes(2567),
+    false,
+    'an empty object has none of the required base Comparison fields',
+  );
 });
 
 test('#22.B7 parseable summaries missing any required base field do NOT make a year usable', () => {
   const cases = [
-    { view2Coverage: 55.5, view2Passed: 5 },              // missing total
-    { total: 10, view2Passed: 5 },                        // missing view2Coverage
-    { total: 10, view2Coverage: 55.5 },                   // missing view2Passed
+    { view2Coverage: 55.5, view2Passed: 5 }, // missing total
+    { total: 10, view2Passed: 5 }, // missing view2Coverage
+    { total: 10, view2Coverage: 55.5 }, // missing view2Passed
   ];
   for (const payload of cases) {
     const result = readUsableYears([
       summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, payload, '2026-08-01T10:00:00Z'),
     ]);
     const years = result.tables.Epi_1_Year || [];
-    assert.equal(years.includes(2567), false, `summary missing a base field must not be usable: ${JSON.stringify(payload)}`);
+    assert.equal(
+      years.includes(2567),
+      false,
+      `summary missing a base field must not be usable: ${JSON.stringify(payload)}`,
+    );
   }
 });
 
@@ -276,7 +433,11 @@ test('#22.B8 non-numeric required base fields do NOT make a year usable (never c
       summaryRow('Epi_1_Year_2567_all', 'Epi_1_Year', 2567, payload, '2026-08-01T10:00:00Z'),
     ]);
     const years = result.tables.Epi_1_Year || [];
-    assert.equal(years.includes(2567), false, `invalid base field must not be usable or zero-coerced: ${JSON.stringify(payload)}`);
+    assert.equal(
+      years.includes(2567),
+      false,
+      `invalid base field must not be usable or zero-coerced: ${JSON.stringify(payload)}`,
+    );
   }
 });
 
@@ -287,8 +448,16 @@ test('#22.B8 non-numeric required base fields do NOT make a year usable (never c
 test('#22.B9 router boundary: getDashboardSummaryYears is reachable as a public action without authentication', () => {
   const { context: c, summaryYearsMarker } = createRouterHarness();
   const parsed = callRouterAction(c, 'getDashboardSummaryYears');
-  assert.equal(parsed.status, 200, 'a public action must not fall through to the 401 authorization gate');
-  assert.deepEqual(parsed.data, summaryYearsMarker, 'the router must dispatch to the summary-years seam and return its aggregate payload');
+  assert.equal(
+    parsed.status,
+    200,
+    'a public action must not fall through to the 401 authorization gate',
+  );
+  assert.deepEqual(
+    parsed.data,
+    summaryYearsMarker,
+    'the router must dispatch to the summary-years seam and return its aggregate payload',
+  );
 });
 
 test('#22.B9 (control) unauthenticated callers still get 401 for a non-public protected action (preservation)', () => {

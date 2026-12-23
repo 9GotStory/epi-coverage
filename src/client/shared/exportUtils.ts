@@ -19,13 +19,13 @@ export function exportToExcel(data: any[], filename: string, sheetName: string =
 
   // Create a new workbook
   const wb = XLSX.utils.book_new();
-  
+
   // Convert JSON to worksheet
   const ws = XLSX.utils.json_to_sheet(data);
-  
+
   // Auto-fit column widths based on header names
   const headers = Object.keys(data[0]);
-  const colWidths = headers.map(header => {
+  const colWidths = headers.map((header) => {
     if (header === 'สถานบริการ') return { wch: 25 }; // Increased width
     if (header === 'CID') return { wch: 18 };
     if (header === 'ชื่อ' || header === 'นามสกุล' || header.includes('ชื่อ-สกุล')) return { wch: 25 };
@@ -34,10 +34,10 @@ export function exportToExcel(data: any[], filename: string, sheetName: string =
     return { wch: 20 };
   });
   ws['!cols'] = colWidths;
-  
+
   // Add worksheet to workbook
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  
+
   // Save the file
   XLSX.writeFileXLSX(wb, `${filename}.xlsx`);
 }
@@ -70,7 +70,7 @@ export function exportToPdf(data: any[], filename: string, title: string) {
 
   // Extract headers from the first object
   const headers = Object.keys(data[0]);
-  
+
   // Create dynamic column styles based on header name
   const columnStyles: { [key: number]: any } = {};
   headers.forEach((header, index) => {
@@ -86,9 +86,9 @@ export function exportToPdf(data: any[], filename: string, title: string) {
       columnStyles[index] = { cellWidth: 'auto' }; // Let the evaluation result take up the rest of the space
     }
   });
-  
+
   // Extract rows
-  const rows = data.map(item => headers.map(header => item[header] || ''));
+  const rows = data.map((item) => headers.map((header) => item[header] || ''));
 
   // Generate Table
   autoTable(doc, {
@@ -108,7 +108,7 @@ export function exportToPdf(data: any[], filename: string, title: string) {
     },
     alternateRowStyles: {
       fillColor: [245, 247, 250], // light zinc
-    }
+    },
   });
 
   // Save PDF

@@ -38,7 +38,11 @@ import type { DashboardSummaryRow } from '../shared/types/dashboardSummary';
 // --- behavior-capturing mocks -------------------------------------------------
 
 /** Captured recharts usage: line-chart datasets, bar-chart datasets, Line dataKeys. */
-const charts = vi.hoisted(() => ({ line: [] as Array<Array<Record<string, unknown>>>, bar: [] as Array<Array<Record<string, unknown>>>, lineKeys: [] as string[] }));
+const charts = vi.hoisted(() => ({
+  line: [] as Array<Array<Record<string, unknown>>>,
+  bar: [] as Array<Array<Record<string, unknown>>>,
+  lineKeys: [] as string[],
+}));
 
 vi.mock('recharts', () => {
   const stub = () => null;
@@ -46,13 +50,36 @@ vi.mock('recharts', () => {
   return {
     __esModule: true,
     ResponsiveContainer: passthrough,
-    LineChart: (props: { data?: Array<Record<string, unknown>> }) => { charts.line.push(props.data ?? []); return null; },
-    BarChart: (props: { data?: Array<Record<string, unknown>> }) => { charts.bar.push(props.data ?? []); return null; },
-    Line: (props: { dataKey?: string | number }) => { charts.lineKeys.push(String(props.dataKey)); return null; },
+    LineChart: (props: { data?: Array<Record<string, unknown>> }) => {
+      charts.line.push(props.data ?? []);
+      return null;
+    },
+    BarChart: (props: { data?: Array<Record<string, unknown>> }) => {
+      charts.bar.push(props.data ?? []);
+      return null;
+    },
+    Line: (props: { dataKey?: string | number }) => {
+      charts.lineKeys.push(String(props.dataKey));
+      return null;
+    },
     // Stubbed recharts exports (current + plausible #24 usage) so the page can compose freely.
-    Bar: stub, XAxis: stub, YAxis: stub, CartesianGrid: stub, Tooltip: stub, Legend: stub,
-    ReferenceLine: stub, ReferenceDot: stub, ComposedChart: stub, AreaChart: stub, Area: stub,
-    Cell: stub, LabelList: stub, PieChart: stub, Pie: stub, ScatterChart: stub, Scatter: stub,
+    Bar: stub,
+    XAxis: stub,
+    YAxis: stub,
+    CartesianGrid: stub,
+    Tooltip: stub,
+    Legend: stub,
+    ReferenceLine: stub,
+    ReferenceDot: stub,
+    ComposedChart: stub,
+    AreaChart: stub,
+    Area: stub,
+    Cell: stub,
+    LabelList: stub,
+    PieChart: stub,
+    Pie: stub,
+    ScatterChart: stub,
+    Scatter: stub,
   };
 });
 
@@ -72,16 +99,27 @@ const currentYear = getCurrentFiscalYear();
 const previousYear = currentYear - 1;
 
 /** Current-contract synthetic summary (all values synthetic). */
-const summary = (fiscalYear: number, s: Partial<DashboardSummaryRow['summaryData']>): DashboardSummaryRow => ({
+const summary = (
+  fiscalYear: number,
+  s: Partial<DashboardSummaryRow['summaryData']>,
+): DashboardSummaryRow => ({
   id: `Epi_1_Year_${fiscalYear}_all`,
   targetTable: 'Epi_1_Year',
   fiscalYear,
   updated_at: '2026-09-01T10:00:00.000Z',
   summaryData: {
-    total: 0, view1Coverage: 0, view1PassedDoses: 0, view1TotalDoses: 0,
-    view1Breakdown: [], view2Breakdown: [], facilityBreakdownV1: [], facilityBreakdownV2: [],
-    view2Coverage: 0, view2Passed: 0,
-    view2ApplicableTotal: 0, view2PendingCount: 0,
+    total: 0,
+    view1Coverage: 0,
+    view1PassedDoses: 0,
+    view1TotalDoses: 0,
+    view1Breakdown: [],
+    view2Breakdown: [],
+    facilityBreakdownV1: [],
+    facilityBreakdownV2: [],
+    view2Coverage: 0,
+    view2Passed: 0,
+    view2ApplicableTotal: 0,
+    view2PendingCount: 0,
     ...s,
   },
 });
@@ -94,8 +132,20 @@ const summary = (fiscalYear: number, s: Partial<DashboardSummaryRow['summaryData
  * cur-year composition = passed 231 / failed 19 / pending 10 (sums to total 260).
  */
 const executiveRows: DashboardSummaryRow[] = [
-  summary(previousYear, { total: 1010, view2ApplicableTotal: 1000, view2Passed: 893, view2PendingCount: 10, view2Coverage: 89.3 }),
-  summary(currentYear, { total: 260, view2ApplicableTotal: 250, view2Passed: 231, view2PendingCount: 10, view2Coverage: 92.4 }),
+  summary(previousYear, {
+    total: 1010,
+    view2ApplicableTotal: 1000,
+    view2Passed: 893,
+    view2PendingCount: 10,
+    view2Coverage: 89.3,
+  }),
+  summary(currentYear, {
+    total: 260,
+    view2ApplicableTotal: 250,
+    view2Passed: 231,
+    view2PendingCount: 10,
+    view2Coverage: 92.4,
+  }),
 ];
 
 interface RenderOptions {
@@ -107,23 +157,31 @@ interface RenderOptions {
 }
 
 async function renderComparison(options: RenderOptions = {}): Promise<string> {
-  const { rows = executiveRows, yearsByTable = { Epi_1_Year: [previousYear, currentYear] }, targetConfig = {} } = options;
+  const {
+    rows = executiveRows,
+    yearsByTable = { Epi_1_Year: [previousYear, currentYear] },
+    targetConfig = {},
+  } = options;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['dashboardSummariesMultiYear', [previousYear, currentYear]], rows);
   client.setQueryData(['dashboardSummaryYears'], yearsByTable);
   client.setQueryData(['targetConfig'], targetConfig);
 
   if (options.errorYears) {
-    await client.fetchQuery({
-      queryKey: ['dashboardSummaryYears'],
-      queryFn: () => Promise.reject(new Error('ไม่สามารถดึงข้อมูลปีงบประมาณที่มีข้อมูลสรุปได้')),
-    }).catch(() => undefined);
+    await client
+      .fetchQuery({
+        queryKey: ['dashboardSummaryYears'],
+        queryFn: () => Promise.reject(new Error('ไม่สามารถดึงข้อมูลปีงบประมาณที่มีข้อมูลสรุปได้')),
+      })
+      .catch(() => undefined);
   }
   if (options.errorSummaries) {
-    await client.fetchQuery({
-      queryKey: ['dashboardSummariesMultiYear', [previousYear, currentYear]],
-      queryFn: () => Promise.reject(new Error('ไม่สามารถดึงข้อมูลสรุปได้')),
-    }).catch(() => undefined);
+    await client
+      .fetchQuery({
+        queryKey: ['dashboardSummariesMultiYear', [previousYear, currentYear]],
+        queryFn: () => Promise.reject(new Error('ไม่สามารถดึงข้อมูลสรุปได้')),
+      })
+      .catch(() => undefined);
   }
 
   return renderToStaticMarkup(
@@ -158,8 +216,8 @@ describe('#24 Q — annual coverage trend', () => {
     expect(data.length).toBe(2);
     expect(String(data[0].name) < String(data[1].name)).toBe(true);
     // Real values present as numbers for both years.
-    expect(String(data.map(d => d.name))).toContain(String(previousYear));
-    expect(String(data.map(d => d.name))).toContain(String(currentYear));
+    expect(String(data.map((d) => d.name))).toContain(String(previousYear));
+    expect(String(data.map((d) => d.name))).toContain(String(currentYear));
     // No fabricated zero point: every point carries a real coverage value.
     for (const entry of data) {
       expect(entry.percentV2 === 0 || entry.percentV2 === '0.00').toBe(false);
@@ -175,15 +233,17 @@ describe('#24 Q — annual coverage trend', () => {
 describe('#24 L/M/N — latest-year KPI area', () => {
   it('shows latest coverage, passed/applicable, and pp delta from the previous selected usable FY', async () => {
     const html = await renderComparison();
-    expect(html).toContain('92.40');            // latest coverage 231/250
-    expect(html).toMatch(/231\s*\/\s*250/);     // passed / applicable
-    expect(html).toContain('+3.10');            // 92.40 - 89.30 in percentage points
-    expect(html).not.toContain('% จากปีก่อน');  // never framed as percent growth
+    expect(html).toContain('92.40'); // latest coverage 231/250
+    expect(html).toMatch(/231\s*\/\s*250/); // passed / applicable
+    expect(html).toContain('+3.10'); // 92.40 - 89.30 in percentage points
+    expect(html).not.toContain('% จากปีก่อน'); // never framed as percent growth
   });
 
   it('shows the FY-specific target gap in pp via the real target convention (all → Q4)', async () => {
-    const html = await renderComparison({ targetConfig: { [`target_view2_q4_${currentYear}`]: 90 } });
-    expect(html).toContain('+2.40');            // 92.40 - 90
+    const html = await renderComparison({
+      targetConfig: { [`target_view2_q4_${currentYear}`]: 90 },
+    });
+    expect(html).toContain('+2.40'); // 92.40 - 90
   });
 
   it('shows ไม่ได้กำหนดเป้าหมาย when the FY has no configured target (never 0)', async () => {
@@ -194,8 +254,20 @@ describe('#24 L/M/N — latest-year KPI area', () => {
   it('treats a real view2Coverage of 0 as a real value — not missing, not no-data', async () => {
     const html = await renderComparison({
       rows: [
-        summary(previousYear, { total: 200, view2ApplicableTotal: 200, view2Passed: 180, view2PendingCount: 0, view2Coverage: 90 }),
-        summary(currentYear, { total: 100, view2ApplicableTotal: 100, view2Passed: 0, view2PendingCount: 0, view2Coverage: 0 }),
+        summary(previousYear, {
+          total: 200,
+          view2ApplicableTotal: 200,
+          view2Passed: 180,
+          view2PendingCount: 0,
+          view2Coverage: 90,
+        }),
+        summary(currentYear, {
+          total: 100,
+          view2ApplicableTotal: 100,
+          view2Passed: 0,
+          view2PendingCount: 0,
+          view2Coverage: 0,
+        }),
       ],
     });
     expect(html).toContain('0.00');
@@ -210,8 +282,22 @@ describe('#24 O/P — legacy degradation and current composition', () => {
     const html = await renderComparison({
       rows: [
         // legacy: no view2ApplicableTotal / view2PendingCount
-        { ...summary(previousYear, { total: 300, view2Passed: 150, view2Coverage: 50, view2ApplicableTotal: undefined, view2PendingCount: undefined }) },
-        summary(currentYear, { total: 260, view2ApplicableTotal: 250, view2Passed: 231, view2PendingCount: 10, view2Coverage: 92.4 }),
+        {
+          ...summary(previousYear, {
+            total: 300,
+            view2Passed: 150,
+            view2Coverage: 50,
+            view2ApplicableTotal: undefined,
+            view2PendingCount: undefined,
+          }),
+        },
+        summary(currentYear, {
+          total: 260,
+          view2ApplicableTotal: 250,
+          view2Passed: 231,
+          view2PendingCount: 10,
+          view2Coverage: 92.4,
+        }),
       ],
     });
     expect(html).toContain('ไม่มีข้อมูลรายละเอียดสำหรับ summary รุ่นนี้');
@@ -223,8 +309,8 @@ describe('#24 O/P — legacy degradation and current composition', () => {
   it('current-contract composition exposes passed/failed/pending as real numbers (231/19/10)', async () => {
     const html = await renderComparison();
     expect(html).toMatch(/[^0-9]231[^0-9]/);
-    expect(html).toMatch(/[^0-9]19[^0-9]/);   // failed = 250 - 231
-    expect(html).toMatch(/[^0-9]10[^0-9]/);   // pending
+    expect(html).toMatch(/[^0-9]19[^0-9]/); // failed = 250 - 231
+    expect(html).toMatch(/[^0-9]10[^0-9]/); // pending
   });
 });
 
@@ -232,7 +318,9 @@ describe('#24 O/P — legacy degradation and current composition', () => {
 
 describe('#24 R/S — detailed table and snapshot semantics', () => {
   it('renders the detailed comparison surface with per-year summary timestamps (ข้อมูลสรุป ณ วันที่ …)', async () => {
-    const html = await renderComparison({ targetConfig: { [`target_view2_q4_${currentYear}`]: 90 } });
+    const html = await renderComparison({
+      targetConfig: { [`target_view2_q4_${currentYear}`]: 90 },
+    });
     expect(html).toContain('ข้อมูลสรุป ณ วันที่');
     expect((html.match(/ข้อมูลสรุป ณ วันที่/g) ?? []).length).toBeGreaterThanOrEqual(2); // one per selected FY
     expect(html).not.toContain('ข้อมูลอัปเดตล่าสุด'); // forbidden upload-freshness wording

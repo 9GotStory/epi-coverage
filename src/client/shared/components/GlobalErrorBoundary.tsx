@@ -1,7 +1,7 @@
-import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
-import { isRouteErrorResponse, useRouteError } from "react-router-dom";
-import { AlertCircle, RefreshCw } from "lucide-react";
-import { Button } from "@/shared/components/ui/button";
+import { ErrorBoundary, type FallbackProps } from 'react-error-boundary';
+import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
+import { AlertCircle, RefreshCw } from 'lucide-react';
+import { Button } from '@/shared/components/ui/button';
 
 function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
   return (
@@ -48,7 +48,7 @@ export function RouteErrorBoundary() {
   const error = useRouteError() as any;
   const message = isRouteErrorResponse(error)
     ? error.statusText
-    : error?.message || "Unknown error";
+    : error?.message || 'Unknown error';
 
   return (
     <div className="flex min-h-[400px] w-full flex-col items-center justify-center p-6 text-center">

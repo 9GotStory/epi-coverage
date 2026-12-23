@@ -5,8 +5,8 @@
 const OPENDATA_CONSTANTS = {
   DATASETS: ['s_epi1', 's_epi2', 's_epi3', 's_epi5', 's_epi_complete'],
   ENDPOINT: 'https://opendata.moph.go.th/api/report_data',
-  PROVINCE: '54',           // แพร่
-  AREACODE_PREFIX: '5406',  // อำเภอสอง
+  PROVINCE: '54', // แพร่
+  AREACODE_PREFIX: '5406', // อำเภอสอง
   LIMIT: 10000,
   CACHE_TTL_SECONDS: 21600, // 6 ชั่วโมง
 };
@@ -15,7 +15,15 @@ const OPENDATA_CONSTANTS = {
  * Issue #15: นิยามคอลัมน์ที่จำเป็นของ `opendata_cache` แหล่งเดียว (authoritative)
  * syncOpenData / setupDatabase / getCachedOpenData ต้องใช้นิยามนี้ ห้ามสร้างรายการซ้ำ
  */
-const OPENDATA_CACHE_COLUMNS = ['sync_id', 'table_name', 'fiscal_year', 'hospcode', 'areacode', 'raw_json', 'updated_at'];
+const OPENDATA_CACHE_COLUMNS = [
+  'sync_id',
+  'table_name',
+  'fiscal_year',
+  'hospcode',
+  'areacode',
+  'raw_json',
+  'updated_at',
+];
 
 /**
  * Issue #37: bounded transient-retry policy for one dataset/FY pair.
@@ -27,9 +35,9 @@ const OPENDATA_CACHE_COLUMNS = ['sync_id', 'table_name', 'fiscal_year', 'hospcod
  * Backoff sleeps happen AFTER a failed attempt and never after the final one.
  */
 const OPENDATA_TRANSIENT_RETRY = {
-  IS_TRANSIENT: status => status === 429 || (status >= 500 && status <= 599),
-  MAX_ATTEMPTS: 3,                    // bounded: at most 3 attempts per dataset/FY pair
-  BACKOFF_MS: { 1: 5000, 2: 10000 },  // after failed attempt 1 → ~5s, after failed attempt 2 → ~10s
+  IS_TRANSIENT: (status) => status === 429 || (status >= 500 && status <= 599),
+  MAX_ATTEMPTS: 3, // bounded: at most 3 attempts per dataset/FY pair
+  BACKOFF_MS: { 1: 5000, 2: 10000 }, // after failed attempt 1 → ~5s, after failed attempt 2 → ~10s
 };
 
 /**
@@ -49,9 +57,12 @@ const OPENDATA_CACHE_READ_COLUMNS = ['table_name', 'fiscal_year', 'hospcode', 'r
  */
 function inspectOpenDataCacheHeaders(sheet) {
   const lastColumn = sheet.getLastColumn();
-  const headers = lastColumn > 0 ? sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(String) : [];
-  const duplicates = OPENDATA_CACHE_COLUMNS.filter(column => headers.filter(header => header === column).length > 1);
-  const missing = OPENDATA_CACHE_COLUMNS.filter(column => !headers.includes(column));
+  const headers =
+    lastColumn > 0 ? sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(String) : [];
+  const duplicates = OPENDATA_CACHE_COLUMNS.filter(
+    (column) => headers.filter((header) => header === column).length > 1,
+  );
+  const missing = OPENDATA_CACHE_COLUMNS.filter((column) => !headers.includes(column));
   const columns = {};
   for (const column of OPENDATA_CACHE_COLUMNS) {
     const index = headers.indexOf(column);
@@ -70,7 +81,10 @@ function inspectOpenDataCacheHeaders(sheet) {
 function ensureOpenDataCacheSchema(sheet) {
   const inspection = inspectOpenDataCacheHeaders(sheet);
   if (inspection.duplicates.length > 0) {
-    return { ok: false, error: 'opendata_cache duplicate required columns: ' + inspection.duplicates.join(', ') };
+    return {
+      ok: false,
+      error: 'opendata_cache duplicate required columns: ' + inspection.duplicates.join(', '),
+    };
   }
   if (inspection.missing.length > 0) {
     const startColumn = inspection.headerWidth + 1;
@@ -110,7 +124,8 @@ function supportedOpenDataYears() {
 function classifyOpenDataResponse(response) {
   const status = response.getResponseCode();
   const contentType = String((response.getHeaders && response.getHeaders()['Content-Type']) || '');
-  const diagnostic = `opendata_upstream status=${status} content-type=${contentType || 'unknown'}`.slice(0, 200);
+  const diagnostic =
+    `opendata_upstream status=${status} content-type=${contentType || 'unknown'}`.slice(0, 200);
   if (status < 200 || status >= 300) {
     return { category: 'http_error', diagnostic };
   }
@@ -120,7 +135,8 @@ function classifyOpenDataResponse(response) {
     parsed = JSON.parse(content);
   } catch (e) {
     const trimmed = String(content || '').trim();
-    const category = trimmed.startsWith('{') || trimmed.startsWith('[') ? 'malformed_json' : 'non_json';
+    const category =
+      trimmed.startsWith('{') || trimmed.startsWith('[') ? 'malformed_json' : 'non_json';
     return { category, diagnostic };
   }
   if (parsed && typeof parsed === 'object' && parsed.error != null) {
@@ -141,7 +157,10 @@ function validateOpenDataRequest(payload) {
     return { valid: false, error: 'Invalid getOpenData payload.' };
   }
   if (!OPENDATA_CONSTANTS.DATASETS.includes(payload.tableName)) {
-    return { valid: false, error: 'Unsupported OpenData dataset: ' + String(payload.tableName).slice(0, 50) };
+    return {
+      valid: false,
+      error: 'Unsupported OpenData dataset: ' + String(payload.tableName).slice(0, 50),
+    };
   }
   const year = String(payload.year == null ? '' : payload.year);
   if (!/^\d{4}$/.test(year)) {
@@ -161,7 +180,15 @@ function validateOpenDataRequest(payload) {
  */
 function fetchOpenDataProxy(payload) {
   // 1. สร้าง Cache Key จาก Payload (ใช้ v2 เพื่อล้าง Cache เดิมที่ติด Error)
-  const cacheKey = "opendata_v3_" + payload.tableName + "_" + payload.year + "_" + payload.province + "_" + (payload.amp || "all");
+  const cacheKey =
+    'opendata_v3_' +
+    payload.tableName +
+    '_' +
+    payload.year +
+    '_' +
+    payload.province +
+    '_' +
+    (payload.amp || 'all');
   const cache = CacheService.getScriptCache();
   const cachedData = cache.get(cacheKey);
 
@@ -173,13 +200,13 @@ function fetchOpenDataProxy(payload) {
   // 3. ถ้าไม่มีใน Cache ให้ยิง API ไปขอกระทรวง
   try {
     // ตาม Spec HDC ต้องแนบ type: "json" ไปด้วยเสมอ
-    const requestPayload = { ...payload, type: "json", limit: OPENDATA_CONSTANTS.LIMIT };
+    const requestPayload = { ...payload, type: 'json', limit: OPENDATA_CONSTANTS.LIMIT };
 
     const options = {
-      method: "POST",
-      contentType: "application/json",
+      method: 'POST',
+      contentType: 'application/json',
       payload: JSON.stringify(requestPayload),
-      muteHttpExceptions: true
+      muteHttpExceptions: true,
     };
 
     const response = UrlFetchApp.fetch(OPENDATA_CONSTANTS.ENDPOINT, options);
@@ -187,7 +214,10 @@ function fetchOpenDataProxy(payload) {
     if (result.category !== 'success') {
       // ความล้มเหลวที่จัดประเภทแล้ว: ส่งกลับซอง error แบบปลอดภัย ไม่แคช ไม่โยน SyntaxError ดิบ
       console.error('OpenData upstream failure:', result.diagnostic);
-      return { error: 'OpenData upstream ' + result.category + (result.error ? ': ' + result.error : ''), diagnostic: result.diagnostic };
+      return {
+        error: 'OpenData upstream ' + result.category + (result.error ? ': ' + result.error : ''),
+        diagnostic: result.diagnostic,
+      };
     }
 
     // 4. เก็บลง Cache เฉพาะกรณีที่ดึงสำเร็จ และ body ไม่ได้ประกาศ statusCode 400/404
@@ -197,14 +227,14 @@ function fetchOpenDataProxy(payload) {
       try {
         cache.put(cacheKey, JSON.stringify(result.response), OPENDATA_CONSTANTS.CACHE_TTL_SECONDS);
       } catch (e) {
-        console.error("Failed to cache OpenData:", e);
+        console.error('Failed to cache OpenData:', e);
       }
     }
 
     return result.response;
   } catch (error) {
-    console.error("OpenData Fetch Error: ", error);
-    return { error: "Failed to fetch OpenData: " + String(error).slice(0, 200) };
+    console.error('OpenData Fetch Error: ', error);
+    return { error: 'Failed to fetch OpenData: ' + String(error).slice(0, 200) };
   }
 }
 
@@ -228,7 +258,8 @@ const OPENDATA_SYNC_LOCK_TIMEOUT_MS = 30000;
  */
 function openDataCellParity(intended, observed) {
   if (typeof intended === 'string') return observed === intended;
-  if (intended instanceof Date) return observed instanceof Date && observed.getTime() === intended.getTime();
+  if (intended instanceof Date)
+    return observed instanceof Date && observed.getTime() === intended.getTime();
   if (typeof intended === 'number' && Number.isFinite(intended)) {
     return observed === intended || observed === String(intended);
   }
@@ -253,7 +284,11 @@ function syncOpenData(invocationSource) {
   // 1. Bounded lock BEFORE any schema/inventory/upstream/cache work (Issue #16)
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(OPENDATA_SYNC_LOCK_TIMEOUT_MS)) {
-    return { success: false, status: 'sync_busy', error: 'OpenData sync lock busy; no sync work performed.' };
+    return {
+      success: false,
+      status: 'sync_busy',
+      error: 'OpenData sync lock busy; no sync work performed.',
+    };
   }
   try {
     const ss = getSpreadsheet();
@@ -261,7 +296,7 @@ function syncOpenData(invocationSource) {
     if (!sheet) {
       sheet = ss.insertSheet('opendata_cache');
       ensureOpenDataCacheSchema(sheet);
-      sheet.getRange(1, 1, 1, OPENDATA_CACHE_COLUMNS.length).setFontWeight("bold");
+      sheet.getRange(1, 1, 1, OPENDATA_CACHE_COLUMNS.length).setFontWeight('bold');
       sheet.setFrozenRows(1);
     }
 
@@ -287,11 +322,14 @@ function syncOpenData(invocationSource) {
 
     // Inventory by header names — never row[1]/row[2] positional assumptions
     const oldManagedRowCount = sheet.getLastRow() > 1 ? sheet.getLastRow() - 1 : 0;
-    const oldRows = oldManagedRowCount > 0
-      ? sheet.getRange(2, 1, oldManagedRowCount, width).getValues() : [];
+    const oldRows =
+      oldManagedRowCount > 0 ? sheet.getRange(2, 1, oldManagedRowCount, width).getValues() : [];
 
     let finalRows = [];
-    let successfulPairs = 0, failedPairs = 0, freshRows = 0, retainedRows = 0;
+    let successfulPairs = 0,
+      failedPairs = 0,
+      freshRows = 0,
+      retainedRows = 0;
     const failedPairIds = [];
     const failedPairDetails = []; // Issue #35: bounded per-pair failure diagnostics (category + diagnostic only)
 
@@ -303,8 +341,10 @@ function syncOpenData(invocationSource) {
       // GAS-VERIFY-02: identifier columns are text contracts (docs/schema.md) —
       // never assume upstream hospcode/areacode arrive as strings; store their
       // exact text form so leading zeros survive and read-back parity is exact.
-      row[col.hospcode] = source.hospcode == null || source.hospcode === '' ? '' : String(source.hospcode);
-      row[col.areacode] = source.areacode == null || source.areacode === '' ? '' : String(source.areacode);
+      row[col.hospcode] =
+        source.hospcode == null || source.hospcode === '' ? '' : String(source.hospcode);
+      row[col.areacode] =
+        source.areacode == null || source.areacode === '' ? '' : String(source.areacode);
       row[col.raw_json] = JSON.stringify(source);
       row[col.updated_at] = updatedAt;
       return row;
@@ -322,23 +362,36 @@ function syncOpenData(invocationSource) {
           let response = null;
           try {
             response = UrlFetchApp.fetch(OPENDATA_CONSTANTS.ENDPOINT, {
-              method: "POST",
-              contentType: "application/json",
-              payload: JSON.stringify({ tableName: tableName, year: year, province: OPENDATA_CONSTANTS.PROVINCE, type: "json", limit: OPENDATA_CONSTANTS.LIMIT }),
-              muteHttpExceptions: true
+              method: 'POST',
+              contentType: 'application/json',
+              payload: JSON.stringify({
+                tableName: tableName,
+                year: year,
+                province: OPENDATA_CONSTANTS.PROVINCE,
+                type: 'json',
+                limit: OPENDATA_CONSTANTS.LIMIT,
+              }),
+              muteHttpExceptions: true,
             });
             outcome = classifyOpenDataResponse(response);
           } catch (e) {
             outcome = { category: 'http_error', diagnostic: 'request_failed' };
             break; // fetch/classify exceptions remain single-attempt final failures (#37)
           }
-          if (!OPENDATA_TRANSIENT_RETRY.IS_TRANSIENT(response.getResponseCode()) || attempt >= OPENDATA_TRANSIENT_RETRY.MAX_ATTEMPTS) break;
+          if (
+            !OPENDATA_TRANSIENT_RETRY.IS_TRANSIENT(response.getResponseCode()) ||
+            attempt >= OPENDATA_TRANSIENT_RETRY.MAX_ATTEMPTS
+          )
+            break;
           Utilities.sleep(OPENDATA_TRANSIENT_RETRY.BACKOFF_MS[attempt]); // bounded backoff, never after the final attempt
         }
 
         if (outcome.category === 'success') {
           successfulPairs++;
-          const filtered = (outcome.data || []).filter(row => row.areacode && String(row.areacode).startsWith(OPENDATA_CONSTANTS.AREACODE_PREFIX));
+          const filtered = (outcome.data || []).filter(
+            (row) =>
+              row.areacode && String(row.areacode).startsWith(OPENDATA_CONSTANTS.AREACODE_PREFIX),
+          );
           for (const source of filtered) finalRows.push(buildFreshRow(tableName, year, source));
           freshRows += filtered.length; // valid zero-row response still counts as a successful pair
         } else {
@@ -346,9 +399,16 @@ function syncOpenData(invocationSource) {
           failedPairIds.push(tableName + ':' + year); // compact sanitized identifier only
           // Issue #35: retain the classifier's sanitized metadata per failed pair —
           // category + bounded diagnostic only; never raw bodies or exception text
-          failedPairDetails.push({ pair: tableName + ':' + year, category: outcome.category, diagnostic: outcome.diagnostic });
+          failedPairDetails.push({
+            pair: tableName + ':' + year,
+            category: outcome.category,
+            diagnostic: outcome.diagnostic,
+          });
           for (const row of oldRows) {
-            if (String(row[col.table_name]) === tableName && String(row[col.fiscal_year]) === String(year)) {
+            if (
+              String(row[col.table_name]) === tableName &&
+              String(row[col.fiscal_year]) === String(year)
+            ) {
               finalRows.push([...row]); // retained history stays byte-identical (no fabricated metadata)
               retainedRows++;
             }
@@ -364,7 +424,12 @@ function syncOpenData(invocationSource) {
     }
 
     // 4. Truthful upstream status from pair outcomes — never from finalRows.length
-    const status = failedPairs === 0 ? 'success' : (successfulPairs === 0 ? 'upstream_failure' : 'partial_success');
+    const status =
+      failedPairs === 0
+        ? 'success'
+        : successfulPairs === 0
+          ? 'upstream_failure'
+          : 'partial_success';
 
     // 5. One padded rectangular replacement (no clear-before-write, no separate tail write)
     // P2-1: commit-phase exceptions (format/write/flush/verification read) must not escape
@@ -378,11 +443,11 @@ function syncOpenData(invocationSource) {
     // Auth.js and the HDC import path already apply to identifier columns.
     const newRowCount = finalRows.length;
     const replacementHeight = Math.max(oldManagedRowCount, newRowCount);
-    let commitState = 'verified';   // mismatch path: 'uncertain'
-    let commitFailure = null;       // thrown path: 'commit_failure' | 'commit_uncertain'
+    let commitState = 'verified'; // mismatch path: 'uncertain'
+    let commitFailure = null; // thrown path: 'commit_failure' | 'commit_uncertain'
     let prewriteFormatApplied = false; // GAS-VERIFY-02/04: text formatting COMPLETED before a later commit failure
     if (replacementHeight > 0) {
-      const matrix = finalRows.map(row => row.slice(0, width));
+      const matrix = finalRows.map((row) => row.slice(0, width));
       while (matrix.length < replacementHeight) matrix.push(Array(width).fill(''));
       let writeAttempted = false; // GAS-VERIFY-04: true only once setValues has been INVOKED
       try {
@@ -402,8 +467,13 @@ function syncOpenData(invocationSource) {
         // value — representation tolerance exists only where legacy content
         // genuinely permits it.
         const readBack = target.getValues();
-        const verified = readBack.length === matrix.length && readBack.every((row, i) =>
-          row.length === matrix[i].length && row.every((cell, j) => openDataCellParity(matrix[i][j], cell)));
+        const verified =
+          readBack.length === matrix.length &&
+          readBack.every(
+            (row, i) =>
+              row.length === matrix[i].length &&
+              row.every((cell, j) => openDataCellParity(matrix[i][j], cell)),
+          );
         if (!verified) commitState = 'uncertain';
       } catch (e) {
         // GAS-VERIFY-04 honest commit-state windows (single attempt, no rollback, no retry):
@@ -420,41 +490,72 @@ function syncOpenData(invocationSource) {
     }
 
     // 7. One compact sanitized audit summary (semantic keys; per-pair classifier diagnostics; no raw bodies)
-    const finalStatus = commitFailure || (commitState === 'uncertain' ? 'commit_uncertain' : status);
+    const finalStatus =
+      commitFailure || (commitState === 'uncertain' ? 'commit_uncertain' : status);
     // GAS-VERIFY-04: the audit commit flag is derived from finalStatus so every window maps
     // exactly — commit_failure → "failed"; commit_uncertain (thrown write/flush/read OR a
     // genuine read-back mismatch) → "uncertain"; anything else → "verified". The forbidden
     // combination (status commit_uncertain with commit "verified") is unreachable.
-    const commitFlag = finalStatus === 'commit_failure' ? 'failed'
-      : finalStatus === 'commit_uncertain' ? 'uncertain' : 'verified';
+    const commitFlag =
+      finalStatus === 'commit_failure'
+        ? 'failed'
+        : finalStatus === 'commit_uncertain'
+          ? 'uncertain'
+          : 'verified';
     // Issue #37: invocation-source observability — sanitized metadata derived
     // from the backend entry path only (see auditSource above); never from
     // request bodies, query params, or client-supplied values.
     const summary = JSON.stringify({
       status: finalStatus,
-      success: successfulPairs, failed: failedPairs,
-      fresh: freshRows, retained: retainedRows,
-      failed_pairs: failedPairIds, failed_details: failedPairDetails, commit: commitFlag,
+      success: successfulPairs,
+      failed: failedPairs,
+      fresh: freshRows,
+      retained: retainedRows,
+      failed_pairs: failedPairIds,
+      failed_details: failedPairDetails,
+      commit: commitFlag,
       // GAS-VERIFY-02/04: disclosure that the pre-write text formatting COMPLETED
       // before a commit that did not verify — the rectangle's cell formats were
       // switched to '@' even when values were not (or may not have been) written.
       // Absent when the format call itself threw: completion is not established
       // (and partial format application is not ruled out either).
-      ...(prewriteFormatApplied && commitFlag !== 'verified' ? { prewrite_format_applied: true } : {}),
-      source: auditSource
+      ...(prewriteFormatApplied && commitFlag !== 'verified'
+        ? { prewrite_format_applied: true }
+        : {}),
+      source: auditSource,
     });
-    try { logAction('SYSTEM', 'Cron', 'sync_opendata', summary); } catch (e) { /* audit failure must not undo the committed cache or mask the intended result */ }
+    try {
+      logAction('SYSTEM', 'Cron', 'sync_opendata', summary);
+    } catch (e) {
+      /* audit failure must not undo the committed cache or mask the intended result */
+    }
 
     if (finalStatus === 'commit_failure' || finalStatus === 'commit_uncertain') {
-      return { success: false, status: finalStatus,
-        error: finalStatus === 'commit_failure'
-          ? 'OpenData cache commit failed.'
-          : 'OpenData cache commit verification uncertain.',
-        count: newRowCount, fresh_rows: freshRows, retained_rows: retainedRows,
-        successful_pairs: successfulPairs, failed_pairs: failedPairs, syncedAt: updatedAt };
+      return {
+        success: false,
+        status: finalStatus,
+        error:
+          finalStatus === 'commit_failure'
+            ? 'OpenData cache commit failed.'
+            : 'OpenData cache commit verification uncertain.',
+        count: newRowCount,
+        fresh_rows: freshRows,
+        retained_rows: retainedRows,
+        successful_pairs: successfulPairs,
+        failed_pairs: failedPairs,
+        syncedAt: updatedAt,
+      };
     }
-    return { success: true, status: status, count: newRowCount, fresh_rows: freshRows, retained_rows: retainedRows,
-      successful_pairs: successfulPairs, failed_pairs: failedPairs, syncedAt: updatedAt };
+    return {
+      success: true,
+      status: status,
+      count: newRowCount,
+      fresh_rows: freshRows,
+      retained_rows: retainedRows,
+      successful_pairs: successfulPairs,
+      failed_pairs: failedPairs,
+      syncedAt: updatedAt,
+    };
   } finally {
     lock.releaseLock(); // exactly once, on success and on every failure path
   }
@@ -474,12 +575,17 @@ function getCachedOpenData(tableName, year, hospcode = 'all') {
   // Issue #15: อ่านผ่านชื่อหัวคอลัมน์เท่านั้น — สคีมาซ้ำ/ขาดคอลัมน์ที่ใช้อ่านต้อง fail closed
   // (ห้ามเปลี่ยนสคีมาไม่ถูกต้องให้กลายเป็นผลลัพธ์ว่างที่สำเร็จโดยเงียบ ๆ)
   const inspection = inspectOpenDataCacheHeaders(sheet);
-  const duplicatedReadColumns = OPENDATA_CACHE_READ_COLUMNS.filter(column => inspection.duplicates.includes(column));
-  const missingReadColumns = OPENDATA_CACHE_READ_COLUMNS.filter(column => !(column in inspection.columns));
+  const duplicatedReadColumns = OPENDATA_CACHE_READ_COLUMNS.filter((column) =>
+    inspection.duplicates.includes(column),
+  );
+  const missingReadColumns = OPENDATA_CACHE_READ_COLUMNS.filter(
+    (column) => !(column in inspection.columns),
+  );
   if (duplicatedReadColumns.length > 0 || missingReadColumns.length > 0) {
-    const problem = duplicatedReadColumns.length > 0
-      ? 'duplicate columns: ' + duplicatedReadColumns.join(', ')
-      : 'missing columns: ' + missingReadColumns.join(', ');
+    const problem =
+      duplicatedReadColumns.length > 0
+        ? 'duplicate columns: ' + duplicatedReadColumns.join(', ')
+        : 'missing columns: ' + missingReadColumns.join(', ');
     return { statusCode: 500, error: 'opendata_cache schema invalid (' + problem + ')' };
   }
   const tableIdx = inspection.columns.table_name;
@@ -495,7 +601,7 @@ function getCachedOpenData(tableName, year, hospcode = 'all') {
       if (hospcode === 'all' || String(row[hospIdx]) === String(hospcode)) {
         try {
           records.push(JSON.parse(row[jsonIdx]));
-        } catch(e) {}
+        } catch (e) {}
       }
     }
   }
@@ -515,13 +621,9 @@ function setupOpenDataTrigger() {
       ScriptApp.deleteTrigger(trigger);
     }
   }
-  
+
   // สร้าง Trigger ใหม่ ตอนตี 2
-  ScriptApp.newTrigger('syncOpenData')
-    .timeBased()
-    .everyDays(1)
-    .atHour(2)
-    .create();
-    
-  return { success: true, message: "Trigger setup complete" };
+  ScriptApp.newTrigger('syncOpenData').timeBased().everyDays(1).atHour(2).create();
+
+  return { success: true, message: 'Trigger setup complete' };
 }

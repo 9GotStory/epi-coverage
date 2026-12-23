@@ -1,5 +1,12 @@
 import {
-  Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
 import { formatDateTimeStr } from '../../shared/utils/dateUtils';
 import type { AnnualComparisonAgeGroup, AnnualComparisonPoint, ComparisonView } from './model';
@@ -61,22 +68,22 @@ function ViewAnnualChart({
   points: AnnualComparisonPoint[];
   view: ComparisonView;
 }) {
-  const title = view === 1
-    ? 'มุมมองที่ 1 (รายชนิดวัคซีน)'
-    : 'มุมมองที่ 2 (Fully Immunized)';
-  const description = view === 1
-    ? 'ความครอบคลุมรายโดสวัคซีน'
-    : 'ความครอบคลุมเด็กที่ผ่านเกณฑ์ Fully Immunized';
-  const chartData: AnnualChartDatum[] = points.map(point => ({
+  const title = view === 1 ? 'มุมมองที่ 1 (รายชนิดวัคซีน)' : 'มุมมองที่ 2 (Fully Immunized)';
+  const description =
+    view === 1 ? 'ความครอบคลุมรายโดสวัคซีน' : 'ความครอบคลุมเด็กที่ผ่านเกณฑ์ Fully Immunized';
+  const chartData: AnnualChartDatum[] = points.map((point) => ({
     fiscalYear: String(point.fiscalYear),
     coverage: point.coverage,
     target: point.target,
   }));
-  const comparableYears = points.filter(point => point.coverage !== null);
+  const comparableYears = points.filter((point) => point.coverage !== null);
   const barColor = view === 1 ? '#0066cc' : '#059669';
 
   return (
-    <section className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4" aria-label={title}>
+    <section
+      className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50/60 p-4"
+      aria-label={title}
+    >
       <div className="mb-3">
         <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
         <p className="mt-1 text-xs text-zinc-500">{description}</p>
@@ -91,17 +98,24 @@ function ViewAnnualChart({
           <div
             className="h-56 w-full min-w-0"
             role="img"
-            aria-label={`${description} เปรียบเทียบปีงบประมาณ ${points.map(point => point.fiscalYear).join(', ')} โดยแสดงเปอร์เซ็นต์จริงและเป้าหมายรายปี`}
+            aria-label={`${description} เปรียบเทียบปีงบประมาณ ${points.map((point) => point.fiscalYear).join(', ')} โดยแสดงเปอร์เซ็นต์จริงและเป้าหมายรายปี`}
           >
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart
-                data={chartData}
-                margin={{ top: 15, right: 15, bottom: 5, left: -15 }}
-              >
+              <ComposedChart data={chartData} margin={{ top: 15, right: 15, bottom: 5, left: -15 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e4e4e7" />
                 <XAxis dataKey="fiscalYear" tickLine={false} axisLine={false} />
-                <YAxis domain={[0, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} />
-                <Tooltip formatter={(value, name) => [typeof value === 'number' ? percentage(value) : '—', String(name)]} />
+                <YAxis
+                  domain={[0, 100]}
+                  tickFormatter={(value) => `${value}%`}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <Tooltip
+                  formatter={(value, name) => [
+                    typeof value === 'number' ? percentage(value) : '—',
+                    String(name),
+                  ]}
+                />
                 <Bar
                   dataKey="coverage"
                   name="ความครอบคลุม"
@@ -132,7 +146,7 @@ function ViewAnnualChart({
           )}
 
           <div role="list" className="space-y-2">
-            {points.map(point => {
+            {points.map((point) => {
               const delta = deltaDescription(point);
               return (
                 <div
@@ -141,9 +155,7 @@ function ViewAnnualChart({
                   className="rounded-lg border border-zinc-100 bg-white p-3"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-1">
-                    <strong className="text-xs text-zinc-900">
-                      ปีงบประมาณ {point.fiscalYear}
-                    </strong>
+                    <strong className="text-xs text-zinc-900">ปีงบประมาณ {point.fiscalYear}</strong>
                     <span className="text-xs font-medium text-zinc-800">
                       {pointDescription(point, view)}
                     </span>

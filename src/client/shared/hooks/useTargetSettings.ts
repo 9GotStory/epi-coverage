@@ -65,13 +65,22 @@ interface UseTargetSettingsResult {
   config: ConfigMap;
   isLoading: boolean;
   isError: boolean;
-  getTarget: (quarter: number | 'all', view?: 1 | 2, vaccineKey?: string, fiscalYear?: number) => number | undefined;
+  getTarget: (
+    quarter: number | 'all',
+    view?: 1 | 2,
+    vaccineKey?: string,
+    fiscalYear?: number,
+  ) => number | undefined;
 }
 
 // ลบ DEFAULT_CONFIG ออกเพื่อบังคับให้อ่านจากระบบเท่านั้น
 
 export function useTargetSettings(): UseTargetSettingsResult {
-  const { data: configData, isLoading, isError } = useQuery<ConfigMap>({
+  const {
+    data: configData,
+    isLoading,
+    isError,
+  } = useQuery<ConfigMap>({
     queryKey: ['targetConfig'],
     queryFn: async () => {
       const res = await fetchApi('getTargetConfig');
@@ -85,9 +94,14 @@ export function useTargetSettings(): UseTargetSettingsResult {
   const config = configData || {};
 
   const getTarget = useCallback(
-    (quarter: number | 'all', view?: 1 | 2, vaccineKey?: string, fiscalYear?: number): number | undefined =>
+    (
+      quarter: number | 'all',
+      view?: 1 | 2,
+      vaccineKey?: string,
+      fiscalYear?: number,
+    ): number | undefined =>
       resolveTargetValue(configData || {}, quarter, view, vaccineKey, fiscalYear),
-    [configData]
+    [configData],
   );
 
   return { config, isLoading, isError, getTarget };

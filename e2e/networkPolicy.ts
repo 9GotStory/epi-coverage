@@ -1,8 +1,5 @@
 export type E2ENetworkDecision =
-  | 'allow-loopback'
-  | 'allow-non-network'
-  | 'stub-gsi-client'
-  | 'block-external';
+  'allow-loopback' | 'allow-non-network' | 'stub-gsi-client' | 'block-external';
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const ALLOWED_NON_NETWORK_PROTOCOLS = new Set(['data:', 'blob:', 'about:']);

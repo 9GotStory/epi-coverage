@@ -16,9 +16,9 @@ function ensureSummarySheet() {
   let sheet = ss.getSheetByName(DASHBOARD_SUMMARY_SHEET);
   if (!sheet) {
     sheet = ss.insertSheet(DASHBOARD_SUMMARY_SHEET);
-    sheet.getRange(1, 1, 1, 5).setValues([
-      ['id', 'targetTable', 'fiscalYear', 'summaryData', 'updated_at']
-    ]);
+    sheet
+      .getRange(1, 1, 1, 5)
+      .setValues([['id', 'targetTable', 'fiscalYear', 'summaryData', 'updated_at']]);
     sheet.getRange(1, 1, 1, 5).setFontWeight('bold');
     sheet.setFrozenRows(1);
   }
@@ -110,7 +110,7 @@ function toSummaryEntry_(row) {
       targetTable: row[1],
       fiscalYear: row[2],
       summaryData: JSON.parse(row[3]),
-      updated_at: row[4]
+      updated_at: row[4],
     };
   } catch (e) {
     return null; // Ignore invalid JSON strings
@@ -131,7 +131,7 @@ function withoutFacilityBreakdown_(result) {
       delete summaryData.facilityBreakdownV1;
       delete summaryData.facilityBreakdownV2;
       return Object.assign({}, entry, { summaryData: summaryData });
-    })
+    }),
   });
 }
 
@@ -191,7 +191,7 @@ function getDashboardSummariesMultiYear(fiscalYears) {
     // รองรับทั้ง Array และ string ที่คั่นด้วย comma
     let years = fiscalYears;
     if (typeof fiscalYears === 'string') {
-      years = fiscalYears.split(',').map(y => y.trim());
+      years = fiscalYears.split(',').map((y) => y.trim());
     }
     if (!Array.isArray(years) || years.length === 0) {
       return { success: false, error: 'fiscalYears must be a non-empty array' };
@@ -268,7 +268,9 @@ function getDashboardSummaryYears() {
 function deleteDashboardSummaries(targetTable, fiscalYear) {
   const sheet = getSpreadsheet().getSheetByName(DASHBOARD_SUMMARY_SHEET);
   if (!sheet) return 0;
-  const ids = ['all', 1, 2, 3, 4].map(q => `${targetTable}_${fiscalYear}_${q}`).concat(`${targetTable}_${fiscalYear}`);
+  const ids = ['all', 1, 2, 3, 4]
+    .map((q) => `${targetTable}_${fiscalYear}_${q}`)
+    .concat(`${targetTable}_${fiscalYear}`);
   const data = sheet.getDataRange().getValues();
   let removed = 0;
   for (let i = data.length - 1; i >= 1; i--) {

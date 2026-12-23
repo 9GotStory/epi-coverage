@@ -15,12 +15,24 @@ import { YearComparison } from '../pages/YearComparison';
 
 // Lazy loading components
 const AppRoot = lazy(() => import('../App'));
-const LoginScreen = lazy(() => import('../features/auth/components/LoginScreen').then(m => ({ default: m.LoginScreen })));
-const PendingScreen = lazy(() => import('../features/auth/components/PendingScreen').then(m => ({ default: m.PendingScreen })));
-const FirstTimeSetup = lazy(() => import('../features/auth/components/FirstTimeSetup').then(m => ({ default: m.FirstTimeSetup })));
+const LoginScreen = lazy(() =>
+  import('../features/auth/components/LoginScreen').then((m) => ({ default: m.LoginScreen })),
+);
+const PendingScreen = lazy(() =>
+  import('../features/auth/components/PendingScreen').then((m) => ({ default: m.PendingScreen })),
+);
+const FirstTimeSetup = lazy(() =>
+  import('../features/auth/components/FirstTimeSetup').then((m) => ({ default: m.FirstTimeSetup })),
+);
 
 const SuspenseWrapper = ({ children }: { children: React.ReactNode }) => (
-  <Suspense fallback={<div className="flex h-screen items-center justify-center text-primary"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>}>
+  <Suspense
+    fallback={
+      <div className="flex h-screen items-center justify-center text-primary">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    }
+  >
     {children}
   </Suspense>
 );
@@ -32,31 +44,47 @@ export const router = createBrowserRouter([
     children: [
       {
         path: '/login',
-        element: <SuspenseWrapper><LoginScreen /></SuspenseWrapper>
+        element: (
+          <SuspenseWrapper>
+            <LoginScreen />
+          </SuspenseWrapper>
+        ),
       },
       {
         path: '/pending',
-        element: <SuspenseWrapper><PendingScreen /></SuspenseWrapper>
+        element: (
+          <SuspenseWrapper>
+            <PendingScreen />
+          </SuspenseWrapper>
+        ),
       },
       {
         path: '/setup',
-        element: <SuspenseWrapper><FirstTimeSetup /></SuspenseWrapper>
+        element: (
+          <SuspenseWrapper>
+            <FirstTimeSetup />
+          </SuspenseWrapper>
+        ),
       },
       {
         path: '/',
-        element: <SuspenseWrapper><AppRoot /></SuspenseWrapper>,
+        element: (
+          <SuspenseWrapper>
+            <AppRoot />
+          </SuspenseWrapper>
+        ),
         errorElement: <RouteErrorBoundary />,
         children: [
           {
             path: '',
-            element: <Navigate to="/dashboard" replace />
+            element: <Navigate to="/dashboard" replace />,
           },
           {
             element: <AppLayout />,
             children: [
               {
                 path: 'dashboard',
-                element: <Dashboard />
+                element: <Dashboard />,
               },
               {
                 element: <ProtectedRoute />,
@@ -66,50 +94,50 @@ export const router = createBrowserRouter([
                     children: [
                       {
                         path: 'dashboard/epi-1yr',
-                        element: <EpiDashboard />
+                        element: <EpiDashboard />,
                       },
                       {
                         path: 'dashboard/epi-2yr',
-                        element: <EpiDashboard2Yr />
+                        element: <EpiDashboard2Yr />,
                       },
                       {
                         path: 'dashboard/epi-3yr',
-                        element: <EpiDashboard3Yr />
+                        element: <EpiDashboard3Yr />,
                       },
                       {
                         path: 'dashboard/epi-5yr',
-                        element: <EpiDashboard5Yr />
+                        element: <EpiDashboard5Yr />,
                       },
                       {
                         path: 'dashboard/comparison',
-                        element: <YearComparison />
-                      }
-                    ]
+                        element: <YearComparison />,
+                      },
+                    ],
                   },
                   {
                     element: <ProtectedRoute allowedRoles={['admin', 'superadmin']} />,
                     children: [
                       {
                         path: 'admin',
-                        element: <AdminDashboard />
-                      }
-                    ]
+                        element: <AdminDashboard />,
+                      },
+                    ],
                   },
                   {
                     element: <ProtectedRoute allowedHoscodes={['00588']} />,
                     children: [
                       {
                         path: 'upload',
-                        element: <UploadDashboard />
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  }
+                        element: <UploadDashboard />,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
 ]);

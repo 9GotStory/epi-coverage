@@ -22,7 +22,7 @@ export function LoginScreen() {
       setError('');
       // A token held for First-Time Setup belongs to the sign-in that found no account, never to an earlier one
       clearRegistrationToken();
-      
+
       try {
         const accessToken = tokenResponse.access_token;
         if (!accessToken) throw new Error('No access token received');
@@ -31,7 +31,7 @@ export function LoginScreen() {
         // We pass this to our secure backend to verify and create a session.
         const res = await fetchApi('loginWithGoogle', {
           accessToken,
-          userAgent: navigator.userAgent
+          userAgent: navigator.userAgent,
         });
 
         if (res.data?.success) {
@@ -53,7 +53,6 @@ export function LoginScreen() {
         } else {
           setError(res.data?.error || 'Login failed from server.');
         }
-
       } catch (err: any) {
         setError(err.message || 'Login failed. Please try again.');
       } finally {
@@ -79,7 +78,9 @@ export function LoginScreen() {
           <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
             EPI
           </div>
-          <h1 className="text-2xl font-semibold text-slate-900 tracking-tight mb-2">Welcome Back</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 tracking-tight mb-2">
+            Welcome Back
+          </h1>
           <p className="text-slate-500 text-[15px]">Sign in to manage EPI coverage data</p>
         </div>
 
@@ -102,7 +103,10 @@ export function LoginScreen() {
             </div>
           )}
           <button
-            onClick={() => { clearSessionEnded(); loginWithGoogle(); }}
+            onClick={() => {
+              clearSessionEnded();
+              loginWithGoogle();
+            }}
             disabled={isLoading}
             className="w-full max-w-[280px] bg-white border border-slate-200 text-slate-700 font-medium py-3 px-4 rounded-full flex items-center justify-center gap-3 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50"
           >

@@ -1,10 +1,10 @@
 # ADR-0002: Separate Individual EPI Data from Aggregate HDC OpenData
 
-* Status: Accepted
-* Date: 2026-09-11
-* Recorded retrospectively: yes
-* Supersedes: none
-* Superseded by: ADR-0006 (section "View 2 Boundary" only)
+- Status: Accepted
+- Date: 2026-09-11
+- Recorded retrospectively: yes
+- Supersedes: none
+- Superseded by: ADR-0006 (section "View 2 Boundary" only)
 
 ## Context
 
@@ -27,8 +27,8 @@ Because both data sources describe related immunization activity, future impleme
 
 EPI Coverage will maintain an explicit architectural boundary between:
 
-* individual EPI data; and
-* aggregate HDC OpenData.
+- individual EPI data; and
+- aggregate HDC OpenData.
 
 Individual EPI records are used for person-level operational workflows such as individual vaccine follow-up and the repository-defined individual Fully Immunized display behavior.
 
@@ -62,15 +62,15 @@ Individual and aggregate data answer different operational questions.
 
 Individual records can support questions such as:
 
-* which records require follow-up;
-* what vaccine history is present for an individual record;
-* what source result was imported for an individual reporting record.
+- which records require follow-up;
+- what vaccine history is present for an individual record;
+- what source result was imported for an individual reporting record.
 
 Aggregate OpenData can support questions such as:
 
-* what target population is reported;
-* what aggregate result count is reported;
-* what coverage value is reported for a facility or reporting period.
+- what target population is reported;
+- what aggregate result count is reported;
+- what coverage value is reported for a facility or reporting period.
 
 Treating these sources as interchangeable would obscure where a value came from and could produce misleading reporting behavior.
 
@@ -80,20 +80,20 @@ Maintaining a clear boundary also allows the system to compare individual-import
 
 ### Positive
 
-* Data provenance remains explicit.
-* Person-level workflows remain independent from aggregate reporting feeds.
-* Aggregate OpenData can evolve without directly changing imported individual records.
-* Individual import behavior can evolve without silently rewriting aggregate reporting values.
-* Differences between individual and aggregate reporting can be surfaced and investigated instead of being hidden through automatic merging.
-* Privacy-sensitive individual data is not required merely to render aggregate OpenData reporting.
+- Data provenance remains explicit.
+- Person-level workflows remain independent from aggregate reporting feeds.
+- Aggregate OpenData can evolve without directly changing imported individual records.
+- Individual import behavior can evolve without silently rewriting aggregate reporting values.
+- Differences between individual and aggregate reporting can be surfaced and investigated instead of being hidden through automatic merging.
+- Privacy-sensitive individual data is not required merely to render aggregate OpenData reporting.
 
 ### Constraints
 
-* Aggregate OpenData records must not be treated as Individual EPI Records.
-* Individual records must not be silently aggregated and substituted for HDC OpenData where View 3 is defined to use the external aggregate source.
-* HDC aggregate target/result values must not be attached to individual records as though they represented person-level outcomes.
-* UI, API, cache, and state names should preserve the distinction between individual and aggregate data where ambiguity would otherwise arise.
-* Comparison features must identify both data sources rather than presenting a merged value with unclear provenance.
+- Aggregate OpenData records must not be treated as Individual EPI Records.
+- Individual records must not be silently aggregated and substituted for HDC OpenData where View 3 is defined to use the external aggregate source.
+- HDC aggregate target/result values must not be attached to individual records as though they represented person-level outcomes.
+- UI, API, cache, and state names should preserve the distinction between individual and aggregate data where ambiguity would otherwise arise.
+- Comparison features must identify both data sources rather than presenting a merged value with unclear provenance.
 
 ### View 2 Boundary
 
@@ -111,13 +111,13 @@ This ADR does not prohibit future reconciliation, analytics, or comparison betwe
 
 Such functionality must explicitly define:
 
-* source provenance;
-* aggregation level;
-* reporting scope;
-* facility scope;
-* fiscal-year or reporting-period scope;
-* reconciliation rules;
-* behavior when the two sources disagree.
+- source provenance;
+- aggregation level;
+- reporting scope;
+- facility scope;
+- fiscal-year or reporting-period scope;
+- reconciliation rules;
+- behavior when the two sources disagree.
 
 A future architecture that intentionally unifies these data sources should supersede this ADR rather than eroding the boundary incrementally.
 
@@ -129,7 +129,7 @@ Alternatives are therefore intentionally not reconstructed retrospectively.
 
 ## References
 
-* `../features.md` — current reporting views and business behavior
-* `../schema.md` — individual EPI data contracts
-* `../../CONTEXT.md` — definitions of Individual EPI Record, View 1, View 2, View 3, HDC OpenData, Target, Result, and Coverage
-* `0001-use-google-apps-script-and-google-sheets.md` — backend and persistence architecture
+- `../features.md` — current reporting views and business behavior
+- `../schema.md` — individual EPI data contracts
+- `../../CONTEXT.md` — definitions of Individual EPI Record, View 1, View 2, View 3, HDC OpenData, Target, Result, and Coverage
+- `0001-use-google-apps-script-and-google-sheets.md` — backend and persistence architecture

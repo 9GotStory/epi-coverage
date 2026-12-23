@@ -35,15 +35,15 @@ test('assertToolchainVersions passes for Node 26 LTS and pnpm 12', () => {
 test('assertToolchainVersions fails closed when Node or pnpm major mismatches', () => {
   assert.throws(
     () => assertToolchainVersions({ nodeVersion: '24.19.0', pnpmVersion: '12.9.1' }),
-    /Node\.js 26/
+    /Node\.js 26/,
   );
   assert.throws(
     () => assertToolchainVersions({ nodeVersion: '26.13.0', pnpmVersion: '11.27.1' }),
-    /pnpm 12/
+    /pnpm 12/,
   );
   assert.throws(
     () => assertToolchainVersions({ nodeVersion: '26.13.0', pnpmVersion: '' }),
-    /pnpm 12/
+    /pnpm 12/,
   );
 });
 
@@ -60,7 +60,7 @@ test('createVerifySteps preserves exact offline verification order without insta
       'gas-test',
       'deploy-guards-test',
       'e2e',
-    ]
+    ],
   );
 
   for (const step of steps) {
@@ -108,7 +108,7 @@ test('runVerify checks toolchain first and executes every step in order with off
       'gas-test',
       'deploy-guards-test',
       'e2e',
-    ]
+    ],
   );
   assert.ok(executed.every((entry) => entry.env.pnpm_config_offline === 'true'));
   assert.ok(executed.every((entry) => entry.env.EPI_VERIFY_ACTIVE === '1'));
@@ -130,7 +130,7 @@ test('runVerify aborts before running any step when toolchain check fails', () =
           return { status: 0 };
         },
       }),
-    /Node\.js 26/
+    /Node\.js 26/,
   );
 
   assert.deepEqual(executed, []);
@@ -150,7 +150,7 @@ test('runVerify fails closed on the first failing step without running later ste
           return { status: step.id === 'lint' ? 1 : 0 };
         },
       }),
-    /"lint"/
+    /"lint"/,
   );
 
   assert.deepEqual(executed, ['typecheck', 'lint']);

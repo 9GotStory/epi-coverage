@@ -1,10 +1,6 @@
 import { expect, test } from './test';
 import { mockGasApi } from './helpers';
-import {
-  dashboardSummariesFixture,
-  dashboardYearsFixture,
-  targetConfigFixture,
-} from './fixtures';
+import { dashboardSummariesFixture, dashboardYearsFixture, targetConfigFixture } from './fixtures';
 
 /**
  * Dashboard สาธารณะกับ API จำลอง — ครอบพฤติกรรม Issue #80:
@@ -14,7 +10,8 @@ import {
 test.describe('Dashboard (API จำลอง)', () => {
   test('แสดงสรุปที่ครบฟิลด์ · แถวไร้ฟิลด์เป็น "ยังไม่มีข้อมูลสรุป" · เป้าหมายเป็นตัวเลข', async ({ page }) => {
     await mockGasApi(page, {
-      getDashboardSummaries: payload => dashboardSummariesFixture(Number(payload.fiscalYear ?? 2570)),
+      getDashboardSummaries: (payload) =>
+        dashboardSummariesFixture(Number(payload.fiscalYear ?? 2570)),
       getDashboardSummaryYears: () => dashboardYearsFixture,
       getTargetConfig: () => targetConfigFixture,
     });

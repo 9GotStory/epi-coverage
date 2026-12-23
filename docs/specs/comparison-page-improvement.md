@@ -1,12 +1,12 @@
 # Spec — Comparison Page Improvement (`/dashboard/comparison`)
 
-| | |
-|---|---|
-| Status | Ready for review (awaiting `/to-tickets`) |
-| Baseline | `main @ 773480d61217015dc608062742bfbd9c7cc8aff6` |
-| Date | 2026-09-18 |
-| Input | Grill result for Comparison Page Improvement (discovery pass, same date) |
-| Scope | Phase 1 only; follow-on tickets defined but not specified here |
+|          |                                                                          |
+| -------- | ------------------------------------------------------------------------ |
+| Status   | Ready for review (awaiting `/to-tickets`)                                |
+| Baseline | `main @ 773480d61217015dc608062742bfbd9c7cc8aff6`                        |
+| Date     | 2026-09-18                                                               |
+| Input    | Grill result for Comparison Page Improvement (discovery pass, same date) |
+| Scope    | Phase 1 only; follow-on tickets defined but not specified here           |
 
 ---
 
@@ -96,7 +96,7 @@ Concretely, Phase 1 delivers:
 
 **Decision D — Field terminology.** Canonical denominator field is **`view2ApplicableTotal`** — "records that participate in the View 2 coverage denominator for that summary snapshot". Generic `view2Total` is not used (collides with the reading "total records"; the code's own vocabulary is "applicable" — `dashboardLogic.ts:36,55`).
 
-**Decision E — Vaccine cross-year identity is forward-only** *(added for Follow-on B / Issue #26; records the product contract only — **no implementation exists yet**)*. Stable-identity discovery (2026-09) concluded **BLOCKER** for historical snapshots: `view1Breakdown`/`view2Breakdown` entries persist only `{ name, passed, total, coverage }` where `name` is the rule's `display_name` at compute time; no `rule_id`, `vaccine_group`, `hdc_code`, rule signature, revision, or rule-set reference is persisted or reconstructable (`cloneRulesFromYear` regenerates `rule_id` via `Utilities.getUuid()`, seed/reset does the same, `vaccine_group` is many-to-one for dose-level entries, old-FY rule rows remain editable/replaceable in place, and audit logs retain ids/counts only — not rule bodies). **Historical `display_name` joins are therefore prohibited.** The forward contract:
+**Decision E — Vaccine cross-year identity is forward-only** _(added for Follow-on B / Issue #26; records the product contract only — **no implementation exists yet**)_. Stable-identity discovery (2026-09) concluded **BLOCKER** for historical snapshots: `view1Breakdown`/`view2Breakdown` entries persist only `{ name, passed, total, coverage }` where `name` is the rule's `display_name` at compute time; no `rule_id`, `vaccine_group`, `hdc_code`, rule signature, revision, or rule-set reference is persisted or reconstructable (`cloneRulesFromYear` regenerates `rule_id` via `Utilities.getUuid()`, seed/reset does the same, `vaccine_group` is many-to-one for dose-level entries, old-FY rule rows remain editable/replaceable in place, and audit logs retain ids/counts only — not rule bodies). **Historical `display_name` joins are therefore prohibited.** The forward contract:
 
 - **Canonical logical identity is `metric_key`** — it identifies one logical vaccine metric across fiscal years, interpreted within **`age_group` + `view_type` + `metric_key`**. View 1 and View 2 are never merged because key strings match; age groups are never merged. `metric_key` is distinct from **`rule_id`**, which remains row/rule-instance identity only. A rule has **no** `metric_key` when the field is absent, `null`/`undefined`, or the **empty string** — an empty string is never an established lineage key. A **valid** `metric_key` is a non-empty string representing one established logical metric lineage. Within one `age_group` + `view_type`, a valid `metric_key` identifies at most one logical lineage; this uniqueness holds by construction through the authorized lifecycle — a new lineage starts with its own `rule_id` as its initial key, a clone preserves the source lineage's established key, ordinary edit/save never reassigns an established key, and manual key reassignment is not an authorized operation. Uniqueness is scoped: the same key string in another age group or view is a different identity.
 - **Existing rule with no `metric_key`:** effective key is `metric_key = rule_id`. This establishes a safe identity from that rule instance forward; it claims no equivalence with any other historical FY. New manually-created rules initialize `metric_key = rule_id` once.
@@ -122,7 +122,7 @@ Backend annual-summary readers resolve, per `(targetTable, fiscalYear)`:
 
 **Never return both as competing annual candidates.** Frontend consumers do not decide annual precedence and do not re-sort competing rows. This applies to `getDashboardSummariesMultiYear` and to the `q === 'all'` path of `getDashboardSummaries` (`DashboardCache.js:88-93`). Stored legacy rows are left untouched (Decision B). Quarter rows (Q1–Q4) are unaffected.
 
-*Residual risk accepted:* in the pathological case of a legacy row somehow written *after* an `_all` row (stale pre-upgrade browser bundle or manual edit), `_all`-precedence returns the `_all` snapshot. Deterministic id-based precedence is preferred over trusting `updated_at`.
+_Residual risk accepted:_ in the pathological case of a legacy row somehow written _after_ an `_all` row (stale pre-upgrade browser bundle or manual edit), `_all`-precedence returns the `_all` snapshot. Deterministic id-based precedence is preferred over trusting `updated_at`.
 
 ### 7.2 Comparison-usable fiscal years
 
@@ -151,12 +151,24 @@ interface DashboardSummaryData {
   view2Passed: number;
 
   view2ApplicableTotal?: number; // current contract only
-  view2PendingCount?: number;    // current contract only
+  view2PendingCount?: number; // current contract only
 
   view1Breakdown?: { name: string; passed: number; total: number; coverage: number }[];
   view2Breakdown?: { name: string; passed: number; total: number; coverage: number }[];
-  facilityBreakdownV1?: { hoscode: string; hosname: string; total: number; passed: number; coverage: number }[];
-  facilityBreakdownV2?: { hoscode: string; hosname: string; total: number; passed: number; coverage: number }[];
+  facilityBreakdownV1?: {
+    hoscode: string;
+    hosname: string;
+    total: number;
+    passed: number;
+    coverage: number;
+  }[];
+  facilityBreakdownV2?: {
+    hoscode: string;
+    hosname: string;
+    total: number;
+    passed: number;
+    coverage: number;
+  }[];
 }
 ```
 
@@ -255,14 +267,14 @@ Snapshot interpretation:
 
 ## 12. Error / no-data / loading states (distinct, never conflated)
 
-| State | Definition | Rendering |
-|---|---|---|
-| Real zero | Summary exists; metric is numerically 0 | `0%` / `0` as appropriate |
-| Missing annual summary | No usable canonical/legacy summary for age group/FY | `ไม่มีข้อมูลสรุป`; no zero plotted; table row shows `—` metrics |
+| State                     | Definition                                                | Rendering                                                       |
+| ------------------------- | --------------------------------------------------------- | --------------------------------------------------------------- |
+| Real zero                 | Summary exists; metric is numerically 0                   | `0%` / `0` as appropriate                                       |
+| Missing annual summary    | No usable canonical/legacy summary for age group/FY       | `ไม่มีข้อมูลสรุป`; no zero plotted; table row shows `—` metrics      |
 | Legacy missing new fields | Summary exists; denominator-dependent details unavailable | `—` / `ไม่มีข้อมูลรายละเอียดสำหรับ summary รุ่นนี้`; no fabricated values |
-| Page-level no-data | Selected age group has zero usable years | Page-level empty state; no charts |
-| Loading | Query in flight | Existing skeleton/spinner grammar |
-| API failure | Request failed or error envelope | Error state; never converted to an empty dataset |
+| Page-level no-data        | Selected age group has zero usable years                  | Page-level empty state; no charts                               |
+| Loading                   | Query in flight                                           | Existing skeleton/spinner grammar                               |
+| API failure               | Request failed or error envelope                          | Error state; never converted to an empty dataset                |
 
 ## 13. Target semantics
 
@@ -286,14 +298,14 @@ Snapshot interpretation:
 
 ## 16. Documentation impact (expected edits during implementation)
 
-| Document | Change |
-|---|---|
-| `CONTEXT.md` | Add recurring concept **View 2 Applicable Total** (population included in the summary's View 2 coverage denominator); link View 2 / Fully Immunized entries |
-| `docs/features.md` | Year Comparison behavior; annual stored-snapshot semantics; `_all` > legacy precedence; missing data ≠ zero; View 2 applicable/pending semantics incl. partition and failed derivation; annual target uses Q4 convention; legacy degradation behavior |
-| `docs/schema.md` | Document `Dashboard_Summaries`: id format (`_all`, Q1–Q4, legacy), `targetTable`, `fiscalYear`, `summaryData` JSON contract (incl. `view2ApplicableTotal`, `view2PendingCount`), `updated_at` meaning; document the `configs_system` target key scheme (current canonical ownership) |
-| `docs/spec.md` | No change expected (no new integration boundary; the new read action follows existing GAS public-read patterns) |
-| `DESIGN.md` | No change (reuse existing system) |
-| `docs/adr/` | Not expected — additive contract evolution with backend precedence ownership; reversible; canonical docs suffice |
+| Document           | Change                                                                                                                                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CONTEXT.md`       | Add recurring concept **View 2 Applicable Total** (population included in the summary's View 2 coverage denominator); link View 2 / Fully Immunized entries                                                                                                                          |
+| `docs/features.md` | Year Comparison behavior; annual stored-snapshot semantics; `_all` > legacy precedence; missing data ≠ zero; View 2 applicable/pending semantics incl. partition and failed derivation; annual target uses Q4 convention; legacy degradation behavior                                |
+| `docs/schema.md`   | Document `Dashboard_Summaries`: id format (`_all`, Q1–Q4, legacy), `targetTable`, `fiscalYear`, `summaryData` JSON contract (incl. `view2ApplicableTotal`, `view2PendingCount`), `updated_at` meaning; document the `configs_system` target key scheme (current canonical ownership) |
+| `docs/spec.md`     | No change expected (no new integration boundary; the new read action follows existing GAS public-read patterns)                                                                                                                                                                      |
+| `DESIGN.md`        | No change (reuse existing system)                                                                                                                                                                                                                                                    |
+| `docs/adr/`        | Not expected — additive contract evolution with backend precedence ownership; reversible; canonical docs suffice                                                                                                                                                                     |
 
 ## 17. Acceptance criteria
 
@@ -348,14 +360,14 @@ UX (§29 of the direction, encoded): from the page alone, for a current-contract
 
 ## 21. Recommended ticket decomposition
 
-| Ticket | Owns | Depends on |
-|---|---|---|
-| **1 — Comparison Data Correctness** | Backend `_all` precedence + one annual row per table/FY (both readers); `getDashboardSummaryYears`; frontend no-data ≠ zero; typed Comparison summary consumption (both hooks); multi-year query invalidation; remove now-redundant frontend precedence sorts; regression tests. No UX redesign. | — |
-| **2 — Summary Contract v2** | `view2ApplicableTotal` + `view2PendingCount` in `calcGroupSummary`/`GroupSummary` and persisted by the writer; arithmetic invariants + tests; Dashboard "ตกหล่น" correction (`—` for legacy); backward compatibility; **no** historical automatic backfill. | — (independent of 1) |
-| **3 — Executive Comparison UX** | SubNav/design alignment; controls (age group, FY multi-select, defaults, cap); KPI cards; trend line with per-FY targets; target gap; composition chart; comparison table; timestamps; loading/no-data/error states; snapshot help text. | 1 + 2 |
-| **4 — Facility Cross-year Analysis** | Follow-on A. | 1–3 |
-| **5 — Vaccine Cross-year Analysis** | Follow-on B + stable join identity. | 1–3 |
-| **Later** | Same-quarter comparison; OpenData/View 3 comparison. | — |
+| Ticket                               | Owns                                                                                                                                                                                                                                                                                             | Depends on           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| **1 — Comparison Data Correctness**  | Backend `_all` precedence + one annual row per table/FY (both readers); `getDashboardSummaryYears`; frontend no-data ≠ zero; typed Comparison summary consumption (both hooks); multi-year query invalidation; remove now-redundant frontend precedence sorts; regression tests. No UX redesign. | —                    |
+| **2 — Summary Contract v2**          | `view2ApplicableTotal` + `view2PendingCount` in `calcGroupSummary`/`GroupSummary` and persisted by the writer; arithmetic invariants + tests; Dashboard "ตกหล่น" correction (`—` for legacy); backward compatibility; **no** historical automatic backfill.                                       | — (independent of 1) |
+| **3 — Executive Comparison UX**      | SubNav/design alignment; controls (age group, FY multi-select, defaults, cap); KPI cards; trend line with per-FY targets; target gap; composition chart; comparison table; timestamps; loading/no-data/error states; snapshot help text.                                                         | 1 + 2                |
+| **4 — Facility Cross-year Analysis** | Follow-on A.                                                                                                                                                                                                                                                                                     | 1–3                  |
+| **5 — Vaccine Cross-year Analysis**  | Follow-on B + stable join identity.                                                                                                                                                                                                                                                              | 1–3                  |
+| **Later**                            | Same-quarter comparison; OpenData/View 3 comparison.                                                                                                                                                                                                                                             | —                    |
 
 Dependencies are acyclic (1 ∥ 2 → 3 → {4, 5}). No umbrella implementation issue required.
 

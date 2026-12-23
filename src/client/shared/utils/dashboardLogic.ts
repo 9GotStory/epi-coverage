@@ -12,12 +12,24 @@ export interface GroupSummary {
   view1Coverage: number;
   /** Issue #97: breakdown entries share the persisted entry contract (incl. category) */
   view1Breakdown: VaccineBreakdownEntry[];
-  facilityBreakdownV1: { hoscode: string; hosname: string; total: number; passed: number; coverage: number }[];
+  facilityBreakdownV1: {
+    hoscode: string;
+    hosname: string;
+    total: number;
+    passed: number;
+    coverage: number;
+  }[];
 
   view2Passed: number;
   view2Coverage: number;
   view2Breakdown: VaccineBreakdownEntry[];
-  facilityBreakdownV2: { hoscode: string; hosname: string; total: number; passed: number; coverage: number }[];
+  facilityBreakdownV2: {
+    hoscode: string;
+    hosname: string;
+    total: number;
+    passed: number;
+    coverage: number;
+  }[];
 
   /** Issue #23: records included in the View 2 coverage denominator for this snapshot (required on every newly generated summary). */
   view2ApplicableTotal: number;
@@ -36,8 +48,21 @@ export interface GroupSummary {
  * denominator contract above, but historical snapshots may predate it — the denominator fields
  * are OPTIONAL here so legacy rows stay consumable without fabricating values.
  */
-export type LegacyCompatibleGroupSummary = Omit<GroupSummary, 'view2ApplicableTotal' | 'view2PendingCount' | 'view2NotEvaluableCount' | 'view2ReviewCount' | 'facilityBreakdownV1' | 'facilityBreakdownV2'> &
-  Partial<Pick<GroupSummary, 'view2ApplicableTotal' | 'view2PendingCount' | 'view2NotEvaluableCount' | 'view2ReviewCount'>> &
+export type LegacyCompatibleGroupSummary = Omit<
+  GroupSummary,
+  | 'view2ApplicableTotal'
+  | 'view2PendingCount'
+  | 'view2NotEvaluableCount'
+  | 'view2ReviewCount'
+  | 'facilityBreakdownV1'
+  | 'facilityBreakdownV2'
+> &
+  Partial<
+    Pick<
+      GroupSummary,
+      'view2ApplicableTotal' | 'view2PendingCount' | 'view2NotEvaluableCount' | 'view2ReviewCount'
+    >
+  > &
   /** Issue #200 (ADR-0014): the server sends the Facility Breakdown only to a signed-in caller. */
   Partial<Pick<GroupSummary, 'facilityBreakdownV1' | 'facilityBreakdownV2'>>;
 
@@ -53,12 +78,26 @@ export type LegacyCompatibleGroupSummary = Omit<GroupSummary, 'view2ApplicableTo
 export function isRenderableGroupSummary(value: unknown): value is LegacyCompatibleGroupSummary {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const summary = value as Record<string, unknown>;
-  const numericFields = ['total', 'view1PassedDoses', 'view1TotalDoses', 'view1Coverage', 'view2Passed', 'view2Coverage'];
-  if (!numericFields.every(field => typeof summary[field] === 'number' && Number.isFinite(summary[field]))) return false;
+  const numericFields = [
+    'total',
+    'view1PassedDoses',
+    'view1TotalDoses',
+    'view1Coverage',
+    'view2Passed',
+    'view2Coverage',
+  ];
+  if (
+    !numericFields.every(
+      (field) => typeof summary[field] === 'number' && Number.isFinite(summary[field]),
+    )
+  )
+    return false;
   const arrayFields = ['view1Breakdown', 'view2Breakdown'];
-  if (!arrayFields.every(field => Array.isArray(summary[field]))) return false;
+  if (!arrayFields.every((field) => Array.isArray(summary[field]))) return false;
   // Issue #200: an anonymous caller receives no Facility Breakdown; when present it must be an array.
-  return ['facilityBreakdownV1', 'facilityBreakdownV2'].every(field => summary[field] === undefined || Array.isArray(summary[field]));
+  return ['facilityBreakdownV1', 'facilityBreakdownV2'].every(
+    (field) => summary[field] === undefined || Array.isArray(summary[field]),
+  );
 }
 
 /**
@@ -80,7 +119,7 @@ export function calcGroupSummary(
 ): GroupSummary {
   // HDC นับทุก Active record ในชีต โดยไม่กรองปีงบประมาณ
   const filtered = data;
-  
+
   const total = filtered.length;
   let view1UnknownDoses = 0;
   let view1ReviewDoses = 0;
@@ -88,15 +127,18 @@ export function calcGroupSummary(
   let view1TotalDoses = 0;
   let view2Passed = 0;
   let view2ApplicableTotal = 0; // Issue #23: the View 2 coverage denominator, counted directly
-  let view2PendingCount = 0;    // Issue #23/#119: View 2 Pending records, excluded from that denominator
+  let view2PendingCount = 0; // Issue #23/#119: View 2 Pending records, excluded from that denominator
   let view2NotEvaluableCount = 0; // Issue #89: records excluded because a required V2 rule is not evaluable from the source columns
   let view2ReviewCount = 0; // Issue #102: records excluded because their only problem is a date warning (ตรวจสอบประวัติ)
-  
+
   const view1Details: Record<string, number> = {};
   const view1TargetDetails: Record<string, number> = {}; // NEW: track applicable target per vaccine
   const view2Details: Record<string, number> = {};
   const view2TargetDetails: Record<string, number> = {}; // NEW: track applicable target per vaccine
-  const facilityMap: Record<string, { hosname: string; totalV2: number; passedV2: number; totalV1: number; passedV1: number }> = {};
+  const facilityMap: Record<
+    string,
+    { hosname: string; totalV2: number; passedV2: number; totalV1: number; passedV1: number }
+  > = {};
   // กฎที่ไม่นับในตัวหารรายกฎ (ประเมินไม่ได้ #89 / ตรวจสอบประวัติ #102) ยังอยู่ใน breakdown ที่ total 0
   // เพื่อให้ UI แสดง "ยังประเมินไม่ได้" รายกฎ (เหมือน View 1)
   const listV2RulesAtZero = (names: string[] | undefined) => {
@@ -112,25 +154,40 @@ export function calcGroupSummary(
     view1ReviewDoses += v1.reviewRuleNames?.length || 0;
     const hoscode = r.hoscode || 'unknown';
     if (!facilityMap[hoscode]) {
-      facilityMap[hoscode] = { hosname: r.hosname || hoscode, totalV2: 0, passedV2: 0, totalV1: 0, passedV1: 0 };
+      facilityMap[hoscode] = {
+        hosname: r.hosname || hoscode,
+        totalV2: 0,
+        passedV2: 0,
+        totalV1: 0,
+        passedV1: 0,
+      };
     }
 
     if (v1.passedCount !== undefined && v1.results) {
       view1PassedDoses += v1.passedCount;
       // ตัด rule ที่ pending/ประเมินไม่ได้/ตรวจสอบประวัติ (#102) ออกจากตัวหาร — เทียบ display_name กับ key ของ results ให้ตรงกัน
-      const applicableCount = Object.keys(v1.results).length - (v1.pendingRuleNames?.length || 0) - (v1.unknownRuleNames?.length || 0) - (v1.reviewRuleNames?.length || 0);
+      const applicableCount =
+        Object.keys(v1.results).length -
+        (v1.pendingRuleNames?.length || 0) -
+        (v1.unknownRuleNames?.length || 0) -
+        (v1.reviewRuleNames?.length || 0);
       view1TotalDoses += applicableCount;
       facilityMap[hoscode].passedV1 += v1.passedCount;
       facilityMap[hoscode].totalV1 += applicableCount;
-      
+
       // Aggregate each individual vaccine in View 1
       for (const [vac, passed] of Object.entries(v1.results)) {
         if (!view1Details[vac]) view1Details[vac] = 0;
         if (!view1TargetDetails[vac]) view1TargetDetails[vac] = 0;
-        
+
         // pending/ประเมินไม่ได้/ตรวจสอบประวัติไม่เอามาคิดเป็นตัวหาร (เทียบด้วย display_name ให้ตรง key ของ results)
-        if (v1.pendingRuleNames?.includes(vac) || v1.unknownRuleNames?.includes(vac) || v1.reviewRuleNames?.includes(vac)) continue;
-        
+        if (
+          v1.pendingRuleNames?.includes(vac) ||
+          v1.unknownRuleNames?.includes(vac) ||
+          v1.reviewRuleNames?.includes(vac)
+        )
+          continue;
+
         view1TargetDetails[vac]++;
         if (passed) view1Details[vac]++;
       }
@@ -167,7 +224,7 @@ export function calcGroupSummary(
       if (v2.isFullyImmunized) view2Passed++;
       facilityMap[hoscode].totalV2 += 1;
       if (v2.isFullyImmunized) facilityMap[hoscode].passedV2 += 1;
-      
+
       // Initialize all view 2 vaccines
       if (v2.passedVaccines) {
         for (const vac of v2.passedVaccines) {
@@ -202,7 +259,7 @@ export function calcGroupSummary(
 
   const view1Coverage = view1TotalDoses > 0 ? (view1PassedDoses / view1TotalDoses) * 100 : 0;
   const view2Coverage = view2ApplicableTotal > 0 ? (view2Passed / view2ApplicableTotal) * 100 : 0;
-  
+
   // Issue #26 (Decision E): intra-snapshot rule lookup for forward identity metadata.
   // Names emitted by the evaluators are associated with the SAME rule set used for this
   // computation; display_name is only the lookup key here, never a cross-year identity.
@@ -214,14 +271,19 @@ export function calcGroupSummary(
   // let an arbitrary first match persist false cross-FY identity metadata.
   const rulesByNameAndView = (viewType: number, name: string): VaccineRule | undefined => {
     if (!rules) return undefined;
-    const matches = rules.filter(r => r.is_active && r.view_type === viewType && r.display_name === name);
+    const matches = rules.filter(
+      (r) => r.is_active && r.view_type === viewType && r.display_name === name,
+    );
     return matches.length === 1 ? matches[0] : undefined;
   };
 
   // Issue #101: ผลจากกฎเป็นหลัก engine จึงไม่ปล่อย bucket คำตัดสิน HDC (#97) อีก — ทุกรายการคือกฎวัคซีน
   // reader ยังข้าม `category: 'hdc_verdict'` ใน summary ที่บันทึกไว้ก่อน #101
   const breakdownEntry = (
-    name: string, passed: number, targetTotal: number, rule: VaccineRule | undefined,
+    name: string,
+    passed: number,
+    targetTotal: number,
+    rule: VaccineRule | undefined,
   ): VaccineBreakdownEntry => ({
     name,
     passed,
@@ -231,29 +293,47 @@ export function calcGroupSummary(
     vaccine_group: rule?.vaccine_group,
   });
 
-  const view1Breakdown = Object.entries(view1Details).map(([name, passed]) =>
-    breakdownEntry(name, passed, view1TargetDetails[name] || 0, rules ? rulesByNameAndView(1, name) : undefined),
-  ).sort((a, b) => b.coverage - a.coverage);
+  const view1Breakdown = Object.entries(view1Details)
+    .map(([name, passed]) =>
+      breakdownEntry(
+        name,
+        passed,
+        view1TargetDetails[name] || 0,
+        rules ? rulesByNameAndView(1, name) : undefined,
+      ),
+    )
+    .sort((a, b) => b.coverage - a.coverage);
 
-  const view2Breakdown = Object.entries(view2Details).map(([name, passed]) =>
-    breakdownEntry(name, passed, view2TargetDetails[name] || 0, rules ? rulesByNameAndView(2, name) : undefined),
-  ).sort((a, b) => b.coverage - a.coverage);
-  
-  const facilityBreakdownV1 = Object.entries(facilityMap).map(([hoscode, fac]) => ({
-    hoscode,
-    hosname: fac.hosname,
-    total: fac.totalV1,
-    passed: fac.passedV1,
-    coverage: fac.totalV1 > 0 ? (fac.passedV1 / fac.totalV1) * 100 : 0
-  })).sort((a, b) => b.coverage - a.coverage);
+  const view2Breakdown = Object.entries(view2Details)
+    .map(([name, passed]) =>
+      breakdownEntry(
+        name,
+        passed,
+        view2TargetDetails[name] || 0,
+        rules ? rulesByNameAndView(2, name) : undefined,
+      ),
+    )
+    .sort((a, b) => b.coverage - a.coverage);
 
-  const facilityBreakdownV2 = Object.entries(facilityMap).map(([hoscode, fac]) => ({
-    hoscode,
-    hosname: fac.hosname,
-    total: fac.totalV2,
-    passed: fac.passedV2,
-    coverage: fac.totalV2 > 0 ? (fac.passedV2 / fac.totalV2) * 100 : 0
-  })).sort((a, b) => b.coverage - a.coverage);
+  const facilityBreakdownV1 = Object.entries(facilityMap)
+    .map(([hoscode, fac]) => ({
+      hoscode,
+      hosname: fac.hosname,
+      total: fac.totalV1,
+      passed: fac.passedV1,
+      coverage: fac.totalV1 > 0 ? (fac.passedV1 / fac.totalV1) * 100 : 0,
+    }))
+    .sort((a, b) => b.coverage - a.coverage);
+
+  const facilityBreakdownV2 = Object.entries(facilityMap)
+    .map(([hoscode, fac]) => ({
+      hoscode,
+      hosname: fac.hosname,
+      total: fac.totalV2,
+      passed: fac.passedV2,
+      coverage: fac.totalV2 > 0 ? (fac.passedV2 / fac.totalV2) * 100 : 0,
+    }))
+    .sort((a, b) => b.coverage - a.coverage);
 
   return {
     total,

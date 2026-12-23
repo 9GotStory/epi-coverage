@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const src = file => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
+const src = (file) => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
 
 const SESSION_ID = 'synthetic-session-0001';
 const SESSIONS = [
@@ -31,28 +31,33 @@ const USERS = [
 
 function harness() {
   const google = [];
-  const sheet = rows => ({ getDataRange: () => ({ getValues: () => rows }) });
+  const sheet = (rows) => ({ getDataRange: () => ({ getValues: () => rows }) });
   const sheets = { sessions: sheet(SESSIONS), Users: sheet(USERS) };
   const context = vm.createContext({
     console: { error() {}, log() {}, warn() {} },
     ContentService: {
       MimeType: { JSON: 'json' },
-      createTextOutput: text => ({ setMimeType: () => JSON.parse(text) }),
+      createTextOutput: (text) => ({ setMimeType: () => JSON.parse(text) }),
     },
-    getSpreadsheet: () => ({ getSheetByName: name => sheets[name] }),
+    getSpreadsheet: () => ({ getSheetByName: (name) => sheets[name] }),
     UrlFetchApp: {
       fetch: (url, options) => {
         google.push({ url, options });
-        return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ sub: 'synthetic-sub', email: 'nurse@example.test' }) };
+        return {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({ sub: 'synthetic-sub', email: 'nurse@example.test' }),
+        };
       },
     },
   });
   vm.runInContext(src('Auth.js'), context);
   vm.runInContext(src('Router.js'), context);
-  const post = body => context.doPost({
-    parameter: { action: 'verifyToken' },
-    postData: { contents: JSON.stringify({ action: 'verifyToken', ...body }) },
-  });
+  const post = (body) =>
+    context.doPost({
+      parameter: { action: 'verifyToken' },
+      postData: { contents: JSON.stringify({ action: 'verifyToken', ...body }) },
+    });
   return { post, google };
 }
 

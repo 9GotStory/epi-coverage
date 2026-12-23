@@ -1,4 +1,12 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { User } from '../types';
@@ -33,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
     const storedToken = localStorage.getItem('token');
-    
+
     if (storedUser && storedToken) {
       setUser(JSON.parse(storedUser));
       setToken(storedToken);
@@ -50,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setToken(null);
       localStorage.removeItem('user');
       localStorage.removeItem('token');
-      // No need to redirect via window.location.href! 
+      // No need to redirect via window.location.href!
       // Setting state to null will automatically re-render the app and the React Router will show LoginScreen.
     };
 
@@ -58,14 +66,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
   }, [queryClient]);
 
-  const login = useCallback((userData: User, authToken: string) => {
-    hasSession.current = true;
-    queryClient.clear();
-    setUser(userData);
-    setToken(authToken);
-    localStorage.setItem('user', JSON.stringify(userData));
-    localStorage.setItem('token', authToken);
-  }, [queryClient]);
+  const login = useCallback(
+    (userData: User, authToken: string) => {
+      hasSession.current = true;
+      queryClient.clear();
+      setUser(userData);
+      setToken(authToken);
+      localStorage.setItem('user', JSON.stringify(userData));
+      localStorage.setItem('token', authToken);
+    },
+    [queryClient],
+  );
 
   const logout = useCallback(async () => {
     if (token) {
@@ -82,21 +93,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSessionEnded = useCallback(() => setSessionEnded(false), []);
 
-  const value = useMemo(() => ({
-    user,
-    token,
-    isLoading,
-    sessionEnded,
-    clearSessionEnded,
-    login,
-    logout
-  }), [user, token, isLoading, sessionEnded, clearSessionEnded, login, logout]);
-
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      user,
+      token,
+      isLoading,
+      sessionEnded,
+      clearSessionEnded,
+      login,
+      logout,
+    }),
+    [user, token, isLoading, sessionEnded, clearSessionEnded, login, logout],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

@@ -11,7 +11,7 @@ const toGregorianYear = (year: number): number => (year >= 2400 ? year - 543 : y
 
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
-export const parseDate =(val: any): string | null => {
+export const parseDate = (val: any): string | null => {
   if (!val) return null;
   if (typeof val === 'string' && val.match(/^\d{4}-\d{2}-\d{2}$/)) {
     const year = toGregorianYear(parseInt(val.slice(0, 4), 10));
@@ -48,15 +48,15 @@ export const parseDate =(val: any): string | null => {
 };
 
 export const cleanData = (data: any[]): any[] => {
-  return data.map(row => {
+  return data.map((row) => {
     const cleanRow: any = {};
-    Object.keys(row).forEach(key => {
+    Object.keys(row).forEach((key) => {
       let val = row[key];
       if (typeof val === 'string') val = val.trim();
       if (val === '<NA>' || val === 'NA' || val === '' || val === undefined) {
         val = null;
       }
-      
+
       // Force string and pad for specific columns
       let normalizedKey = key.trim().toLowerCase();
       // Normalize hosp or hospcode to hoscode so Zod validation and Backend can rely on it
@@ -65,24 +65,43 @@ export const cleanData = (data: any[]): any[] => {
         normalizedKey = 'hoscode';
       }
 
-      if (val !== null && (['hoscode', 'pid', 'cid', 'check_vhid', 'addr', 'check_typearea', 'nation', 'discharge'].includes(normalizedKey) || normalizedKey.endsWith('_hospcode') || normalizedKey.endsWith('_input_hosp'))) {
+      if (
+        val !== null &&
+        ([
+          'hoscode',
+          'pid',
+          'cid',
+          'check_vhid',
+          'addr',
+          'check_typearea',
+          'nation',
+          'discharge',
+        ].includes(normalizedKey) ||
+          normalizedKey.endsWith('_hospcode') ||
+          normalizedKey.endsWith('_input_hosp'))
+      ) {
         val = String(val).trim();
-        
+
         // Preserve leading zeros in case Excel parsed them as pure numbers
-        if ((normalizedKey === 'hoscode' || normalizedKey.endsWith('_hospcode') || normalizedKey.endsWith('_input_hosp')) && /^\d+$/.test(val)) {
+        if (
+          (normalizedKey === 'hoscode' ||
+            normalizedKey.endsWith('_hospcode') ||
+            normalizedKey.endsWith('_input_hosp')) &&
+          /^\d+$/.test(val)
+        ) {
           val = val.padStart(5, '0');
         } else if (normalizedKey === 'cid') {
           val = val.padStart(13, '0');
         }
       }
-      
+
       // Parse dates
       if (val !== null && (normalizedKey.endsWith('_date') || normalizedKey === 'birth')) {
         const parsed = parseDate(val);
         if (parsed === null) throw new Error(`วันที่ไม่ถูกต้อง: ${normalizedKey}`);
         val = parsed;
       }
-      
+
       cleanRow[normalizedKey] = val;
     });
     return cleanRow;
@@ -91,21 +110,31 @@ export const cleanData = (data: any[]): any[] => {
 
 export const getAgeGroupFromTable = (table: string): string => {
   switch (table) {
-    case 'Epi_1_Year': return '1yr';
-    case 'Epi_2_Year': return '2yr';
-    case 'Epi_3_Year': return '3yr';
-    case 'Epi_5_Year': return '5yr';
-    default: return '1yr';
+    case 'Epi_1_Year':
+      return '1yr';
+    case 'Epi_2_Year':
+      return '2yr';
+    case 'Epi_3_Year':
+      return '3yr';
+    case 'Epi_5_Year':
+      return '5yr';
+    default:
+      return '1yr';
   }
 };
 
 export const getAgeFromTable = (table: string): number => {
   switch (table) {
-    case 'Epi_1_Year': return 1;
-    case 'Epi_2_Year': return 2;
-    case 'Epi_3_Year': return 3;
-    case 'Epi_5_Year': return 5;
-    default: return 1;
+    case 'Epi_1_Year':
+      return 1;
+    case 'Epi_2_Year':
+      return 2;
+    case 'Epi_3_Year':
+      return 3;
+    case 'Epi_5_Year':
+      return 5;
+    default:
+      return 1;
   }
 };
 
@@ -114,27 +143,28 @@ export const getAgeString = (birthDateString: string): string => {
   const birth = new Date(birthDateString);
   if (isNaN(birth.getTime())) return '';
   const now = new Date();
-  
+
   let months = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
   if (now.getDate() < birth.getDate()) {
     months--;
   }
-  
+
   if (months < 0) return '0 เดือน';
-  
+
   const y = Math.floor(months / 12);
   const m = months % 12;
-  
+
   if (y > 0 && m > 0) return `${y} ปี ${m} เดือน`;
   if (y > 0) return `${y} ปี`;
   return `${m} เดือน`;
 };
 
-
-export const uploadRowSchema = z.object({
-  hoscode: z.string().regex(/^\d{5}$/, "ต้องมีรหัสสถานบริการ 5 หลัก"),
-  cid: z.string().regex(/^[\d*]{13}$/, "CID ต้องมี 13 ตำแหน่ง (รองรับ * จาก HDC)"),
-  birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ต้องมีวันเกิดในรูปแบบ YYYY-MM-DD"),
-  name: z.string().min(1, "ต้องมีชื่อ"),
-  lname: z.string().min(1, "ต้องมีนามสกุล")
-}).passthrough(); // Allow other columns
+export const uploadRowSchema = z
+  .object({
+    hoscode: z.string().regex(/^\d{5}$/, 'ต้องมีรหัสสถานบริการ 5 หลัก'),
+    cid: z.string().regex(/^[\d*]{13}$/, 'CID ต้องมี 13 ตำแหน่ง (รองรับ * จาก HDC)'),
+    birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'ต้องมีวันเกิดในรูปแบบ YYYY-MM-DD'),
+    name: z.string().min(1, 'ต้องมีชื่อ'),
+    lname: z.string().min(1, 'ต้องมีนามสกุล'),
+  })
+  .passthrough(); // Allow other columns

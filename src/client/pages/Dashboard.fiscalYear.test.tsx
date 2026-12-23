@@ -22,11 +22,22 @@ vi.mock('../shared/lib/api', () => ({
 
 // Exercise real Dashboard state + QueryClient; native selects simplify Radix popover interactions.
 vi.mock('../shared/components/ui/select', () => ({
-  Select: ({ value, onValueChange, children, disabled }: {
-    value?: string; onValueChange?: (value: string) => void;
-    children?: ReactNode; disabled?: boolean;
+  Select: ({
+    value,
+    onValueChange,
+    children,
+    disabled,
+  }: {
+    value?: string;
+    onValueChange?: (value: string) => void;
+    children?: ReactNode;
+    disabled?: boolean;
   }) => (
-    <select value={value ?? ''} disabled={disabled} onChange={event => onValueChange?.(event.target.value)}>
+    <select
+      value={value ?? ''}
+      disabled={disabled}
+      onChange={(event) => onValueChange?.(event.target.value)}
+    >
       {children}
     </select>
   ),
@@ -115,7 +126,9 @@ describe('Dashboard fiscal-year selection', () => {
     });
     const [yearSelect] = screen.getAllByRole('combobox');
     expect((yearSelect as HTMLSelectElement).value).toBe(String(currentYear));
-    expect(screen.getByText(new RegExp(`สรุปผลการประเมินวัคซีน ปีงบประมาณ ${currentYear}`))).toBeTruthy();
+    expect(
+      screen.getByText(new RegExp(`สรุปผลการประเมินวัคซีน ปีงบประมาณ ${currentYear}`)),
+    ).toBeTruthy();
     expect(within(yearSelect).getByRole('option', { name: String(currentYear) })).toBeTruthy();
     expect(within(yearSelect).getByRole('option', { name: String(previousYear) })).toBeTruthy();
     expect(within(yearSelect).queryByRole('option', { name: '3000' })).toBeNull();
@@ -188,9 +201,12 @@ describe('Dashboard fiscal-year selection', () => {
   });
 
   it('reads a current-year snapshot even if it is absent from the annual-year options', () => {
-    renderDashboard({}, {
-      [`${currentYear}:all`]: [makeRow('Epi_1_Year', currentYear, 17)],
-    });
+    renderDashboard(
+      {},
+      {
+        [`${currentYear}:all`]: [makeRow('Epi_1_Year', currentYear, 17)],
+      },
+    );
     const age1 = screen.getByText('ภาพรวมเด็กอายุครบ 1 ปี').closest('section')!;
     expect(within(age1).getAllByText('17').length).toBeGreaterThan(0);
   });

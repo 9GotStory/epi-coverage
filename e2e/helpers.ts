@@ -1,9 +1,5 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
-import {
-  SYNTHETIC_GAS_URL_PATTERN,
-  classifyE2ERequest,
-  isLoopbackHostname,
-} from './networkPolicy';
+import { SYNTHETIC_GAS_URL_PATTERN, classifyE2ERequest, isLoopbackHostname } from './networkPolicy';
 
 /**
  * Auth + API mocking + fail-closed loopback-only network isolation for E2E (Issues #93, #206)
@@ -15,10 +11,13 @@ import {
 
 /** ตัวตนจำลอง: หลอก AuthContext ผ่าน localStorage ก่อน app script ทำงาน (เส้นทาง boot เดิมของแอป) */
 export async function signInAs(page: Page, user: Record<string, unknown>) {
-  await page.addInitScript(([mockUser]) => {
-    localStorage.setItem('user', JSON.stringify(mockUser));
-    localStorage.setItem('token', 'e2e-synthetic-session');
-  }, [user]);
+  await page.addInitScript(
+    ([mockUser]) => {
+      localStorage.setItem('user', JSON.stringify(mockUser));
+      localStorage.setItem('token', 'e2e-synthetic-session');
+    },
+    [user],
+  );
 }
 
 export type MockHandlers = Record<string, (payload: Record<string, any>) => unknown>;
@@ -63,7 +62,7 @@ export interface LoopbackNetworkGuard {
  * is immediately aborted and recorded to fail the test on teardown.
  */
 export async function installLoopbackNetworkGuard(
-  context: BrowserContext
+  context: BrowserContext,
 ): Promise<LoopbackNetworkGuard> {
   const blockedRequests: string[] = [];
 
@@ -93,7 +92,7 @@ export async function installLoopbackNetworkGuard(
     (ws) => {
       blockedRequests.push(`WS ${ws.url()}`);
       ws.close();
-    }
+    },
   );
 
   return {
@@ -101,7 +100,7 @@ export async function installLoopbackNetworkGuard(
     assertNoBlockedRequests() {
       expect(
         blockedRequests,
-        'External network requests are forbidden under loopback-only E2E isolation'
+        'External network requests are forbidden under loopback-only E2E isolation',
       ).toEqual([]);
     },
   };

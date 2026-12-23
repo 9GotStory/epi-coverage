@@ -5,111 +5,122 @@
 คอลัมน์ HDC เพิ่มเติมทุกอายุ, source_columns, epi_import_batches และคีย์อัปเดตปัจจุบันดู [HDC column upgrade](hdc-column-upgrade.md) ทุก `*_date` มีคู่ `*_hospcode` และ `*_input_hosp` เก็บเป็นข้อความ รวม `addr`, `check_typearea`, `nation`, `discharge`, `g_*` ด้วย
 
 ## 1. `Users` (จัดการผู้ใช้งาน)
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | String | รหัสอ้างอิงผู้ใช้ (UUID) เซิร์ฟเวอร์สร้างตอนลงทะเบียน ไม่รับจาก client เซสชันอ้างถึงผู้ใช้ด้วยค่านี้ จึงต้องไม่ซ้ำกัน |
-| `google_id` | String | รหัสผู้ใช้จาก Google (`sub`) เซิร์ฟเวอร์อ่านจาก Google ด้วย token ที่ออกให้แอปนี้ ไม่รับจาก client ป้องกันการปลอมแปลงอีเมล หนึ่งค่าลงทะเบียนได้หนึ่งแถว |
-| `email` | String | อีเมลผู้ใช้ (Primary Key) ตามที่ Google รายงานตอนลงทะเบียน |
-| `name` | String | ชื่อ-นามสกุล ตามที่ Google รายงานตอนลงทะเบียน |
-| `hoscode` | String | รหัสสถานบริการที่สังกัด (เช่น 06422) หากเป็น `00588` (สสอ.สอง) จะเห็นข้อมูลทั้งหมด |
-| `role` | Enum | สิทธิ์ผู้ใช้ (`user`, `admin`, `superadmin`) |
-| `status` | Enum | สถานะการอนุมัติ (`pending`, `approved`, `rejected`) |
-| `created_at` | DateTime | วันที่สมัคร (เวลาของเซิร์ฟเวอร์) |
-| `last_login` | DateTime | วันเวลาที่ล็อกอินล่าสุด |
+
+| Column       | Type     | Description                                                                                                                   |
+| :----------- | :------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | String   | รหัสอ้างอิงผู้ใช้ (UUID) เซิร์ฟเวอร์สร้างตอนลงทะเบียน ไม่รับจาก client เซสชันอ้างถึงผู้ใช้ด้วยค่านี้ จึงต้องไม่ซ้ำกัน                                     |
+| `google_id`  | String   | รหัสผู้ใช้จาก Google (`sub`) เซิร์ฟเวอร์อ่านจาก Google ด้วย token ที่ออกให้แอปนี้ ไม่รับจาก client ป้องกันการปลอมแปลงอีเมล หนึ่งค่าลงทะเบียนได้หนึ่งแถว |
+| `email`      | String   | อีเมลผู้ใช้ (Primary Key) ตามที่ Google รายงานตอนลงทะเบียน                                                                           |
+| `name`       | String   | ชื่อ-นามสกุล ตามที่ Google รายงานตอนลงทะเบียน                                                                                       |
+| `hoscode`    | String   | รหัสสถานบริการที่สังกัด (เช่น 06422) หากเป็น `00588` (สสอ.สอง) จะเห็นข้อมูลทั้งหมด                                                         |
+| `role`       | Enum     | สิทธิ์ผู้ใช้ (`user`, `admin`, `superadmin`)                                                                                        |
+| `status`     | Enum     | สถานะการอนุมัติ (`pending`, `approved`, `rejected`)                                                                              |
+| `created_at` | DateTime | วันที่สมัคร (เวลาของเซิร์ฟเวอร์)                                                                                                     |
+| `last_login` | DateTime | วันเวลาที่ล็อกอินล่าสุด                                                                                                              |
 
 ## 2. `Epi_1_Year` (ข้อมูลวัคซีนเด็ก 1 ปี)
-*หมายเหตุ: ทุกฟิลด์ที่มีคำว่า `hosc` หรือ `hosp` จะต้องถูกจัดเก็บแบบ Plain Text เพื่อรักษาเลข 0 นำหน้า*
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `hoscode` | String | รหัส รพ.สต. ที่ดูแล (Text) |
-| `hosname` | String | ชื่อ รพ.สต. |
-| `pid` | String | รหัสบุคคล (PID) จากฐานข้อมูล HDC/JHCIS |
-| `cid` | String | CID ต้นทาง อาจมี * ปิดบังและซ้ำกัน จับคู่ด้วย PID + hoscode + fiscal_year + sex + birth + check_vhid |
-| `name` | String | ชื่อผู้ป่วย (Masked) |
-| `lname` | String | นามสกุล (Masked) |
-| `sex` | String | เพศ |
-| `birth` | Date | วันเกิด (YYYY-MM-DD) สำหรับคำนวณอายุและเป็นส่วนหนึ่งของคีย์อัปเดต |
-| `check_vhid` | String | รหัสบ้าน (ถ้ามี) |
-| `bcg_date`, `bcg_hospcode` | Date, String | วันที่ฉีด BCG และรหัสสถานพยาบาลที่ฉีด |
-| `hbv1_date` ... `hbv4_date` | Date | วันที่ฉีด HBV 1-4 |
-| `dtp1_date` ... `dtp3_date` | Date | วันที่ฉีด DTP 1-3 |
-| `hib1_date` ... `hib3_date` | Date | วันที่ฉีด Hib 1-3 |
-| `ipv1_date`, `ipv2_date` | Date | วันที่ฉีด IPV 1-2 |
-| `opv1_date` ... `opv3_date` | Date | วันที่หยอด OPV ต้นทาง; mapping OPV 6 เดือน ดู [เอกสาร upgrade](hdc-column-upgrade.md) |
-| `mmr1_date` | Date | วันที่ฉีด MMR 1 |
-| `rv21_date` ... `rv33_date` | Date | วันที่ฉีด Rota (`rv21, rv22` = ชนิด 2 เข็ม หรือ `rv31, rv32, rv33` = ชนิด 3 เข็ม) |
-| `pcv1_date` ... `pcv3_date` | Date | วันที่ฉีด PCV 1-3 |
-| `batch_id` | String | รหัสรอบการอัปโหลด (UUID สร้างตอนอัปโหลดแต่ละครั้ง) |
-| `fiscal_year` | String | ปีงบประมาณของข้อมูลชุดนี้ (ระบุตอนอัปโหลด เพื่อกำหนด Scope) |
-| `last_seen_batch` | String | รหัสอ้างอิงรอบการอัปโหลดล่าสุด (ใช้ตรวจสอบเด็กที่ย้ายออกโดยสร้าง Soft Delete) |
-| `is_active` | Boolean | สถานะยังอยู่ในพื้นที่หรือไม่ (TRUE/FALSE) — การอ่านเป็นแบบ fail closed: เฉพาะ TRUE ชัด ๆ เท่านั้นที่ active ค่าว่าง/สะกดผิด (แถวที่กรอกมือ) ถือว่าไม่ active |
-| `deactivated_by_batch` | String | (คอลัมน์ระบบ ต่อท้ายชีต, Issue #139) `batch_id` ของ Full-File Sync ที่ปิดสถานะแถวนี้ ว่างเมื่อแถวเปิดใช้งาน การนำเข้าที่เขียนแถวนี้ล้างค่าเป็นว่าง ไฟล์นำเข้าห้ามมีคอลัมน์นี้ แถวที่ถูกปิดสถานะก่อนมีคอลัมน์นี้เป็นค่าว่าง ใช้กับ Import Undo เท่านั้น |
-| `ai_analysis` | String | ผลการวิเคราะห์จาก AI (Gemini) สำหรับเคสที่มีปัญหา (รักษาค่าเดิมเมื่ออัปโหลด แต่ไม่ถือว่าเป็นผลวิเคราะห์ใหม่) |
-| `ai_analyzed_at` | DateTime | วันเวลาที่ AI ทำการประมวลผล |
+
+_หมายเหตุ: ทุกฟิลด์ที่มีคำว่า `hosc` หรือ `hosp` จะต้องถูกจัดเก็บแบบ Plain Text เพื่อรักษาเลข 0 นำหน้า_
+
+| Column                      | Type         | Description                                                                                                                                                                                         |
+| :-------------------------- | :----------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hoscode`                   | String       | รหัส รพ.สต. ที่ดูแล (Text)                                                                                                                                                                              |
+| `hosname`                   | String       | ชื่อ รพ.สต.                                                                                                                                                                                           |
+| `pid`                       | String       | รหัสบุคคล (PID) จากฐานข้อมูล HDC/JHCIS                                                                                                                                                                  |
+| `cid`                       | String       | CID ต้นทาง อาจมี * ปิดบังและซ้ำกัน จับคู่ด้วย PID + hoscode + fiscal_year + sex + birth + check_vhid                                                                                                          |
+| `name`                      | String       | ชื่อผู้ป่วย (Masked)                                                                                                                                                                                     |
+| `lname`                     | String       | นามสกุล (Masked)                                                                                                                                                                                     |
+| `sex`                       | String       | เพศ                                                                                                                                                                                                 |
+| `birth`                     | Date         | วันเกิด (YYYY-MM-DD) สำหรับคำนวณอายุและเป็นส่วนหนึ่งของคีย์อัปเดต                                                                                                                                              |
+| `check_vhid`                | String       | รหัสบ้าน (ถ้ามี)                                                                                                                                                                                        |
+| `bcg_date`, `bcg_hospcode`  | Date, String | วันที่ฉีด BCG และรหัสสถานพยาบาลที่ฉีด                                                                                                                                                                       |
+| `hbv1_date` ... `hbv4_date` | Date         | วันที่ฉีด HBV 1-4                                                                                                                                                                                       |
+| `dtp1_date` ... `dtp3_date` | Date         | วันที่ฉีด DTP 1-3                                                                                                                                                                                       |
+| `hib1_date` ... `hib3_date` | Date         | วันที่ฉีด Hib 1-3                                                                                                                                                                                       |
+| `ipv1_date`, `ipv2_date`    | Date         | วันที่ฉีด IPV 1-2                                                                                                                                                                                       |
+| `opv1_date` ... `opv3_date` | Date         | วันที่หยอด OPV ต้นทาง; mapping OPV 6 เดือน ดู [เอกสาร upgrade](hdc-column-upgrade.md)                                                                                                                     |
+| `mmr1_date`                 | Date         | วันที่ฉีด MMR 1                                                                                                                                                                                         |
+| `rv21_date` ... `rv33_date` | Date         | วันที่ฉีด Rota (`rv21, rv22` = ชนิด 2 เข็ม หรือ `rv31, rv32, rv33` = ชนิด 3 เข็ม)                                                                                                                            |
+| `pcv1_date` ... `pcv3_date` | Date         | วันที่ฉีด PCV 1-3                                                                                                                                                                                       |
+| `batch_id`                  | String       | รหัสรอบการอัปโหลด (UUID สร้างตอนอัปโหลดแต่ละครั้ง)                                                                                                                                                         |
+| `fiscal_year`               | String       | ปีงบประมาณของข้อมูลชุดนี้ (ระบุตอนอัปโหลด เพื่อกำหนด Scope)                                                                                                                                                   |
+| `last_seen_batch`           | String       | รหัสอ้างอิงรอบการอัปโหลดล่าสุด (ใช้ตรวจสอบเด็กที่ย้ายออกโดยสร้าง Soft Delete)                                                                                                                                   |
+| `is_active`                 | Boolean      | สถานะยังอยู่ในพื้นที่หรือไม่ (TRUE/FALSE) — การอ่านเป็นแบบ fail closed: เฉพาะ TRUE ชัด ๆ เท่านั้นที่ active ค่าว่าง/สะกดผิด (แถวที่กรอกมือ) ถือว่าไม่ active                                                                  |
+| `deactivated_by_batch`      | String       | (คอลัมน์ระบบ ต่อท้ายชีต, Issue #139) `batch_id` ของ Full-File Sync ที่ปิดสถานะแถวนี้ ว่างเมื่อแถวเปิดใช้งาน การนำเข้าที่เขียนแถวนี้ล้างค่าเป็นว่าง ไฟล์นำเข้าห้ามมีคอลัมน์นี้ แถวที่ถูกปิดสถานะก่อนมีคอลัมน์นี้เป็นค่าว่าง ใช้กับ Import Undo เท่านั้น |
+| `ai_analysis`               | String       | ผลการวิเคราะห์จาก AI (Gemini) สำหรับเคสที่มีปัญหา (รักษาค่าเดิมเมื่ออัปโหลด แต่ไม่ถือว่าเป็นผลวิเคราะห์ใหม่)                                                                                                             |
+| `ai_analyzed_at`            | DateTime     | วันเวลาที่ AI ทำการประมวลผล                                                                                                                                                                            |
 
 ## 3. `Epi_2_Year` (ข้อมูลวัคซีนเด็ก 2 ปี)
-*หมายเหตุ: โครงสร้างเหมือนเด็ก 1 ปี แต่เพิ่มคอลัมน์สำหรับวัคซีนเด็ก 2 ปี และเก็บแบบ Plain Text สำหรับ hosc/hosp*
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `hoscode` - `check_vhid` | String/Date | (โครงสร้างเดียวกับตารางเด็ก 1 ปี) |
-| `dtp4_date`, `dtp4_hospcode` | Date, String | วันที่ฉีด DTP เข็ม 4 |
-| `opv4_date`, `opv4_hospcode` | Date, String | วันที่หยอด OPV เข็ม 4 |
-| `mmr2_date`, `mmr2_hospcode` | Date, String | วันที่ฉีด MMR เข็ม 2 |
-| `j11_date`, `j11_hospcode` | Date, String | วันที่ฉีด LAJE เข็ม 1 |
-| `je1_date`, `je2_date` | Date | วันที่ฉีด JE 1-2 (ถ้ามี) |
-| `batch_id`, `fiscal_year` | String | (เหมือนตารางเด็ก 1 ปี) |
-| `last_seen_batch`, `is_active`, `deactivated_by_batch` | String, Boolean, String | (เหมือนตารางเด็ก 1 ปี) |
+
+_หมายเหตุ: โครงสร้างเหมือนเด็ก 1 ปี แต่เพิ่มคอลัมน์สำหรับวัคซีนเด็ก 2 ปี และเก็บแบบ Plain Text สำหรับ hosc/hosp_
+
+| Column                                                 | Type                    | Description                  |
+| :----------------------------------------------------- | :---------------------- | :--------------------------- |
+| `hoscode` - `check_vhid`                               | String/Date             | (โครงสร้างเดียวกับตารางเด็ก 1 ปี) |
+| `dtp4_date`, `dtp4_hospcode`                           | Date, String            | วันที่ฉีด DTP เข็ม 4              |
+| `opv4_date`, `opv4_hospcode`                           | Date, String            | วันที่หยอด OPV เข็ม 4            |
+| `mmr2_date`, `mmr2_hospcode`                           | Date, String            | วันที่ฉีด MMR เข็ม 2              |
+| `j11_date`, `j11_hospcode`                             | Date, String            | วันที่ฉีด LAJE เข็ม 1             |
+| `je1_date`, `je2_date`                                 | Date                    | วันที่ฉีด JE 1-2 (ถ้ามี)           |
+| `batch_id`, `fiscal_year`                              | String                  | (เหมือนตารางเด็ก 1 ปี)          |
+| `last_seen_batch`, `is_active`, `deactivated_by_batch` | String, Boolean, String | (เหมือนตารางเด็ก 1 ปี)          |
 
 ## 4. `Epi_3_Year` (ข้อมูลวัคซีนเด็ก 3 ปี)
-*หมายเหตุ: โครงสร้างเหมือนเด็ก 1 และ 2 ปี เพิ่มคอลัมน์ LAJE 2 หรือ JE 3 และเก็บแบบ Plain Text สำหรับ hosc/hosp*
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `hoscode` - `check_vhid` | String/Date | (โครงสร้างเดียวกับตารางเด็ก 1 ปี) |
-| `dtp4_date`, `dtp4_hospcode` | Date, String | วันที่ฉีด DTP เข็ม 4 |
-| `opv4_date`, `opv4_hospcode` | Date, String | วันที่หยอด OPV เข็ม 4 |
-| `mmr2_date`, `mmr2_hospcode` | Date, String | วันที่ฉีด MMR เข็ม 2 |
-| `j11_date`, `j11_hospcode` | Date, String | วันที่ฉีด LAJE เข็ม 1 |
-| `j12_date`, `j12_hospcode` | Date, String | วันที่ฉีด LAJE เข็ม 2 |
-| `je1_date` ... `je3_date` | Date | วันที่ฉีด JE 1-3 |
-| `batch_id`, `fiscal_year` | String | (เหมือนตารางเด็ก 1 ปี) |
-| `last_seen_batch`, `is_active`, `deactivated_by_batch` | String, Boolean, String | (เหมือนตารางเด็ก 1 ปี) |
-## 5. `facilities` (หน่วยบริการ)
-*หมายเหตุ: มี migration สร้างตารางนี้ใน D1 แล้ว (`migrations/0001_create_facilities.sql` โดย `is_active` เก็บเป็น 0/1) แต่ยังไม่มีโค้ดใดอ่านหรือเขียน ระบบยังใช้ชีตนี้*
 
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `hoscode` | String | รหัสสถานบริการ (Primary Key) |
-| `hosname` | String | ชื่อสถานบริการ |
+_หมายเหตุ: โครงสร้างเหมือนเด็ก 1 และ 2 ปี เพิ่มคอลัมน์ LAJE 2 หรือ JE 3 และเก็บแบบ Plain Text สำหรับ hosc/hosp_
+
+| Column                                                 | Type                    | Description                  |
+| :----------------------------------------------------- | :---------------------- | :--------------------------- |
+| `hoscode` - `check_vhid`                               | String/Date             | (โครงสร้างเดียวกับตารางเด็ก 1 ปี) |
+| `dtp4_date`, `dtp4_hospcode`                           | Date, String            | วันที่ฉีด DTP เข็ม 4              |
+| `opv4_date`, `opv4_hospcode`                           | Date, String            | วันที่หยอด OPV เข็ม 4            |
+| `mmr2_date`, `mmr2_hospcode`                           | Date, String            | วันที่ฉีด MMR เข็ม 2              |
+| `j11_date`, `j11_hospcode`                             | Date, String            | วันที่ฉีด LAJE เข็ม 1             |
+| `j12_date`, `j12_hospcode`                             | Date, String            | วันที่ฉีด LAJE เข็ม 2             |
+| `je1_date` ... `je3_date`                              | Date                    | วันที่ฉีด JE 1-3                 |
+| `batch_id`, `fiscal_year`                              | String                  | (เหมือนตารางเด็ก 1 ปี)          |
+| `last_seen_batch`, `is_active`, `deactivated_by_batch` | String, Boolean, String | (เหมือนตารางเด็ก 1 ปี)          |
+
+## 5. `facilities` (หน่วยบริการ)
+
+_หมายเหตุ: มี migration สร้างตารางนี้ใน D1 แล้ว (`migrations/0001_create_facilities.sql` โดย `is_active` เก็บเป็น 0/1) แต่ยังไม่มีโค้ดใดอ่านหรือเขียน ระบบยังใช้ชีตนี้_
+
+| Column      | Type    | Description                   |
+| :---------- | :------ | :---------------------------- |
+| `hoscode`   | String  | รหัสสถานบริการ (Primary Key)    |
+| `hosname`   | String  | ชื่อสถานบริการ                   |
 | `is_active` | Boolean | สถานะการเปิดใช้งาน (TRUE/FALSE) |
 
 ## 6. `audit_logs` (บันทึกการทำงาน)
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `log_id` | String | รหัสอ้างอิง (UUID) |
-| `user_id` | String | รหัสผู้ใช้ (Foreign Key เชื่อมโยงกับ `id` ใน `Users`) |
-| `email` | String | อีเมลผู้กระทำ (เก็บไว้เพื่ออ่านได้ง่ายโดยไม่ต้อง JOIN) |
-| `action` | String | การกระทำ (เช่น `login`, `upload_excel`, `approve_user`, `export_data`) |
-| `details` | String | รายละเอียด (เช่น "อัปเดตไฟล์ วัคซีน 1 ปี จำนวน 500 records") |
+
+| Column      | Type     | Description                                                                                                                                      |
+| :---------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `log_id`    | String   | รหัสอ้างอิง (UUID)                                                                                                                                  |
+| `user_id`   | String   | รหัสผู้ใช้ (Foreign Key เชื่อมโยงกับ `id` ใน `Users`)                                                                                                   |
+| `email`     | String   | อีเมลผู้กระทำ (เก็บไว้เพื่ออ่านได้ง่ายโดยไม่ต้อง JOIN)                                                                                                       |
+| `action`    | String   | การกระทำ (เช่น `login`, `upload_excel`, `approve_user`, `export_data`)                                                                            |
+| `details`   | String   | รายละเอียด (เช่น "อัปเดตไฟล์ วัคซีน 1 ปี จำนวน 500 records")                                                                                            |
 | `timestamp` | DateTime | วันเวลาที่กระทำ (ใช้แสดง As of Date ใน Dashboard) เหตุการณ์ `cleanup_epi_data` ที่สร้างคืนภายหลังใช้เวลาของการ finalize เดิม แถวจึงอาจไม่เรียงตามเวลา (ADR-0012) |
 
 ## 7. `configs_system` (ค่าตั้งต้นระบบ)
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `config_key` | String | ชื่อตัวแปร (เช่น `target_coverage_percent`, `current_year`) |
-| `config_value` | String | ค่าของตัวแปร |
-| `description` | String | คำอธิบาย |
+
+| Column         | Type   | Description                                             |
+| :------------- | :----- | :------------------------------------------------------ |
+| `config_key`   | String | ชื่อตัวแปร (เช่น `target_coverage_percent`, `current_year`) |
+| `config_value` | String | ค่าของตัวแปร                                              |
+| `description`  | String | คำอธิบาย                                                 |
 
 ## 8. `sessions` (จัดการเซสชันการเข้าสู่ระบบ)
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `session_id` | String | รหัสเซสชัน (UUID) |
-| `user_id` | String | รหัสผู้ใช้ (Foreign Key เชื่อมโยงกับ `id` ในตาราง `Users`) |
-| `token` | String | SHA-256 hex digest ของ Google access token ที่ใช้ล็อกอิน (เก็บเพื่อสอบทานเท่านั้น) — ไม่มี credential ที่ใช้งานได้ถูกเก็บในชีต การยืนยันตัวตนใช้ `session_id` ไม่ได้ใช้คอลัมน์นี้ แถวเดิมที่เคยเก็บ token ดิบเยียวยาครั้งเดียวหลัง deploy ด้วย `migrateSessionsTokenDigest` (GAS editor) |
-| `ip_address` | String | หมายเลข IP ของผู้ใช้งาน |
-| `user_agent` | String | ข้อมูลเบราว์เซอร์และอุปกรณ์ (User Agent) |
-| `expires_at` | DateTime | วันเวลาที่เซสชันหมดอายุ |
-| `created_at` | DateTime | วันเวลาที่สร้างเซสชัน |
 
+| Column       | Type     | Description                                                                                                                                                                                                                                    |
+| :----------- | :------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session_id` | String   | รหัสเซสชัน (UUID)                                                                                                                                                                                                                                |
+| `user_id`    | String   | รหัสผู้ใช้ (Foreign Key เชื่อมโยงกับ `id` ในตาราง `Users`)                                                                                                                                                                                            |
+| `token`      | String   | SHA-256 hex digest ของ Google access token ที่ใช้ล็อกอิน (เก็บเพื่อสอบทานเท่านั้น) — ไม่มี credential ที่ใช้งานได้ถูกเก็บในชีต การยืนยันตัวตนใช้ `session_id` ไม่ได้ใช้คอลัมน์นี้ แถวเดิมที่เคยเก็บ token ดิบเยียวยาครั้งเดียวหลัง deploy ด้วย `migrateSessionsTokenDigest` (GAS editor) |
+| `ip_address` | String   | หมายเลข IP ของผู้ใช้งาน                                                                                                                                                                                                                           |
+| `user_agent` | String   | ข้อมูลเบราว์เซอร์และอุปกรณ์ (User Agent)                                                                                                                                                                                                             |
+| `expires_at` | DateTime | วันเวลาที่เซสชันหมดอายุ                                                                                                                                                                                                                             |
+| `created_at` | DateTime | วันเวลาที่สร้างเซสชัน                                                                                                                                                                                                                               |
 
 ## 9. `vaccine_rules` — การตั้งค่าตรวจวันที่
 
@@ -156,15 +167,15 @@
 
 เก็บแถวข้อมูลรวม (aggregate) ที่ ETL ราตรีดึงจาก MOPH OpenData และให้ `getOpenData` อ่านกลับ ไม่ใช่ข้อมูลรายบุคคล
 
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `sync_id` | String | รหัสรอบซิงค์ (UUID) ร่วมกันทุกแถวที่เขียนในรอบเดียวกัน |
-| `table_name` | String | ชุดข้อมูล OpenData เช่น `s_epi1`, `s_epi_complete` |
-| `fiscal_year` | String | ปีงบประมาณของข้อมูลชุดนั้น |
-| `hospcode` | String | รหัสหน่วยบริการ (ว่างได้สำหรับแถวระดับพื้นที่) |
-| `areacode` | String | รหัสพื้นที่ (อำเภอ/ตำบล) |
-| `raw_json` | String (JSON) | แถวข้อมูลดิบจาก OpenData หนึ่งรายการต่อแถว |
-| `updated_at` | String (ISO 8601) | เวลาที่รอบซิงค์เขียนแถวนี้ เก็บเป็นข้อความ ISO 8601 ตามสัญญาข้อความของชีตนี้ (เช่น `2026-09-28T11:58:46.917Z`) |
+| Column        | Type              | Description                                                                                    |
+| :------------ | :---------------- | :--------------------------------------------------------------------------------------------- |
+| `sync_id`     | String            | รหัสรอบซิงค์ (UUID) ร่วมกันทุกแถวที่เขียนในรอบเดียวกัน                                                    |
+| `table_name`  | String            | ชุดข้อมูล OpenData เช่น `s_epi1`, `s_epi_complete`                                                 |
+| `fiscal_year` | String            | ปีงบประมาณของข้อมูลชุดนั้น                                                                           |
+| `hospcode`    | String            | รหัสหน่วยบริการ (ว่างได้สำหรับแถวระดับพื้นที่)                                                            |
+| `areacode`    | String            | รหัสพื้นที่ (อำเภอ/ตำบล)                                                                            |
+| `raw_json`    | String (JSON)     | แถวข้อมูลดิบจาก OpenData หนึ่งรายการต่อแถว                                                           |
+| `updated_at`  | String (ISO 8601) | เวลาที่รอบซิงค์เขียนแถวนี้ เก็บเป็นข้อความ ISO 8601 ตามสัญญาข้อความของชีตนี้ (เช่น `2026-09-28T11:58:46.917Z`) |
 
 ข้อตกลงสคีมา (Issue #15):
 
@@ -179,13 +190,13 @@
 
 เก็บสรุปที่คำนวณล่วงหน้าจากข้อมูลรายบุคคล (ตัวเลขรวมเท่านั้น) เพื่อให้หน้า Dashboard/Comparison เรียกดูได้โดยไม่ต้องดึงข้อมูลรายบุคคล
 
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | String | `<targetTable>_<fiscalYear>_<quarter\|all>` เช่น `Epi_1_Year_2568_all`, `Epi_1_Year_2568_1` (ไตรมาส 1–4) และรูปแบบรุ่นเดิม `<targetTable>_<fiscalYear>` (legacy) |
-| `targetTable` | String | `Epi_1_Year` / `Epi_2_Year` / `Epi_3_Year` / `Epi_5_Year` |
-| `fiscalYear` | String/Number | ปีงบประมาณของสรุปชุดนั้น |
+| Column        | Type          | Description                                                                                                                                                                                                                                                  |
+| :------------ | :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | String        | `<targetTable>_<fiscalYear>_<quarter\|all>` เช่น `Epi_1_Year_2568_all`, `Epi_1_Year_2568_1` (ไตรมาส 1–4) และรูปแบบรุ่นเดิม `<targetTable>_<fiscalYear>` (legacy)                                                                                                  |
+| `targetTable` | String        | `Epi_1_Year` / `Epi_2_Year` / `Epi_3_Year` / `Epi_5_Year`                                                                                                                                                                                                    |
+| `fiscalYear`  | String/Number | ปีงบประมาณของสรุปชุดนั้น                                                                                                                                                                                                                                          |
 | `summaryData` | String (JSON) | สรุปตามมุมมองที่ 1/2 (`total`, `view2Coverage`, `view2Passed`, `view2ApplicableTotal`, `view2PendingCount`, `view2NotEvaluableCount`, `view2ReviewCount`, `view1ReviewDoses`, breakdown ตามวัคซีน/หน่วยบริการ) — โครงสร้างมีการวิวัฒน์ตามรุ่น สรุปรุ่นเก่าอาจไม่มีฟิลด์ที่เพิ่มในภายหลัง |
-| `updated_at` | DateTime | เวลาที่คำนวณ/เขียนสรุปชุดนั้นล่าสุด (ไม่ใช่เวลาอัปโหลดไฟล์ต้นทาง) |
+| `updated_at`  | DateTime      | เวลาที่คำนวณ/เขียนสรุปชุดนั้นล่าสุด (ไม่ใช่เวลาอัปโหลดไฟล์ต้นทาง)                                                                                                                                                                                                          |
 
 ข้อตกลง (Issue #22):
 

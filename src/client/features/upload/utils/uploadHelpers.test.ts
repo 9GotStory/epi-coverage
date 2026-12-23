@@ -3,8 +3,16 @@ import { cleanData, parseDate } from './uploadHelpers';
 import { parseHdcFile } from './parseHdcFile';
 
 // Synthetic values only.
-const base = { hoscode: '00588', cid: '0000000000001', name: 'ข้อมูล', lname: 'จำลอง', birth: '2025-01-01', bcg_date: '2025-01-01' };
-const json = (rows: unknown) => new File([JSON.stringify(rows)], 'EPI-1YEAR.json', { type: 'application/json' });
+const base = {
+  hoscode: '00588',
+  cid: '0000000000001',
+  name: 'ข้อมูล',
+  lname: 'จำลอง',
+  birth: '2025-01-01',
+  bcg_date: '2025-01-01',
+};
+const json = (rows: unknown) =>
+  new File([JSON.stringify(rows)], 'EPI-1YEAR.json', { type: 'application/json' });
 
 describe('Issue #216 — parseDate never guesses the field order of a date string', () => {
   // The Product Owner chose option A: a day-first string is a wrong date format, never converted.
@@ -23,7 +31,7 @@ describe('Issue #216 — parseDate never guesses the field order of a date strin
     ['2024/05/01'],
     ['20240501'],
     ['ไม่ทราบ'],
-  ])('does not turn %j into a date', value => {
+  ])('does not turn %j into a date', (value) => {
     expect(parseDate(value)).toBeNull();
   });
 
@@ -63,18 +71,28 @@ describe('Issue #216 — parseDate never guesses the field order of a date strin
 });
 
 describe('Issue #216 — the import refuses a wrong date format instead of rewriting it', () => {
-  it.each([['01/05/2567'], ['25/05/2567'], ['08-10-2567'], ['5'], ['2567']])('cleanData refuses %j and names the column', value => {
-    expect(() => cleanData([{ ...base, opv3_date: value }])).toThrow('วันที่ไม่ถูกต้อง: opv3_date');
-    expect(() => cleanData([{ ...base, birth: value }])).toThrow('วันที่ไม่ถูกต้อง: birth');
-  });
+  it.each([['01/05/2567'], ['25/05/2567'], ['08-10-2567'], ['5'], ['2567']])(
+    'cleanData refuses %j and names the column',
+    (value) => {
+      expect(() => cleanData([{ ...base, opv3_date: value }])).toThrow('วันที่ไม่ถูกต้อง: opv3_date');
+      expect(() => cleanData([{ ...base, birth: value }])).toThrow('วันที่ไม่ถูกต้อง: birth');
+    },
+  );
 
   it('refuses the whole file for a day-first vaccine or birth date', async () => {
-    await expect(parseHdcFile(json([{ ...base, bcg_date: '01/05/2567' }]), 1)).rejects.toThrow('วันที่ไม่ถูกต้อง: bcg_date');
-    await expect(parseHdcFile(json([{ ...base, birth: '01/01/2568' }]), 1)).rejects.toThrow('วันที่ไม่ถูกต้อง: birth');
+    await expect(parseHdcFile(json([{ ...base, bcg_date: '01/05/2567' }]), 1)).rejects.toThrow(
+      'วันที่ไม่ถูกต้อง: bcg_date',
+    );
+    await expect(parseHdcFile(json([{ ...base, birth: '01/01/2568' }]), 1)).rejects.toThrow(
+      'วันที่ไม่ถูกต้อง: birth',
+    );
   });
 
   it('still imports the formats that already work', async () => {
-    const { rows } = await parseHdcFile(json([{ ...base, birth: '2568-01-01', bcg_date: 45658 }]), 1);
+    const { rows } = await parseHdcFile(
+      json([{ ...base, birth: '2568-01-01', bcg_date: 45658 }]),
+      1,
+    );
     expect(rows[0]).toMatchObject({ birth: '2025-01-01', bcg_date: '2025-01-01' });
   });
 });

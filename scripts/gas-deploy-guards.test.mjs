@@ -48,7 +48,7 @@ const VALID_APPSSCRIPT_JSON = `${JSON.stringify(
     ],
   },
   null,
-  2
+  2,
 )}\n`;
 
 const ISOLATED_TEST_ENV = {
@@ -87,33 +87,30 @@ function createTempGasRepo(t, { includeRuntimeChange = true, useTagBaseline = fa
 
   writeFileSync(
     path.join(repoDir, '.gitignore'),
-    'backend/deploy.config.sh\nbackend/.clasp.json\n.impeccable/\n'
+    'backend/deploy.config.sh\nbackend/.clasp.json\n.impeccable/\n',
   );
   writeFileSync(path.join(repoDir, 'AGENTS.md'), '# Rules\n');
   writeFileSync(path.join(repoDir, 'src', 'client', 'App.tsx'), 'export const App = () => null;\n');
   writeFileSync(path.join(repoDir, 'backend', 'src', 'appsscript.json'), VALID_APPSSCRIPT_JSON);
   writeFileSync(
     path.join(repoDir, 'backend', 'src', 'Router.js'),
-    'function doPost() { return "v1"; }\n'
+    'function doPost() { return "v1"; }\n',
   );
-  writeFileSync(
-    path.join(repoDir, 'backend', 'tests', 'router.test.cjs'),
-    '// synthetic test\n'
-  );
+  writeFileSync(path.join(repoDir, 'backend', 'tests', 'router.test.cjs'), '// synthetic test\n');
 
   // Copy real repo's defensive .claspignore, deploy.sh, and guard script
   copyFileSync(
     path.join(REAL_REPO_ROOT, 'backend', '.claspignore'),
-    path.join(repoDir, 'backend', '.claspignore')
+    path.join(repoDir, 'backend', '.claspignore'),
   );
   copyFileSync(
     path.join(REAL_REPO_ROOT, 'backend', 'deploy.sh'),
-    path.join(repoDir, 'backend', 'deploy.sh')
+    path.join(repoDir, 'backend', 'deploy.sh'),
   );
   chmodSync(path.join(repoDir, 'backend', 'deploy.sh'), 0o755);
   copyFileSync(
     path.join(REAL_REPO_ROOT, 'scripts', 'gas-deploy-guards.mjs'),
-    path.join(repoDir, 'scripts', 'gas-deploy-guards.mjs')
+    path.join(repoDir, 'scripts', 'gas-deploy-guards.mjs'),
   );
 
   git(repoDir, ['add', '.']);
@@ -123,7 +120,7 @@ function createTempGasRepo(t, { includeRuntimeChange = true, useTagBaseline = fa
   if (includeRuntimeChange) {
     writeFileSync(
       path.join(repoDir, 'backend', 'src', 'Router.js'),
-      'function doPost() { return "v2"; }\n'
+      'function doPost() { return "v2"; }\n',
     );
     git(repoDir, ['add', 'backend/src/Router.js']);
     git(repoDir, ['commit', '-m', 'feat(backend): update router']);
@@ -134,26 +131,29 @@ function createTempGasRepo(t, { includeRuntimeChange = true, useTagBaseline = fa
   // Untracked local clasp & deploy config files (gitignored)
   writeFileSync(
     path.join(repoDir, 'backend', '.clasp.json'),
-    `${JSON.stringify({ scriptId: SYNTHETIC_SCRIPT_ID, rootDir: 'src' }, null, 2)}\n`
+    `${JSON.stringify({ scriptId: SYNTHETIC_SCRIPT_ID, rootDir: 'src' }, null, 2)}\n`,
   );
 
   if (useTagBaseline) {
     git(repoDir, ['tag', 'gas-deployed', baselineCommit]);
     writeFileSync(
       path.join(repoDir, 'backend', 'deploy.config.sh'),
-      `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\n`
+      `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\n`,
     );
   } else {
     writeFileSync(
       path.join(repoDir, 'backend', 'deploy.config.sh'),
-      `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${baselineCommit}"\n`
+      `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${baselineCommit}"\n`,
     );
   }
 
   return { repoDir, baselineCommit, headCommit };
 }
 
-function createMockBinDir(t, { verifyExitCode = 0, claspPushExitCode = 0, claspDeployExitCode = 0 } = {}) {
+function createMockBinDir(
+  t,
+  { verifyExitCode = 0, claspPushExitCode = 0, claspDeployExitCode = 0 } = {},
+) {
   const binDir = mkdtempSync(path.join(os.tmpdir(), 'epi-gas-mock-bin-'));
   const logFile = path.join(binDir, 'invocations.log');
   writeFileSync(logFile, '');
@@ -167,7 +167,7 @@ function createMockBinDir(t, { verifyExitCode = 0, claspPushExitCode = 0, claspD
     `#!/bin/sh
 echo "pnpm $*" >> "${logFile}"
 exit ${verifyExitCode}
-`
+`,
   );
   chmodSync(pnpmShim, 0o755);
 
@@ -185,7 +185,7 @@ for arg in "$@"; do
   fi
 done
 exit 0
-`
+`,
   );
   chmodSync(npxShim, 0o755);
 
@@ -250,7 +250,7 @@ test('parseDeployArgs rejects every unknown or bypass flag fail-closed', () => {
     assert.throws(
       () => parseDeployArgs([flag]),
       /Unknown|unsupported|bypass/i,
-      `Expected flag ${flag} to be rejected fail-closed`
+      `Expected flag ${flag} to be rejected fail-closed`,
     );
   }
 
@@ -276,7 +276,7 @@ test('parseDeployConfigFile validates DEPLOYMENT_ID and rejects unsafe/placehold
   const sha = 'a'.repeat(40);
   writeFileSync(
     validPath,
-    `# comment\nexport DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT='${sha}'\n`
+    `# comment\nexport DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT='${sha}'\n`,
   );
   const parsed = parseDeployConfigFile(validPath);
   assert.equal(parsed.DEPLOYMENT_ID, SYNTHETIC_DEPLOYMENT_ID);
@@ -342,7 +342,7 @@ test('happy path accepts gas-deployed git tag as verified baseline evidence', (t
   // Matching LAST_DEPLOYED_COMMIT + gas-deployed tag also passes
   writeFileSync(
     path.join(repoDir, 'backend', 'deploy.config.sh'),
-    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${baselineCommit}"\n`
+    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${baselineCommit}"\n`,
   );
   const bothResult = runGasDeploy({
     argv: ['--dry-run'],
@@ -400,7 +400,7 @@ test('--dry-run still fails closed when Verification Gate fails', (t) => {
           return { status: 0 };
         },
       }),
-    /Verification Gate/i
+    /Verification Gate/i,
   );
 
   assert.equal(claspCalls, 0);
@@ -424,7 +424,7 @@ test('Guard 1 (Dirty Working Tree): fails closed on modified tracked file or unt
           return { status: 0 };
         },
       }),
-    /working tree is dirty/i
+    /working tree is dirty/i,
   );
 
   git(repoDir, ['checkout', '--', 'AGENTS.md']);
@@ -442,7 +442,7 @@ test('Guard 1 (Dirty Working Tree): fails closed on modified tracked file or unt
           return { status: 0 };
         },
       }),
-    /working tree is dirty/i
+    /working tree is dirty/i,
   );
 
   assert.equal(claspCalls, 0);
@@ -457,17 +457,11 @@ test('Guard 2 (GAS Upload Manifest): fails closed on bad rootDir, invalid appssc
   assert.throws(() => assertGasUploadManifest({ repoRoot: repoDir }), /missing.*\.clasp\.json/i);
 
   // Bad rootDir targeting backend root instead of src
-  writeFileSync(
-    claspJsonPath,
-    JSON.stringify({ scriptId: SYNTHETIC_SCRIPT_ID, rootDir: '.' })
-  );
+  writeFileSync(claspJsonPath, JSON.stringify({ scriptId: SYNTHETIC_SCRIPT_ID, rootDir: '.' }));
   assert.throws(() => assertGasUploadManifest({ repoRoot: repoDir }), /rootDir/i);
 
   // Restore valid .clasp.json
-  writeFileSync(
-    claspJsonPath,
-    JSON.stringify({ scriptId: SYNTHETIC_SCRIPT_ID, rootDir: 'src' })
-  );
+  writeFileSync(claspJsonPath, JSON.stringify({ scriptId: SYNTHETIC_SCRIPT_ID, rootDir: 'src' }));
 
   // Missing and invalid appsscript.json
   const appsscriptPath = path.join(repoDir, 'backend', 'src', 'appsscript.json');
@@ -493,7 +487,7 @@ test('Guard 2 (GAS Upload Manifest): fails closed on bad rootDir, invalid appssc
     assert.throws(
       () => assertGasUploadManifest({ repoRoot: repoDir }),
       /forbidden|not eligible|upload manifest/i,
-      `Expected ${label} (${relPath}) to fail closed`
+      `Expected ${label} (${relPath}) to fail closed`,
     );
     rmSync(absPath, { force: true });
     if (relPath.includes('.impeccable')) {
@@ -522,13 +516,17 @@ test('Guard 2 (GAS Upload Manifest): fails closed on bad rootDir, invalid appssc
   writeFileSync(path.join(repoDir, 'backend', 'src', 'LocalScratch.js'), 'function scratch() {}\n');
   assert.throws(
     () => assertGasUploadManifest({ repoRoot: repoDir, headCommit, env: ISOLATED_TEST_ENV }),
-    /uncommitted\/untracked/i
+    /uncommitted\/untracked/i,
   );
   rmSync(path.join(repoDir, 'backend', 'src', 'LocalScratch.js'), { force: true });
   writeFileSync(path.join(repoDir, '.git', 'info', 'exclude'), '');
 
   // Valid manifest passes
-  const manifest = assertGasUploadManifest({ repoRoot: repoDir, headCommit, env: ISOLATED_TEST_ENV });
+  const manifest = assertGasUploadManifest({
+    repoRoot: repoDir,
+    headCommit,
+    env: ISOLATED_TEST_ENV,
+  });
   assert.deepEqual(manifest.eligibleFiles, ['Router.js', 'appsscript.json']);
 });
 
@@ -552,10 +550,15 @@ test('Guard 3 (Last Deployed Baseline): fails closed when missing, malformed, un
   assert.throws(run, /Last Deployed Baseline.*missing/i);
 
   // 2. Malformed / placeholder baseline
-  for (const badBaseline of ['<40-char-git-commit-sha>', baselineCommit.slice(0, 10), 'HEAD', 'main']) {
+  for (const badBaseline of [
+    '<40-char-git-commit-sha>',
+    baselineCommit.slice(0, 10),
+    'HEAD',
+    'main',
+  ]) {
     writeFileSync(
       configPath,
-      `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${badBaseline}"\n`
+      `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${badBaseline}"\n`,
     );
     assert.throws(run, /40-character|malformed|Last Deployed Baseline/i);
   }
@@ -563,7 +566,7 @@ test('Guard 3 (Last Deployed Baseline): fails closed when missing, malformed, un
   // 3. Non-existent commit SHA
   writeFileSync(
     configPath,
-    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${'f'.repeat(40)}"\n`
+    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${'f'.repeat(40)}"\n`,
   );
   assert.throws(run, /does not exist|unverifiable|Last Deployed Baseline/i);
 
@@ -577,7 +580,7 @@ test('Guard 3 (Last Deployed Baseline): fails closed when missing, malformed, un
 
   writeFileSync(
     configPath,
-    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${divergedSha}"\n`
+    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${divergedSha}"\n`,
   );
   assert.throws(run, /ancestor/i);
 
@@ -585,7 +588,7 @@ test('Guard 3 (Last Deployed Baseline): fails closed when missing, malformed, un
   git(repoDir, ['tag', 'gas-deployed', headCommit]);
   writeFileSync(
     configPath,
-    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${baselineCommit}"\n`
+    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${baselineCommit}"\n`,
   );
   assert.throws(run, /conflict|mismatch/i);
   git(repoDir, ['tag', '-d', 'gas-deployed']);
@@ -593,7 +596,7 @@ test('Guard 3 (Last Deployed Baseline): fails closed when missing, malformed, un
   // 6. Mismatched LAST_DEPLOYED_BACKEND_TREE
   writeFileSync(
     configPath,
-    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${baselineCommit}"\nLAST_DEPLOYED_BACKEND_TREE="${'b'.repeat(40)}"\n`
+    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${baselineCommit}"\nLAST_DEPLOYED_BACKEND_TREE="${'b'.repeat(40)}"\n`,
   );
   assert.throws(run, /LAST_DEPLOYED_BACKEND_TREE/i);
 });
@@ -605,7 +608,10 @@ test('Guard 3 (Last Deployed Baseline): fails closed when baseline commit lacks 
   t.after(() => rmSync(freshDir, { recursive: true, force: true }));
 
   git(freshDir, ['init', '-b', 'main']);
-  writeFileSync(path.join(freshDir, '.gitignore'), 'backend/deploy.config.sh\nbackend/.clasp.json\n');
+  writeFileSync(
+    path.join(freshDir, '.gitignore'),
+    'backend/deploy.config.sh\nbackend/.clasp.json\n',
+  );
   writeFileSync(path.join(freshDir, 'README.md'), '# init\n');
   git(freshDir, ['add', '.']);
   git(freshDir, ['commit', '-m', 'init without backend']);
@@ -616,18 +622,18 @@ test('Guard 3 (Last Deployed Baseline): fails closed when baseline commit lacks 
   writeFileSync(path.join(freshDir, 'backend', 'src', 'Router.js'), 'function doPost() {}\n');
   copyFileSync(
     path.join(repoDir, 'backend', '.claspignore'),
-    path.join(freshDir, 'backend', '.claspignore')
+    path.join(freshDir, 'backend', '.claspignore'),
   );
   git(freshDir, ['add', '.']);
   git(freshDir, ['commit', '-m', 'add backend']);
 
   writeFileSync(
     path.join(freshDir, 'backend', '.clasp.json'),
-    JSON.stringify({ scriptId: SYNTHETIC_SCRIPT_ID, rootDir: 'src' })
+    JSON.stringify({ scriptId: SYNTHETIC_SCRIPT_ID, rootDir: 'src' }),
   );
   writeFileSync(
     path.join(freshDir, 'backend', 'deploy.config.sh'),
-    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${rootCommit}"\n`
+    `DEPLOYMENT_ID="${SYNTHETIC_DEPLOYMENT_ID}"\nLAST_DEPLOYED_COMMIT="${rootCommit}"\n`,
   );
 
   assert.throws(
@@ -642,7 +648,7 @@ test('Guard 3 (Last Deployed Baseline): fails closed when baseline commit lacks 
           throw new Error('clasp must never run');
         },
       }),
-    /appsscript\.json/i
+    /appsscript\.json/i,
   );
 });
 
@@ -681,7 +687,7 @@ test('Guard 4 (Governance-Only Refusal): fails closed when no backend runtime fi
   // 4. Runtime change added and then reverted (net diff under backend/src is empty)
   writeFileSync(
     path.join(repoDir, 'backend', 'src', 'Router.js'),
-    'function doPost() { return "temp"; }\n'
+    'function doPost() { return "temp"; }\n',
   );
   git(repoDir, ['add', 'backend/src/Router.js']);
   git(repoDir, ['commit', '-m', 'temp runtime edit']);
@@ -708,7 +714,7 @@ test('Guard 5 (Verification Gate & Non-Circular Execution): fails closed on veri
           return { status: 0 };
         },
       }),
-    /Verification Gate/i
+    /Verification Gate/i,
   );
   assert.equal(claspCalls, 0);
 
@@ -725,7 +731,7 @@ test('Guard 5 (Verification Gate & Non-Circular Execution): fails closed on veri
           return { status: 0 };
         },
       }),
-    /Circular execution/i
+    /Circular execution/i,
   );
   assert.equal(claspCalls, 0);
 });
@@ -747,7 +753,7 @@ test('clasp push and clasp deploy failures fail closed', (t) => {
           return { status: args[0] === 'push' ? 1 : 0 };
         },
       }),
-    /clasp push/i
+    /clasp push/i,
   );
 
   assert.deepEqual(claspCalls, [['push', '-f']]);
@@ -762,7 +768,7 @@ test('clasp push and clasp deploy failures fail closed', (t) => {
         runVerify: () => ({ status: 0 }),
         runClasp: (args) => ({ status: args[0] === 'deploy' ? 1 : 0 }),
       }),
-    /clasp deploy/i
+    /clasp deploy/i,
   );
 });
 
@@ -778,11 +784,15 @@ test('subprocess: real backend/deploy.sh enforces guards with Mock Commands only
   };
 
   // 1. --dry-run runs mock pnpm verify and ZERO clasp commands
-  const dryRun = spawnSync('bash', [path.join(repoDir, 'backend', 'deploy.sh'), '--dry-run', 'Dry test'], {
-    cwd: repoDir,
-    env: testEnv,
-    encoding: 'utf8',
-  });
+  const dryRun = spawnSync(
+    'bash',
+    [path.join(repoDir, 'backend', 'deploy.sh'), '--dry-run', 'Dry test'],
+    {
+      cwd: repoDir,
+      env: testEnv,
+      encoding: 'utf8',
+    },
+  );
   assert.equal(dryRun.status, 0, dryRun.stderr);
   assert.deepEqual(readLog(), ['pnpm verify']);
 

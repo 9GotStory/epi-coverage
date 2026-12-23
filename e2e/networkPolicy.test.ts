@@ -28,13 +28,19 @@ describe('E2E loopback-only network policy', () => {
 
   it('stubs only the exact Google Identity client script URL offline', () => {
     expect(classifyE2ERequest('https://accounts.google.com/gsi/client')).toBe('stub-gsi-client');
-    expect(classifyE2ERequest('https://accounts.google.com/o/oauth2/v2/auth')).toBe('block-external');
+    expect(classifyE2ERequest('https://accounts.google.com/o/oauth2/v2/auth')).toBe(
+      'block-external',
+    );
     expect(classifyE2ERequest('http://accounts.google.com/gsi/client')).toBe('block-external');
   });
 
   it('fails closed on every external or malformed URL (including unmocked GAS and MOPH)', () => {
-    expect(classifyE2ERequest('https://script.google.com/macros/s/fake/exec')).toBe('block-external');
-    expect(classifyE2ERequest('https://opendata.moph.go.th/api/report_data')).toBe('block-external');
+    expect(classifyE2ERequest('https://script.google.com/macros/s/fake/exec')).toBe(
+      'block-external',
+    );
+    expect(classifyE2ERequest('https://opendata.moph.go.th/api/report_data')).toBe(
+      'block-external',
+    );
     expect(classifyE2ERequest('https://cdn.example.test/styles.css')).toBe('block-external');
     expect(classifyE2ERequest('https://example.com/')).toBe('block-external');
     expect(classifyE2ERequest('http://192.168.1.10:5199/')).toBe('block-external');
