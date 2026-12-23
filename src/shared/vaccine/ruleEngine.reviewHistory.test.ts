@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { evaluateDynamicV1, evaluateDynamicV2 } from './ruleEngine';
 import type { VaccineRule } from './ruleEngine';
-import type { EpiRecord } from '../../types';
+import type { EpiRecord } from './types';
 
 // Issue #102 (ADR-0006 ข้อ 4): คำเตือนวันที่ = "ตรวจสอบประวัติ" ไม่ใช่เข็มขาด
 const noChecks = {

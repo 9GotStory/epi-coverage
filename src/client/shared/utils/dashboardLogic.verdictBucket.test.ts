@@ -11,7 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from './vaccine/ruleEngine';
+import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
 /** กฎ V2 จำลองจาก seed 1 ปี: BCG (ALL) + MMR เข็ม 1 (ALL) พร้อม identity ตามสัญญา #26 */

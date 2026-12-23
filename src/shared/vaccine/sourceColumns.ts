@@ -1,4 +1,4 @@
-import type { EpiRecord } from '../../types';
+import type { EpiRecord } from './types';
 export function hasSourceColumn(record: EpiRecord, field: string): boolean {
   if (record.source_columns) {
     try {

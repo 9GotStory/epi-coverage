@@ -13,8 +13,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, evaluateDynamicV2 } from './vaccine/ruleEngine';
-import type { VaccineRule } from './vaccine/ruleEngine';
+import { evaluateDynamicV1, evaluateDynamicV2 } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord } from '../types';
 
 const noChecks = {

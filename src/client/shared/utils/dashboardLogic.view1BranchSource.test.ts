@@ -19,8 +19,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, markSourceAware } from './vaccine/ruleEngine';
-import type { VaccineRule } from './vaccine/ruleEngine';
+import { evaluateDynamicV1, markSourceAware } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
 const rotaRule: VaccineRule = {

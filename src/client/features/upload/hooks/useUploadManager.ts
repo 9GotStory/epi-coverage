@@ -8,12 +8,8 @@ import { fetchApi, ServerAnswerError, LOST_RESPONSE_MESSAGE } from '../../../sha
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { calcGroupSummary } from '../../../shared/utils/dashboardLogic';
 
-import {
-  evaluateDynamicV1,
-  evaluateDynamicV2,
-  markSourceAware,
-} from '../../../shared/utils/vaccine/ruleEngine';
-import type { VaccineRule } from '../../../shared/utils/vaccine/ruleEngine';
+import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import { getAgeGroupFromTable, getAgeFromTable } from '../utils/uploadHelpers';
 import { getBirthDateRangeForQuarter } from '../../../shared/utils/dateUtils';
 import type { EpiRecord } from '../../../shared/types';

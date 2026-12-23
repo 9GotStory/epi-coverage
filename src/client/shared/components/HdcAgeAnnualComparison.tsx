@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown, ChevronUp, Landmark } from 'lucide-react';
 import type { LegacyCompatibleGroupSummary } from '../utils/dashboardLogic';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import { useHdcAgeAnnualReference } from '../hooks/useHdcAgeAnnualReference';
 import { findHdcAgeMetric, formatHdcProcessingDate } from '../utils/hdcAnnualReference';
 import { formatDateTimeStr } from '../utils/dateUtils';

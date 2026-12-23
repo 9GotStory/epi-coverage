@@ -1,12 +1,12 @@
 import { hasSourceColumn } from './sourceColumns';
 import { isOutPlanRule } from './rulePresentation';
-import type { VaccineDateChecks } from '../../types/vaccineDateChecks';
+import type { VaccineDateChecks } from './types';
 import { dateKey, getRuleDateWarnings } from './dateWarnings';
-import { calendarDay } from './hdcData';
+import { calendarDay } from './calendarDay';
 import { ruleApplicability } from './birthWindow';
 import type { BirthWindow } from './birthWindow';
 import { differenceInMonths, isValid } from 'date-fns';
-import type { BirthWindowSide, EpiRecord, InapplicableRule, VaccineStatus } from '../../types';
+import type { BirthWindowSide, EpiRecord, InapplicableRule, VaccineStatus } from './types';
 export interface View1Evaluation {
   unknownVaccines?: string[];
   unknownRuleNames?: string[];

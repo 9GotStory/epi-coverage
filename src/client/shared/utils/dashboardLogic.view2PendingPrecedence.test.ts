@@ -21,8 +21,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from './vaccine/ruleEngine';
-import type { VaccineRule } from './vaccine/ruleEngine';
+import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
 /** กฎ V2 จำลองจาก seed 1 ปี: BCG (อายุเป้าหมาย 0) + MMR เข็ม 1 (อายุเป้าหมาย 9 เดือน) */

@@ -17,7 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
 import type { GroupSummary } from './dashboardLogic';
-import type { VaccineRule, View1Evaluation } from './vaccine/ruleEngine';
+import type { VaccineRule, View1Evaluation } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
 /** Forward persisted-entry shape (Decision E current contract) for assertions only. */

@@ -1,6 +1,6 @@
 import { useVaccineRules } from '../hooks/useVaccineRules';
-import { getRecordDateWarningDetails } from '../utils/vaccine/dateWarnings';
-import { evaluateDynamicV2 } from '../utils/vaccine/ruleEngine';
+import { getRecordDateWarningDetails } from '@shared/vaccine/dateWarnings';
+import { evaluateDynamicV2 } from '@shared/vaccine/ruleEngine';
 import { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { EpiRecord, VaccineStatus } from '../types';
@@ -14,7 +14,8 @@ import {
   formatDateTimeStr,
   getBirthDateRangeForQuarter,
 } from '../utils/dateUtils';
-import { getHdcExportRows, hdcValue } from '../utils/vaccine/hdcData';
+import { getHdcExportRows } from '../utils/vaccine/hdcData';
+import { hdcValue } from '@shared/vaccine/hdcValue';
 import { exportToExcel, exportToPdf } from '../exportUtils';
 
 interface HdcRecordsViewProps {

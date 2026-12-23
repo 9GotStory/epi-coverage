@@ -16,10 +16,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from './vaccine/ruleEngine';
-import type { VaccineRule } from './vaccine/ruleEngine';
-import { getRecordDateWarnings } from './vaccine/dateWarnings';
-import { inapplicableReason } from './vaccine/birthWindow';
+import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
+import { getRecordDateWarnings } from '@shared/vaccine/dateWarnings';
+import { inapplicableReason } from '@shared/vaccine/birthWindow';
 import type { EpiRecord } from '../types';
 
 const CUT_OFF = '2023-05-01';

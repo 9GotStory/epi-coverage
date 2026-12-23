@@ -8,7 +8,7 @@
  * silently changing date-check evaluation and pending-age math per viewer.
  *
  * This file deliberately pins the process timezone OUTSIDE UTC+7 before the
- * assertions (the sibling hdcData.test.ts pins Asia/Bangkok) — the identical
+ * assertions (the client hdcData.test.ts pins Asia/Bangkok) — the identical
  * expectations in both files prove the conversion is viewer-independent and
  * permanently Asia/Bangkok (UTC+7).
  *
@@ -16,7 +16,8 @@
  */
 process.env.TZ = 'America/New_York';
 import { describe, expect, it } from 'vitest';
-import { calendarDay, formatHdcDate } from './hdcData';
+import { calendarDay } from './calendarDay';
+import { formatHdcDate } from './hdcValue';
 
 describe('calendar day is fixed to the Thai calendar (UTC+7), not the viewer', () => {
   it('reads a Bangkok-midnight UTC timestamp as the Thai calendar day', () => {

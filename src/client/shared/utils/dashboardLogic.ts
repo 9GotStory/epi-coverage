@@ -1,6 +1,6 @@
 import type { EpiRecord, VaccineStatus } from '../types';
 import type { VaccineBreakdownEntry } from '../types/dashboardSummary';
-import type { View1Evaluation, VaccineRule } from './vaccine/ruleEngine';
+import type { View1Evaluation, VaccineRule } from '@shared/vaccine/ruleEngine';
 // We can define the return type for better type safety
 export interface GroupSummary {
   total: number;

@@ -1,6 +1,6 @@
-import { getRuleDateChecks } from '../../../shared/utils/vaccine/dateWarnings';
-import { buildDoseLabeler } from '../../../shared/utils/vaccine/rulePresentation';
-import { describeBirthWindow, hasBirthWindow } from '../../../shared/utils/vaccine/birthWindow';
+import { getRuleDateChecks } from '@shared/vaccine/dateWarnings';
+import { buildDoseLabeler } from '@shared/vaccine/rulePresentation';
+import { describeBirthWindow, hasBirthWindow } from '@shared/vaccine/birthWindow';
 import { useState, useEffect, useMemo } from 'react';
 import {
   Card,
@@ -41,7 +41,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
-import type { VaccineRule } from '../../../shared/utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
 import { useAvailableYears } from '../../../shared/hooks/useAvailableYears';
 import { useQueryClient } from '@tanstack/react-query';

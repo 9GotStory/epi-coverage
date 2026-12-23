@@ -7,7 +7,7 @@ import {
   markSourceAware,
 } from './ruleEngine';
 import type { VaccineRule } from './ruleEngine';
-import type { EpiRecord } from '../../types';
+import type { EpiRecord } from './types';
 
 describe('ruleEngine', () => {
   const mockRecord: EpiRecord = {
@@ -138,7 +138,7 @@ describe('ruleEngine', () => {
     it('flags a birth-date dose when the rule does NOT config target_age_months=0 (config คือความจริงเดียว)', () => {
       // อธิบาย contract: ถ้าไม่ config ระบบจะไม่เดาให้ — ต้องตั้ง target_age_months ใน rule เสมอ
       const noConfigRules: VaccineRule[] = [
-        { ...birthDoseRules[0], rule_id: 'bcg-noconf', target_age_months: undefined },
+        { ...birthDoseRules[0]!, rule_id: 'bcg-noconf', target_age_months: undefined },
       ];
       const rec: EpiRecord = { ...mockRecord, birth: '2024-10-08', bcg_date: '2024-10-08' };
       const errors = getDataErrors(rec, noConfigRules);
@@ -525,10 +525,10 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
 
   it('markSourceAware normalizes empty-string target_age_months from the sheet', () => {
     const [normalized] = markSourceAware([v1Rule({ target_age_months: '' as unknown as number })]);
-    expect(normalized.source_aware).toBe(true);
-    expect(normalized.target_age_months).toBeUndefined();
+    expect(normalized?.source_aware).toBe(true);
+    expect(normalized?.target_age_months).toBeUndefined();
     const [kept] = markSourceAware([v1Rule({ target_age_months: 9 })]);
-    expect(kept.target_age_months).toBe(9);
+    expect(kept?.target_age_months).toBe(9);
   });
 });
 

@@ -12,8 +12,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { VaccineHistoryModal } from './VaccineHistoryModal';
-import { getRecordDateWarningDetails } from '../utils/vaccine/dateWarnings';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
+import { getRecordDateWarningDetails } from '@shared/vaccine/dateWarnings';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord } from '../types';
 
 const record: EpiRecord = {

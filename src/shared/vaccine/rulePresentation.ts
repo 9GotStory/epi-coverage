@@ -1,4 +1,4 @@
-import { vaccineFieldLabel } from './hdcData';
+import { vaccineFieldLabel } from './hdcValue';
 import type { VaccineRule } from './ruleEngine';
 
 /**
@@ -41,11 +41,11 @@ export function buildDoseLabeler(rules: VaccineRule[]): (field: string) => strin
   if (!map) {
     map = new Map<string, string>();
     for (const rule of rules) {
-      const fields = [
-        ...new Set([...rule.required_fields, ...(rule.branch_alt_fields || [])].filter(Boolean)),
-      ];
-      if (fields.length === 1 && rule.display_name && !map.has(fields[0]))
-        map.set(fields[0], rule.display_name);
+      const [field, ...others] = new Set(
+        [...rule.required_fields, ...(rule.branch_alt_fields || [])].filter(Boolean),
+      );
+      if (field && others.length === 0 && rule.display_name && !map.has(field))
+        map.set(field, rule.display_name);
     }
     labelMapCache.set(rules, map);
   }

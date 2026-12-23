@@ -1,5 +1,5 @@
-import { sortRulesForDisplay, isOutPlanRule } from '../utils/vaccine/rulePresentation';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
+import { sortRulesForDisplay, isOutPlanRule } from '@shared/vaccine/rulePresentation';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 interface VaccineRulesGuideProps {
   rules: VaccineRule[];

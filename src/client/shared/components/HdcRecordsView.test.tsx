@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HdcRecordsView } from './HdcRecordsView';
-import { markSourceAware } from '../utils/vaccine/ruleEngine';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
+import { markSourceAware } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord } from '../types';
 vi.mock('../exportUtils', () => ({ exportToExcel: vi.fn(), exportToPdf: vi.fn() }));
 

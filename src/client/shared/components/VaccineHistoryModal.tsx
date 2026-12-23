@@ -1,13 +1,15 @@
 import type { EpiRecord } from '../types';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
-import { getAgeInMonths } from '../utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
+import { getAgeInMonths } from '@shared/vaccine/ruleEngine';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { AlertTriangle } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { getHdcVaccineRows, hdcValue, formatHdcDate, calendarDay } from '../utils/vaccine/hdcData';
+import { getHdcVaccineRows } from '../utils/vaccine/hdcData';
+import { calendarDay } from '@shared/vaccine/calendarDay';
+import { formatHdcDate, hdcValue } from '@shared/vaccine/hdcValue';
 import { formatDateStr } from '../utils/dateUtils';
-import { inapplicableReason } from '../utils/vaccine/birthWindow';
-import { dateWarningNote, type DateWarning } from '../utils/vaccine/dateWarnings';
+import { inapplicableReason } from '@shared/vaccine/birthWindow';
+import { dateWarningNote, type DateWarning } from '@shared/vaccine/dateWarnings';
 import type { InapplicableRule } from '../types';
 
 interface VaccineHistoryModalProps {

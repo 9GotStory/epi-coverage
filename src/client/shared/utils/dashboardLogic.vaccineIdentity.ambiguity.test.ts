@@ -26,7 +26,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
-import type { VaccineRule, View1Evaluation } from './vaccine/ruleEngine';
+import type { VaccineRule, View1Evaluation } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
 /** Synthetic snapshot-time rule carrying the forward identity fields. */
