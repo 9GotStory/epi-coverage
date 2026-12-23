@@ -21,6 +21,9 @@ const LoginScreen = lazy(() =>
 const PendingScreen = lazy(() =>
   import('../features/auth/components/PendingScreen').then((m) => ({ default: m.PendingScreen })),
 );
+const FirstTimeSetup = lazy(() =>
+  import('../features/auth/components/FirstTimeSetup').then((m) => ({ default: m.FirstTimeSetup })),
+);
 
 const SuspenseWrapper = ({ children }: { children: React.ReactNode }) => (
   <Suspense
@@ -52,6 +55,14 @@ export const router = createBrowserRouter([
         element: (
           <SuspenseWrapper>
             <PendingScreen />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: '/setup',
+        element: (
+          <SuspenseWrapper>
+            <FirstTimeSetup />
           </SuspenseWrapper>
         ),
       },

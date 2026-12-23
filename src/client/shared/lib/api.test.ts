@@ -9,7 +9,15 @@
  * `window`. All payloads are synthetic.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchApi, fetchSession, LostResponseError, ServerAnswerError, signOut } from './api';
+import {
+  fetchApi,
+  fetchRegistration,
+  fetchSession,
+  LostResponseError,
+  register,
+  ServerAnswerError,
+  signOut,
+} from './api';
 
 vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
 
@@ -69,6 +77,28 @@ describe('Issue #239 — the Worker API', () => {
       '/api/session',
       expect.objectContaining({ method: 'DELETE' }),
     );
+  });
+
+  it('reads the Facilities a new person can register into', async () => {
+    const registration = { facilities: [{ hoscode: '06422', hosname: 'รพ.สต. จำลอง' }] };
+    answerWith(Response.json({ registration }));
+    await expect(fetchRegistration()).resolves.toEqual(registration);
+  });
+
+  it('a Facility Code that is a number is not the answer of the Worker', async () => {
+    const facilities = [{ hoscode: 6422, hosname: 'รพ.สต. จำลอง' }];
+    answerWith(Response.json({ registration: { facilities } }));
+    expect(await failureOf(fetchRegistration())).toBeInstanceOf(LostResponseError);
+  });
+
+  it('registers with the Facility Code as text', async () => {
+    const fetchStub = answerWith(new Response(null, { status: 204 }));
+    await register('06422');
+    expect(fetchStub).toHaveBeenCalledWith('/api/registration', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"hoscode":"06422"}',
+    });
   });
 
   it('a 401 is a Session End, and an answer from the server', async () => {

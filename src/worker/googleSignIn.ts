@@ -4,6 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import { auditEvent } from './auditLog';
 import type { AppEnv } from './env';
+import { deleteExpiredRegistrations, forgetRegistration, holdRegistration } from './registration';
 import { base64Url, HOST_COOKIE, newSession, randomToken } from './session';
 
 /** Sign-in with Google: Authorization Code with PKCE (ADR-0017). The browser never sees a Google token. */
@@ -94,6 +95,7 @@ googleSignIn.get('/callback', async (c) => {
 
   const { code, state } = c.req.query();
   if (!attempt || !code || state !== attempt.state) return refuse(c, 'failed', attempt?.returnTo);
+  forgetRegistration(c); // whoever used this browser before
 
   try {
     const profile = await profileFromGoogle(c, code, attempt.verifier);
@@ -101,7 +103,14 @@ googleSignIn.get('/callback', async (c) => {
 
     const account =
       (await findAccount(c, profile.sub)) ?? (await createFirstSuperadmin(c, profile));
-    if (!account) return refuse(c, 'unregistered');
+    if (!account) {
+      await holdRegistration(c, {
+        google_id: profile.sub,
+        email: profile.email,
+        name: profile.name,
+      });
+      return c.redirect(`${ownOrigin(c)}/setup`);
+    }
     if (account.status !== 'approved') return await refuseAccount(c, account);
 
     await signIn(c, account);
@@ -213,6 +222,7 @@ async function signIn(c: Context<AppEnv>, account: Account) {
   const session = await newSession(c, account.id, now);
   await c.env.DB.batch([
     ...session.statements,
+    deleteExpiredRegistrations(c, now),
     c.env.DB.prepare('UPDATE users SET last_login = ? WHERE id = ?').bind(
       now.toISOString(),
       account.id,

@@ -30,8 +30,9 @@ export function base64Url(bytes: Uint8Array) {
     .replaceAll('=', '');
 }
 
-async function hashOf(sessionId: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionId));
+/** What D1 stores in place of an id that only the browser may know. */
+export async function hashOf(id: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 

@@ -7,7 +7,7 @@
 - **Database:** Google Sheets
 - **Hosting:** Cloudflare Pages (build ล่าสุดก่อนย้ายโครงสร้าง)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ และ Session (§3.1) งานอื่นทั้งหมดยังเรียก GAS ตามเอกสารนี้จนกว่า ticket ของงานนั้นจะย้าย GAS ไม่รู้จัก Session ของ Worker งานที่ต้องเข้าสู่ระบบและยังไม่ย้ายจึงใช้ไม่ได้ในแอปที่รันจาก `main` และ staging ส่วน Pages + GAS เดิมไม่ได้รับผลกระทบ
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน และ Session (§3.1) งานอื่นทั้งหมดยังเรียก GAS ตามเอกสารนี้จนกว่า ticket ของงานนั้นจะย้าย GAS ไม่รู้จัก Session ของ Worker งานที่ต้องเข้าสู่ระบบและยังไม่ย้ายจึงใช้ไม่ได้ในแอปที่รันจาก `main` และ staging ส่วน Pages + GAS เดิมไม่ได้รับผลกระทบ
 
 ## 2. Technology Stack (Frontend)
 
@@ -26,6 +26,7 @@
 ### 3.1 ความปลอดภัย (Security & API Protection)
 
 - **การเข้าสู่ระบบ ([ADR-0017](adr/0017-google-sign-in-and-cookie-session.md)):** ปุ่มเข้าสู่ระบบเปิด `GET /api/auth/google` Worker สร้าง `state` กับ PKCE verifier เก็บใน cookie `__Host-epi_signin` (`HttpOnly` อายุ 10 นาที ใช้ครั้งเดียว) แล้วพาไป Google ขากลับที่ `/api/auth/google/callback` Worker ตรวจ `state` ก่อน แลก code ด้วย client secret อ่านโปรไฟล์ครั้งเดียว แล้วทิ้ง token browser ไม่เคยได้รับ Google token และไม่มี token หรือ digest ของ token เก็บอยู่ที่ใด Fail closed: ถ้ายังไม่ได้ตั้ง `GOOGLE_CLIENT_ID` หรือ `GOOGLE_CLIENT_SECRET` ทุกคนเข้าสู่ระบบไม่ได้ เมื่อสำเร็จพากลับหน้าเดิมที่อยู่ในแอปนี้เท่านั้น เมื่อไม่สำเร็จพาไป `/login?signin=<สาเหตุ>` (รายการใน `src/shared/auth.ts`) หรือ `/pending`
+- **การลงทะเบียน (Issue #240):** เมื่อ Google ยืนยันตัวตนแล้วแต่ยังไม่มีบัญชี Worker เก็บตัวตนนั้นไว้ในตาราง `registrations` ([`schema.md`](schema.md) §8.1) 10 นาที ให้ browser ถือเพียงรหัสสุ่มใน cookie `__Host-epi_registration` (`HttpOnly`) แล้วพาไป `/setup` เก็บใน D1 ได้เพราะผ่าน Google แล้วและมีได้หนึ่งแถวต่อบัญชี Google จึงไม่ขัดกับข้อที่ ADR-0017 ไม่เก็บการเข้าสู่ระบบที่ยังไม่ผ่าน Google ลง D1 `GET /api/registration` ตอบรายการสถานบริการ หรือ `{ "registration": null }` เมื่อไม่มีการลงทะเบียนค้างอยู่ `POST /api/registration` รับเฉพาะ `{ "hoscode" }` แล้วเขียนผู้ใช้ เหตุการณ์ `create_user` และลบแถวที่เก็บไว้ใน transaction เดียว สำเร็จตอบ `204` ปฏิเสธด้วย `400` (`UNKNOWN_FACILITY`) หรือ `409` (`REGISTRATION_ENDED`, `ALREADY_REGISTERED`)
 - **Session:** cookie `__Host-epi_session` (`HttpOnly`, `Secure`, `SameSite=Lax`, 24 ชั่วโมง ไม่ต่ออายุ) เก็บรหัสสุ่ม 256 bit D1 เก็บเฉพาะ SHA-256 ของรหัส ([`schema.md`](schema.md) §8) ทุกคำขอ Worker อ่าน Role, Approval Status และสังกัดจาก D1 เอง ไม่เชื่อค่าที่ browser ส่งมา `GET /api/session` ตอบ `{ "user": null }` เมื่อ browser ไม่มี Session และตอบ `401` พร้อมลบ cookie เมื่อ Session ใช้ไม่ได้แล้ว `DELETE /api/session` คือออกจากระบบ browser ถามซ้ำทุกครั้งที่ผู้ใช้กลับมาที่แท็บหรือหน้าต่างนั้น
 - **Secrets:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` และ `FIRST_SUPERADMIN_EMAIL` เป็น Worker secret ([`deployment.md`](deployment.md)) ในเครื่องอยู่ใน `.dev.vars` ส่วน URL ของ GAS อยู่ใน `.env` (`VITE_GAS_API_URL`) ห้าม hardcode และห้าม commit ทั้งสองไฟล์
 - **superadmin คนแรก:** ถ้าตาราง `users` ว่าง บัญชี Google ที่อีเมลยืนยันแล้วและตรงกับ `FIRST_SUPERADMIN_EMAIL` จะเป็น `superadmin` สถานะ `approved` สังกัด `00588` ตอนเข้าสู่ระบบ production ไม่มีค่านี้ เพราะผู้ใช้มาจากการย้ายข้อมูล
@@ -55,7 +56,7 @@
 ### 3.3 โครงสร้างโค้ด (Code Structure)
 
 - นำหลักการ **Feature-Sliced Design (FSD)** มาใช้ในการจัดโครงสร้างโปรเจกต์ React (`src/client/app/`, `pages/`, `widgets/`, `features/`, `shared/`):
-  - `src/client/features/auth` (หน้าเข้าสู่ระบบและหน้ารออนุมัติ)
+  - `src/client/features/auth` (หน้าเข้าสู่ระบบ หน้าลงทะเบียนครั้งแรก และหน้ารออนุมัติ)
   - `src/client/features/vaccine-1yr` (EPI Tracking วัคซีน 1 ปี — มุมมองที่ 1 และ 2)
   - `src/client/features/vaccine-2yr` (EPI Tracking วัคซีน 2 ปี — มุมมองที่ 1 และ 2)
   - `src/client/features/vaccine-3yr` (EPI Tracking วัคซีน 3 ปี — มุมมองที่ 1 และ 2)

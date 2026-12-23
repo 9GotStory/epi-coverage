@@ -8,12 +8,12 @@ import { SYNTHETIC_GAS_URL_PATTERN, classifyE2ERequest, isLoopbackHostname } fro
  * browser boundary and with synthetic fixtures.
  */
 
-/** Signs the browser in: seeds a Session in the local D1 and gives the browser its cookie. */
-export async function signInAs(context: BrowserContext, user: SyntheticAccount) {
+/** Gives the browser a cookie as the Worker sets it. */
+export async function addWorkerCookie(context: BrowserContext, name: string, value: string) {
   await context.addCookies([
     {
-      name: '__Host-epi_session',
-      value: seedSession(user),
+      name: `__Host-${name}`,
+      value,
       domain: '127.0.0.1',
       path: '/',
       secure: true,
@@ -21,6 +21,11 @@ export async function signInAs(context: BrowserContext, user: SyntheticAccount) 
       sameSite: 'Lax',
     },
   ]);
+}
+
+/** Signs the browser in: seeds a Session in the local D1 and gives the browser its cookie. */
+export async function signInAs(context: BrowserContext, user: SyntheticAccount) {
+  await addWorkerCookie(context, 'epi_session', seedSession(user));
 }
 
 export type MockHandlers = Record<string, (payload: Record<string, unknown>) => unknown>;

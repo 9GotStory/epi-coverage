@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 
 /** The Roles, `CONTEXT.md` §35. */
 export const roleSchema = z.enum(['user', 'admin', 'superadmin']);
@@ -27,8 +27,6 @@ export const signInProblemSchema = z.enum([
   'rejected',
   /** A stored value that is not an Approval Status. */
   'invalid_status',
-  /** No account belongs to this Google account. */
-  'unregistered',
   /** Too many sign-ins from one address. */
   'too_many',
   /** Anything else: cancelled at Google, a wrong state value, or Google refused. */

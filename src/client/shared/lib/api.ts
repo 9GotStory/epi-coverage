@@ -1,5 +1,10 @@
 import { apiErrorSchema } from '@shared/apiError';
 import { sessionAnswerSchema, type SessionUser } from '@shared/auth';
+import {
+  registrationAnswerSchema,
+  type RegistrationAnswer,
+  type RegistrationRequest,
+} from '@shared/registration';
 
 /** The only module that talks to a backend. */
 
@@ -38,17 +43,27 @@ async function sendRequest(url: string, init: RequestInit) {
 }
 
 /** Sends one request to the Worker and returns its JSON body, or `undefined` for a 204. */
-async function callWorker(method: 'GET' | 'DELETE', path: string): Promise<unknown> {
-  const response = await sendRequest(path, { method });
+async function callWorker(
+  method: 'GET' | 'POST' | 'DELETE',
+  path: string,
+  body?: object,
+): Promise<unknown> {
+  const response = await sendRequest(path, {
+    method,
+    ...(body && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  });
   if (response.status === 204) return undefined;
 
   // The Worker always answers JSON of a known shape, so anything else is not its answer
-  const body: unknown = await response.json().catch(() => {
+  const answer: unknown = await response.json().catch(() => {
     throw new LostResponseError();
   });
-  if (response.ok) return body;
+  if (response.ok) return answer;
 
-  const refusal = apiErrorSchema.safeParse(body);
+  const refusal = apiErrorSchema.safeParse(answer);
   if (!refusal.success) throw new LostResponseError();
   // Issue #239: the one status that means a Session End; AuthContext listens
   if (response.status === 401) window.dispatchEvent(new Event('auth:unauthorized'));
@@ -64,6 +79,18 @@ export async function fetchSession(): Promise<SessionUser | null> {
 
 export async function signOut(): Promise<void> {
   await callWorker('DELETE', '/api/session');
+}
+
+/** What a new person can register into, or `null` when nobody has just signed in with Google. */
+export async function fetchRegistration(): Promise<RegistrationAnswer['registration']> {
+  const answer = registrationAnswerSchema.safeParse(await callWorker('GET', '/api/registration'));
+  if (!answer.success) throw new LostResponseError();
+  return answer.data.registration;
+}
+
+export async function register(hoscode: string): Promise<void> {
+  const request: RegistrationRequest = { hoscode };
+  await callWorker('POST', '/api/registration', request);
 }
 
 const GAS_URL = import.meta.env.VITE_GAS_API_URL;
