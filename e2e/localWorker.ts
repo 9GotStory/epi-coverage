@@ -19,13 +19,22 @@ export interface SyntheticAccount {
   status: string;
 }
 
-function writeToLocalD1(batch: { sql: string; params: unknown[] }[]) {
-  execFileSync(
-    path.join(REPO_ROOT, 'node_modules/.bin/cf'),
-    // prettier-ignore
-    ['d1', 'raw', LOCAL_D1_ID, '--local', '--persist-to', E2E_STATE_DIR, '--batch', JSON.stringify(batch)],
-    { cwd: REPO_ROOT, stdio: 'pipe' },
-  );
+/**
+ * Specs run in parallel and each writes from its own process, so SQLite may answer that another one is
+ * writing. The batch is one transaction, so that attempt wrote nothing and is repeated. Nothing else is.
+ */
+function writeToLocalD1(batch: { sql: string; params: unknown[] }[], attemptsLeft = 5) {
+  try {
+    execFileSync(
+      path.join(REPO_ROOT, 'node_modules/.bin/cf'),
+      // prettier-ignore
+      ['d1', 'raw', LOCAL_D1_ID, '--local', '--persist-to', E2E_STATE_DIR, '--batch', JSON.stringify(batch)],
+      { cwd: REPO_ROOT, stdio: 'pipe' },
+    );
+  } catch (error) {
+    if (attemptsLeft <= 1 || !String(error).includes('SQLITE_BUSY')) throw error;
+    writeToLocalD1(batch, attemptsLeft - 1);
+  }
 }
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');

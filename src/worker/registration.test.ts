@@ -291,6 +291,31 @@ describe('a registration that is refused', () => {
     expect(await auditLog()).toHaveLength(1);
   });
 
+  it('is sent twice at the same moment: one account, one Audit Log event', async () => {
+    const tab = await newPerson();
+
+    const answers = await Promise.all([register(tab, '06422'), register(tab, '00588')]);
+
+    expect(answers.map(({ status }) => status).sort()).toEqual([204, 409]);
+    expect(await users()).toHaveLength(1);
+    expect(await auditLog()).toHaveLength(1);
+  });
+
+  it('could not be written completely: nothing is kept, and the person can try again', async () => {
+    const tab = await newPerson();
+    await env.DB.prepare(
+      `CREATE TRIGGER synthetic_failure BEFORE INSERT ON audit_logs
+       BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END`,
+    ).run();
+    try {
+      await expectRefused(await register(tab, '06422'), 500, 'INTERNAL');
+    } finally {
+      await env.DB.prepare('DROP TRIGGER synthetic_failure').run();
+    }
+
+    expect((await register(tab, '06422')).status).toBe(204);
+  });
+
   it('is for an account that was created in the meantime', async () => {
     const tab = await newPerson();
     await givenUser({ google_id: 'synthetic-new-sub', status: 'rejected' });

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { useAuth } from '../../../shared/contexts/AuthContext';
-import { fetchRegistration, register } from '../../../shared/lib/api';
+import { fetchRegistration, LostResponseError, register } from '../../../shared/lib/api';
 
 /** A person who signed in with Google and has no account yet chooses their Facility (Issue #240). */
 export function FirstTimeSetup() {
@@ -31,9 +31,12 @@ export function FirstTimeSetup() {
 
   const facilities = registration.data?.facilities ?? [];
   const problem =
-    facilities.length === 0
+    registration.error?.message ??
+    (facilities.length === 0
       ? 'Failed to load facilities list. Please contact admin.'
-      : submission.error?.message;
+      : submission.error?.message);
+  // The account may exist already, so the outcome comes before another request (ADR-0018)
+  const outcomeUnknown = submission.error instanceof LostResponseError;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -84,7 +87,7 @@ export function FirstTimeSetup() {
 
           <button
             type="submit"
-            disabled={submission.isPending || !selectedHoscode}
+            disabled={submission.isPending || outcomeUnknown || !selectedHoscode}
             className="w-full bg-primary text-white py-3 rounded-full font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center"
           >
             {submission.isPending ? (

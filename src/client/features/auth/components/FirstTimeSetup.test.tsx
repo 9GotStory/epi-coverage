@@ -112,6 +112,8 @@ describe('First-time Setup', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe(LOST_RESPONSE_MESSAGE);
     expect(screen.getByRole('link', { name: 'Return to Login' })).toBeTruthy();
+    // The outcome must be checked before the request is repeated (ADR-0018)
+    expect((await submitButton()).disabled).toBe(true);
   });
 
   it('says so when there is no Facility to choose', async () => {
@@ -126,9 +128,7 @@ describe('First-time Setup', () => {
   it('says so when the Facilities could not be read', async () => {
     renderSetup(FACILITIES, 'no answer');
 
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'Failed to load facilities list. Please contact admin.',
-    );
+    expect((await screen.findByRole('alert')).textContent).toBe(LOST_RESPONSE_MESSAGE);
     expect(screen.getByRole('link', { name: 'Return to Login' })).toBeTruthy();
   });
 
