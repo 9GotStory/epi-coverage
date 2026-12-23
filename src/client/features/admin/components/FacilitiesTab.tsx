@@ -38,24 +38,23 @@ export function FacilitiesTab() {
   const [newHosname, setNewHosname] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadFacilities = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetchApi('getFacilities', {});
-      if (res.data) {
-        setFacilities(res.data);
-      }
-    } catch (err) {
-      setError(errorMessage(err, 'Failed to load facilities'));
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const loadFacilities = () =>
+    fetchApi('getFacilities', {})
+      .then((res) => {
+        if (res.data) setFacilities(res.data);
+      })
+      .catch((err) => setError(errorMessage(err, 'Failed to load facilities')))
+      .finally(() => setIsLoading(false));
 
   useEffect(() => {
     loadFacilities();
   }, []);
+
+  const reloadFacilities = () => {
+    setIsLoading(true);
+    setError(null);
+    loadFacilities();
+  };
 
   const handleToggleActive = async (hoscode: string, currentActive: boolean) => {
     try {
@@ -66,7 +65,7 @@ export function FacilitiesTab() {
       });
       if (res.data?.success) {
         toast.success(`อัปเดตสถานะสถานบริการ ${hoscode} สำเร็จ`);
-        loadFacilities();
+        reloadFacilities();
       } else {
         toast.error(res.data?.error || 'ไม่สามารถอัปเดตสถานบริการได้');
       }
@@ -94,7 +93,7 @@ export function FacilitiesTab() {
         setIsOpen(false);
         setNewHoscode('');
         setNewHosname('');
-        loadFacilities();
+        reloadFacilities();
       } else {
         toast.error(res.data?.error || 'ไม่สามารถเพิ่มสถานบริการได้');
       }

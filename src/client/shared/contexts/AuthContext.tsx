@@ -43,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const storedToken = localStorage.getItem('token');
 
     if (storedUser && storedToken) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- #239 replaces this stored session with a cookie
       setUser(JSON.parse(storedUser));
       setToken(storedToken);
       hasSession.current = true;

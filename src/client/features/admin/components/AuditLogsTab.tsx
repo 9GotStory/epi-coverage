@@ -11,23 +11,13 @@ export function AuditLogsTab() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadLogs = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetchApi('getAuditLogs', {});
-      if (res.data) {
-        setLogs(res.data);
-      }
-    } catch (err) {
-      setError(errorMessage(err, 'Failed to load audit logs'));
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadLogs();
+    fetchApi('getAuditLogs', {})
+      .then((res) => {
+        if (res.data) setLogs(res.data);
+      })
+      .catch((err) => setError(errorMessage(err, 'Failed to load audit logs')))
+      .finally(() => setIsLoading(false));
   }, []);
 
   return (

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { SubNav } from '../../../widgets/layout/SubNav';
 import { useEpiData } from '../../../shared/hooks/useEpiData';
 import { useAvailableYears } from '../../../shared/hooks/useAvailableYears';
@@ -18,17 +18,16 @@ export function EpiDashboard2Yr() {
 
   // Global Filters for Cohort
   const currentYear = getCurrentFiscalYear();
-  const [fiscalYear, setFiscalYear] = useState<number>(currentYear);
+  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
+  const { years: availableFiscalYears } = useAvailableYears();
+  // A selected year with no data falls back to the latest available year.
+  const fiscalYear =
+    availableFiscalYears.length > 0 && !availableFiscalYears.includes(selectedYear)
+      ? availableFiscalYears[0]
+      : selectedYear;
   const [quarter, setQuarter] = useState<number | 'all'>('all');
 
   const { data, isLoading, error, asOfDate } = useEpiData('Epi_2_Year', fiscalYear);
-  const { years: availableFiscalYears } = useAvailableYears();
-
-  useEffect(() => {
-    if (availableFiscalYears.length > 0 && !availableFiscalYears.includes(fiscalYear)) {
-      setFiscalYear(availableFiscalYears[0]);
-    }
-  }, [availableFiscalYears, fiscalYear]);
 
   return (
     <div className="flex flex-col min-h-screen bg-[#f5f5f7]">
@@ -67,7 +66,7 @@ export function EpiDashboard2Yr() {
               </span>
               <Select
                 value={fiscalYear.toString()}
-                onValueChange={(val) => setFiscalYear(Number(val))}
+                onValueChange={(val) => setSelectedYear(Number(val))}
               >
                 <SelectTrigger className="w-[120px] bg-white h-[34px] text-[14px]">
                   <SelectValue placeholder="เลือกปีงบประมาณ" />
