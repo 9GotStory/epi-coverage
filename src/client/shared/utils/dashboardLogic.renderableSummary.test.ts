@@ -52,7 +52,8 @@ describe('isRenderableGroupSummary', () => {
   });
 
   it('rejects rows whose coverage fields are missing or non-numbers (toFixed must not throw)', () => {
-    const { view2Coverage, ...withoutV2 } = completeSummary;
+    const withoutV2: Partial<typeof completeSummary> = { ...completeSummary };
+    delete withoutV2.view2Coverage;
     expect(isRenderableGroupSummary(withoutV2)).toBe(false);
     expect(isRenderableGroupSummary({ ...completeSummary, view2Coverage: undefined })).toBe(false);
     expect(isRenderableGroupSummary({ ...completeSummary, view1Coverage: '62.5' })).toBe(false);
@@ -67,7 +68,9 @@ describe('isRenderableGroupSummary', () => {
   });
 
   it('Issue #200: renders the anonymous shape, which has no Facility Breakdown', () => {
-    const { facilityBreakdownV1: _v1, facilityBreakdownV2: _v2, ...anonymous } = completeSummary;
+    const anonymous: Partial<typeof completeSummary> = { ...completeSummary };
+    delete anonymous.facilityBreakdownV1;
+    delete anonymous.facilityBreakdownV2;
     expect(isRenderableGroupSummary(anonymous)).toBe(true);
   });
 
