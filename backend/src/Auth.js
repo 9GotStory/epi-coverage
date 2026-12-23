@@ -251,7 +251,7 @@ function getAllUsers() {
  *   ของบัญชีใหม่จะถูกอ่านเป็นแถวของ User นั้น (admin กลายเป็น superadmin ได้ — ขัด ADR-0013)
  * - Issue #72: role/status เป็นสิ่งที่เซิร์ฟเวอร์ตัดสินใจเท่านั้น ผู้สมัครใหม่เข้าเป็น user สถานะ
  *   pending เสมอ แล้ว admin จึงอนุมัติผ่าน updateUserStatus (docs/features.md §1)
- * - บัญชี Google หนึ่งบัญชีลงทะเบียนได้ครั้งเดียว ตรวจและเขียนภายใต้ lock เดียวกัน
+ * - บัญชี Google หนึ่งบัญชีลงทะเบียนได้ครั้งเดียว ตรวจและเขียนภายใต้ lock เดียวกัน และ flush ก่อนปล่อย lock
  * การปฏิเสธทุกกรณีไม่เขียนแถวและไม่ลง audit log
  */
 function createUser(accessToken, hoscode) {
@@ -298,7 +298,9 @@ function createUser(accessToken, hoscode) {
 
     return { success: true, message: "User created and pending approval." };
   } finally {
-    lock.releaseLock();
+    // Issue #220: Apps Script may hold the write until flush() or the end of the execution. Apply
+    // it while the lock is still held, or the request waiting on the lock reads Users without it.
+    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
   }
 }
 
