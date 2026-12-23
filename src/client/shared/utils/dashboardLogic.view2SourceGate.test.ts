@@ -34,30 +34,61 @@ import type { EpiRecord, VaccineStatus } from '../types';
 
 /** กฎ V2 จำลองจาก seed 1 ปี: BCG (ALL) + MMR เข็ม 1 (ALL) */
 const bcgRule: VaccineRule = {
-  rule_id: 'v2-bcg', fiscal_year: 2569, age_group: '1yr', view_type: 2, vaccine_group: 'BCG',
-  display_name: 'BCG 1 เข็ม', hdc_code: '010',
-  required_fields: ['bcg_date'], logic_type: 'ALL', is_required_for_v2: true, is_active: true,
+  rule_id: 'v2-bcg',
+  fiscal_year: 2569,
+  age_group: '1yr',
+  view_type: 2,
+  vaccine_group: 'BCG',
+  display_name: 'BCG 1 เข็ม',
+  hdc_code: '010',
+  required_fields: ['bcg_date'],
+  logic_type: 'ALL',
+  is_required_for_v2: true,
+  is_active: true,
   target_age_months: 0,
 };
 const mmrRule: VaccineRule = {
-  rule_id: 'v2-mmr', fiscal_year: 2569, age_group: '1yr', view_type: 2, vaccine_group: 'MMR',
-  display_name: 'MMR เข็ม 1', hdc_code: '061',
-  required_fields: ['mmr1_date'], logic_type: 'ALL', is_required_for_v2: true, is_active: true,
+  rule_id: 'v2-mmr',
+  fiscal_year: 2569,
+  age_group: '1yr',
+  view_type: 2,
+  vaccine_group: 'MMR',
+  display_name: 'MMR เข็ม 1',
+  hdc_code: '061',
+  required_fields: ['mmr1_date'],
+  logic_type: 'ALL',
+  is_required_for_v2: true,
+  is_active: true,
   target_age_months: 9,
 };
 const rules = markSourceAware([bcgRule, mmrRule]);
 
 /** Synthetic child past every target age (birth 2022-01-01); identifier-shaped fields are fake. */
 const child = (id: string, extra: Partial<EpiRecord>): EpiRecord => ({
-  hoscode: '00000', hosname: 'สถานบริการจำลอง', pid: `P-${id}`, cid: '0000000000000',
-  name: id, lname: 'ทดสอบ', birth: '2022-01-01', ...extra,
+  hoscode: '00000',
+  hosname: 'สถานบริการจำลอง',
+  pid: `P-${id}`,
+  cid: '0000000000000',
+  name: id,
+  lname: 'ทดสอบ',
+  birth: '2022-01-01',
+  ...extra,
 });
 
 /** View 1 is out of scope for #89 — a deterministic stub keeps assertions on the V2 path. */
-const evalV1 = () => evaluateDynamicV1(
-  { hoscode: '00000', hosname: 'สถานบริการจำลอง', pid: 'P-x', cid: '0000000000000', name: 'x', lname: 'ทดสอบ', birth: '2022-01-01' } as EpiRecord,
-  [],
-);
+const evalV1 = () =>
+  evaluateDynamicV1(
+    {
+      hoscode: '00000',
+      hosname: 'สถานบริการจำลอง',
+      pid: 'P-x',
+      cid: '0000000000000',
+      name: 'x',
+      lname: 'ทดสอบ',
+      birth: '2022-01-01',
+    } as EpiRecord,
+    [],
+  );
 
 const FULL_COLUMNS = { source_columns: JSON.stringify(['birth', 'bcg_date', 'mmr1_date']) };
 const NO_MMR_COLUMNS = { source_columns: JSON.stringify(['birth', 'bcg_date']) }; // ไฟล์ไม่เคยมีคอลัมน์ mmr1_date
@@ -84,7 +115,7 @@ describe('Issue #89 — View 2 denominator with a partial-column file', () => {
     // หน่วยบริการไม่รับเด็กประเมินไม่ได้เข้าตัวหารรายหน่วย
     expect(s.facilityBreakdownV2[0]).toMatchObject({ hoscode: '00000', total: 0, passed: 0 });
     // กฎ MMR แสดงใน breakdown ที่ total 0 → UI แสดง "ยังประเมินไม่ได้" รายกฎ (เหมือน View 1)
-    const mmr = s.view2Breakdown.find(item => item.name === 'MMR เข็ม 1');
+    const mmr = s.view2Breakdown.find((item) => item.name === 'MMR เข็ม 1');
     expect(mmr).toMatchObject({ passed: 0, total: 0, coverage: 0 });
   });
 
@@ -99,7 +130,7 @@ describe('Issue #89 — View 2 denominator with a partial-column file', () => {
     expect(s.view2PendingCount).toBe(0);
     expect(s.view2Passed).toBe(1);
     expect(s.view2Coverage).toBe(50);
-    const mmr = s.view2Breakdown.find(item => item.name === 'MMR เข็ม 1');
+    const mmr = s.view2Breakdown.find((item) => item.name === 'MMR เข็ม 1');
     expect(mmr).toMatchObject({ passed: 1, total: 2, coverage: 50 });
   });
 
@@ -119,7 +150,7 @@ describe('Issue #89 — View 2 denominator with a partial-column file', () => {
     expect(s.view2ApplicableTotal + s.view2PendingCount + s.view2NotEvaluableCount).toBe(s.total);
     expect(s.view2Passed).toBe(1);
     expect(s.view2Coverage).toBe(50);
-    const mmr = s.view2Breakdown.find(item => item.name === 'MMR เข็ม 1');
+    const mmr = s.view2Breakdown.find((item) => item.name === 'MMR เข็ม 1');
     expect(mmr).toMatchObject({ passed: 1, total: 2 });
   });
 
@@ -145,9 +176,15 @@ describe('Issue #89 — View 2 denominator with a partial-column file', () => {
     expect(s.view2ApplicableTotal + s.view2PendingCount + s.view2NotEvaluableCount).toBe(s.total);
     expect(s.view2Passed).toBe(0);
     expect(s.facilityBreakdownV2[0]).toMatchObject({ hoscode: '00000', total: 1, passed: 0 });
-    expect(s.view2Breakdown.find(item => item.name === 'BCG 1 เข็ม')).toMatchObject({ passed: 0, total: 1 });
+    expect(s.view2Breakdown.find((item) => item.name === 'BCG 1 เข็ม')).toMatchObject({
+      passed: 0,
+      total: 1,
+    });
     // กฎที่ประเมินไม่ได้ไม่เข้าตัวหารรายกฎ แต่ยังแสดงที่ total 0
-    expect(s.view2Breakdown.find(item => item.name === 'MMR เข็ม 1')).toMatchObject({ passed: 0, total: 0 });
+    expect(s.view2Breakdown.find((item) => item.name === 'MMR เข็ม 1')).toMatchObject({
+      passed: 0,
+      total: 0,
+    });
   });
 
   it('persists the new field in the JSON contract and keeps it a safe zero for an empty cohort', () => {

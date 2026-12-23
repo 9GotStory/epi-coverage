@@ -30,30 +30,54 @@ vi.mock('../shared/lib/api', () => ({
 
 // Native selects simplify Radix popover interactions (as in Dashboard.fiscalYear.test.tsx).
 vi.mock('../shared/components/ui/select', () => ({
-  Select: ({ value, onValueChange, children }: { value?: string; onValueChange?: (value: string) => void; children?: ReactNode }) => (
-    <select value={value ?? ''} onChange={event => onValueChange?.(event.target.value)}>{children}</select>
+  Select: ({
+    value,
+    onValueChange,
+    children,
+  }: {
+    value?: string;
+    onValueChange?: (value: string) => void;
+    children?: ReactNode;
+  }) => (
+    <select value={value ?? ''} onChange={(event) => onValueChange?.(event.target.value)}>
+      {children}
+    </select>
   ),
   SelectTrigger: ({ children }: { children?: ReactNode }) => <>{children}</>,
   SelectValue: () => null,
   SelectContent: ({ children }: { children?: ReactNode }) => <>{children}</>,
-  SelectItem: ({ value, children }: { value: string; children?: ReactNode }) => <option value={value}>{children}</option>,
+  SelectItem: ({ value, children }: { value: string; children?: ReactNode }) => (
+    <option value={value}>{children}</option>
+  ),
 }));
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const currentYear = getCurrentFiscalYear();
 const SIGN_IN_MESSAGE = 'เข้าสู่ระบบเพื่อดูผลรายหน่วยบริการ';
 
 const district = {
   total: 7,
-  view1PassedDoses: 9, view1TotalDoses: 12, view1Coverage: 75,
+  view1PassedDoses: 9,
+  view1TotalDoses: 12,
+  view1Coverage: 75,
   view1Breakdown: [{ name: 'BCG', passed: 7, total: 7, coverage: 100, metric_key: 'bcg' }],
-  view2Passed: 6, view2Coverage: 85.7, view2ApplicableTotal: 7, view2PendingCount: 0,
+  view2Passed: 6,
+  view2Coverage: 85.7,
+  view2ApplicableTotal: 7,
+  view2PendingCount: 0,
   view2Breakdown: [{ name: 'BCG', passed: 7, total: 7, coverage: 100, metric_key: 'bcg' }],
 };
 const facilityBreakdown = {
-  facilityBreakdownV1: [{ hoscode: '00001', hosname: 'รพ.สต.ทดสอบหนึ่ง', total: 12, passed: 9, coverage: 75 }],
-  facilityBreakdownV2: [{ hoscode: '07002', hosname: 'รพ.สต.ทดสอบสอง', total: 3, passed: 2, coverage: 66.7 }],
+  facilityBreakdownV1: [
+    { hoscode: '00001', hosname: 'รพ.สต.ทดสอบหนึ่ง', total: 12, passed: 9, coverage: 75 },
+  ],
+  facilityBreakdownV2: [
+    { hoscode: '07002', hosname: 'รพ.สต.ทดสอบสอง', total: 3, passed: 2, coverage: 66.7 },
+  ],
 };
 
 const row = (quarter: string, summaryData: DashboardSummaryData): DashboardSummaryRow => ({
@@ -74,7 +98,9 @@ function renderDashboard(signedIn: boolean, summaryData: DashboardSummaryData) {
   client.setQueryData(['targetConfig'], {});
   client.setQueryData(['dashboardSummaries', currentYear, 'all'], [row('all', summaryData)]);
   client.setQueryData(['dashboardSummaries', currentYear, 1], [row('1', summaryData)]);
-  const auth = { user: signedIn ? { role: 'user', hoscode: '00001' } : null } as unknown as React.ContextType<typeof AuthContext>;
+  const auth = {
+    user: signedIn ? { role: 'user', hoscode: '00001' } : null,
+  } as unknown as React.ContextType<typeof AuthContext>;
   return render(
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={auth}>
@@ -99,7 +125,9 @@ function openView1(card: HTMLElement) {
 }
 
 function expectSignInMessageOnly(card: HTMLElement) {
-  expect(within(card).getByRole('link', { name: SIGN_IN_MESSAGE }).getAttribute('href')).toBe('/login');
+  expect(within(card).getByRole('link', { name: SIGN_IN_MESSAGE }).getAttribute('href')).toBe(
+    '/login',
+  );
   expect(within(card).queryByText(/รพ\.สต\.ทดสอบ|ทดสอบหนึ่ง|ทดสอบสอง/)).toBeNull();
   expect(within(card).queryByText('(2/3)')).toBeNull();
   expect(within(card).queryByText('(9/12)')).toBeNull();
@@ -160,26 +188,39 @@ function memoryStorage() {
   const items = new Map<string, string>();
   return {
     getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
-    removeItem: (key: string) => { items.delete(key); },
+    setItem: (key: string, value: string) => {
+      items.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
   };
 }
 
 function SignOutButton() {
   const { logout } = useAuth();
-  return <button type="button" onClick={() => logout()}>sign out</button>;
+  return (
+    <button type="button" onClick={() => logout()}>
+      sign out
+    </button>
+  );
 }
 
 describe('Issue #200 — Sign-out on an open dashboard', () => {
   it('fetches the summaries again without a token and shows no Facility rows', async () => {
     vi.stubGlobal('localStorage', memoryStorage());
-    localStorage.setItem('user', JSON.stringify({ id: 'u1', role: 'user', status: 'approved', hoscode: '00001' }));
+    localStorage.setItem(
+      'user',
+      JSON.stringify({ id: 'u1', role: 'user', status: 'approved', hoscode: '00001' }),
+    );
     localStorage.setItem('token', 'synthetic-token-0200');
     const calls: { action: string; token: string | null }[] = [];
     vi.mocked(fetchApi).mockImplementation(async (action: string) => {
       calls.push({ action, token: localStorage.getItem('token') });
-      if (action === 'getDashboardSummaries') return { data: { success: true, summaries: [row('all', anonymous)] } };
-      if (action === 'getDashboardSummaryYears') return { data: { success: true, tables: { Epi_1_Year: [currentYear] } } };
+      if (action === 'getDashboardSummaries')
+        return { data: { success: true, summaries: [row('all', anonymous)] } };
+      if (action === 'getDashboardSummaryYears')
+        return { data: { success: true, tables: { Epi_1_Year: [currentYear] } } };
       return { data: { success: true } };
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -200,14 +241,20 @@ describe('Issue #200 — Sign-out on an open dashboard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'sign out' }));
 
-    await waitFor(() => expect(calls).toContainEqual({ action: 'getDashboardSummaries', token: null }));
-    expect(calls.filter(call => call.action === 'getDashboardSummaries' && call.token !== null)).toEqual([]);
+    await waitFor(() =>
+      expect(calls).toContainEqual({ action: 'getDashboardSummaries', token: null }),
+    );
+    expect(
+      calls.filter((call) => call.action === 'getDashboardSummaries' && call.token !== null),
+    ).toEqual([]);
     const card = await waitFor(() => {
       const section = screen.getByText('ภาพรวมเด็กอายุครบ 1 ปี').closest('section')!;
       expect(within(section).getByText('85.70')).toBeTruthy();
       return section;
     });
-    expect(client.getQueryData(['dashboardSummaries', currentYear, 'all'])).toEqual([row('all', anonymous)]);
+    expect(client.getQueryData(['dashboardSummaries', currentYear, 'all'])).toEqual([
+      row('all', anonymous),
+    ]);
     expect(within(card).queryByText('(2/3)')).toBeNull();
   });
 });

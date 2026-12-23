@@ -22,9 +22,13 @@ vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
 
 const SESSION_END_NOTICE = 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
 
-const google = vi.hoisted(() => ({ options: undefined as any }));
+type GoogleLoginOptions = {
+  onSuccess: (token: { access_token: string }) => Promise<void>;
+  onError: (error: { error: string }) => void;
+};
+const google = vi.hoisted(() => ({ options: {} as GoogleLoginOptions }));
 vi.mock('@react-oauth/google', () => ({
-  useGoogleLogin: (options: any) => {
+  useGoogleLogin: (options: GoogleLoginOptions) => {
     google.options = options;
     return () => {};
   },
@@ -38,12 +42,29 @@ function answer(action: string, reply: Answer) {
 }
 
 function seedSession() {
-  localStorage.setItem('user', JSON.stringify({ id: 'U-1', name: 'Synthetic User', role: 'user', status: 'approved', hoscode: '00001' }));
+  localStorage.setItem(
+    'user',
+    JSON.stringify({
+      id: 'U-1',
+      name: 'Synthetic User',
+      role: 'user',
+      status: 'approved',
+      hoscode: '00001',
+    }),
+  );
   localStorage.setItem('token', 'synthetic-session-token');
 }
 
 function RequestButton({ label, action }: { label: string; action: string }) {
-  return <button onClick={() => { fetchApi(action).catch(() => {}); }}>{label}</button>;
+  return (
+    <button
+      onClick={() => {
+        fetchApi(action).catch(() => {});
+      }}
+    >
+      {label}
+    </button>
+  );
 }
 
 function SignOutButton() {
@@ -53,49 +74,85 @@ function SignOutButton() {
 
 function renderApp(initialPath: string) {
   // Mirrors the app router: SessionEndRedirect wraps every route, LoginScreen is outside the App root
-  const router = createMemoryRouter([{
-    element: <SessionEndRedirect />,
-    children: [
-      { path: '/login', element: <LoginScreen /> },
+  const router = createMemoryRouter(
+    [
       {
-        path: '/',
-        element: <App />,
+        element: <SessionEndRedirect />,
         children: [
-          { path: 'dashboard', element: <div>Public dashboard<RequestButton label="Load public" action="getDashboardSummaries" /></div> },
+          { path: '/login', element: <LoginScreen /> },
           {
-            element: <ProtectedRoute />,
+            path: '/',
+            element: <App />,
             children: [
-              { path: 'records', element: <div>Records page<RequestButton label="Load records" action="getEpiData" /><SignOutButton /></div> },
+              {
+                path: 'dashboard',
+                element: (
+                  <div>
+                    Public dashboard
+                    <RequestButton label="Load public" action="getDashboardSummaries" />
+                  </div>
+                ),
+              },
+              {
+                element: <ProtectedRoute />,
+                children: [
+                  {
+                    path: 'records',
+                    element: (
+                      <div>
+                        Records page
+                        <RequestButton label="Load records" action="getEpiData" />
+                        <SignOutButton />
+                      </div>
+                    ),
+                  },
+                ],
+              },
             ],
           },
         ],
       },
     ],
-  }], { initialEntries: [initialPath] });
+    { initialEntries: [initialPath] },
+  );
   // main.tsx places AuthProvider inside QueryClientProvider (Issue #200: it clears the cache on sign-in, Sign-out and Session End)
-  render(<StrictMode><QueryClientProvider client={new QueryClient()}><AuthProvider><RouterProvider router={router} /></AuthProvider></QueryClientProvider></StrictMode>);
+  render(
+    <StrictMode>
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
   return router;
 }
 
 /** Each distinct arrival at the LoginScreen, so a test can check that a Session End redirects once. */
 function countLoginArrivals(router: ReturnType<typeof renderApp>) {
   const arrivals = new Set<string>();
-  router.subscribe(state => {
+  router.subscribe((state) => {
     if (state.location.pathname === '/login') arrivals.add(state.location.key);
   });
   return arrivals;
 }
 
 async function click(label: string) {
-  await act(async () => { fireEvent.click(screen.getByText(label)); });
+  await act(async () => {
+    fireEvent.click(screen.getByText(label));
+  });
 }
 
 function memoryStorage() {
   const items = new Map<string, string>();
   return {
     getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
-    removeItem: (key: string) => { items.delete(key); },
+    setItem: (key: string, value: string) => {
+      items.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
   };
 }
 
@@ -103,11 +160,14 @@ beforeEach(() => {
   answers = {};
   vi.stubGlobal('localStorage', memoryStorage());
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
-    const { action } = JSON.parse(init.body);
-    const reply = answers[action] ?? { status: 200, data: { success: true } };
-    return { ok: true, status: 200, json: async () => reply };
-  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: { body: string }) => {
+      const { action } = JSON.parse(init.body);
+      const reply = answers[action] ?? { status: 200, data: { success: true } };
+      return { ok: true, status: 200, json: async () => reply };
+    }),
+  );
 });
 afterEach(() => {
   cleanup();
@@ -130,7 +190,10 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
 
   it('a 401 on the public dashboard also leads to the LoginScreen with the notice', async () => {
     seedSession();
-    answer('getDashboardSummaries', { status: 401, data: { error: 'Unauthorized: Token expired' } });
+    answer('getDashboardSummaries', {
+      status: 401,
+      data: { error: 'Unauthorized: Token expired' },
+    });
     const router = renderApp('/dashboard');
 
     await click('Load public');
@@ -146,7 +209,7 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
     'Unauthorized: Account is not approved',
     'Unauthorized: User not found in database',
     'Unauthorized: No token provided',
-  ])('every cause gets the same notice: %s', async error => {
+  ])('every cause gets the same notice: %s', async (error) => {
     seedSession();
     answer('getEpiData', { status: 401, data: { error } });
     renderApp('/records');
@@ -189,7 +252,9 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
     await click('Continue with Google');
     expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
 
-    await act(async () => { google.options.onError({ error: 'access_denied' }); });
+    await act(async () => {
+      google.options.onError({ error: 'access_denied' });
+    });
     expect(screen.getByText('Google Sign-In was unsuccessful.')).toBeTruthy();
     expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
   });
@@ -245,7 +310,9 @@ describe('Issue #159 — a Session End is explained on the LoginScreen', () => {
     await click('Load records');
     expect(await screen.findByText(SESSION_END_NOTICE)).toBeTruthy();
 
-    await act(async () => { await router.navigate('/dashboard'); });
+    await act(async () => {
+      await router.navigate('/dashboard');
+    });
 
     expect(screen.getByText('Public dashboard')).toBeTruthy();
   });

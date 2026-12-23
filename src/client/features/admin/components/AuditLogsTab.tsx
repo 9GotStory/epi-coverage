@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { DataTable } from './data-table';
 import { auditColumns } from './columns-audit';
 import { ScrollText } from 'lucide-react';
@@ -10,23 +11,13 @@ export function AuditLogsTab() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadLogs = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetchApi('getAuditLogs', {});
-      if (res.data) {
-        setLogs(res.data);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load audit logs');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
-    loadLogs();
+    fetchApi('getAuditLogs', {})
+      .then((res) => {
+        if (res.data) setLogs(res.data);
+      })
+      .catch((err) => setError(errorMessage(err, 'Failed to load audit logs')))
+      .finally(() => setIsLoading(false));
   }, []);
 
   return (
@@ -48,10 +39,10 @@ export function AuditLogsTab() {
       )}
 
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <DataTable 
+        <DataTable
           columns={auditColumns}
-          data={logs} 
-          isLoading={isLoading} 
+          data={logs}
+          isLoading={isLoading}
           searchKey="email"
           searchPlaceholder="ค้นหาประวัติจากอีเมล..."
           meta={{}}

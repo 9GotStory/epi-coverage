@@ -33,24 +33,57 @@ const vm = require('node:vm');
 const REJECTED_REFUSAL = 'บัญชีนี้ถูกระงับสิทธิ์การเข้าใช้งาน กรุณาติดต่อผู้ดูแลระบบ';
 const INVALID_STATUS_REFUSAL = 'ไม่สามารถเข้าสู่ระบบได้ เนื่องจากสถานะบัญชีไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ';
 
-const USERS_HEADER = ['id', 'google_id', 'email', 'name', 'hoscode', 'role', 'status', 'created_at', 'last_login'];
-const SESSIONS_HEADER = ['session_id', 'user_id', 'token_digest', 'ip_address', 'user_agent', 'expires_at', 'created_at'];
+const USERS_HEADER = [
+  'id',
+  'google_id',
+  'email',
+  'name',
+  'hoscode',
+  'role',
+  'status',
+  'created_at',
+  'last_login',
+];
+const SESSIONS_HEADER = [
+  'session_id',
+  'user_id',
+  'token_digest',
+  'ip_address',
+  'user_agent',
+  'expires_at',
+  'created_at',
+];
 const CLIENT_ID = 'synthetic-client.apps.example.test';
 
-function setup(users, { tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokeninfoStatus = 200 } = {}) {
+function setup(
+  users,
+  { tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokeninfoStatus = 200 } = {},
+) {
   const sheets = new Map();
   function createSheet(name, initial) {
-    const cells = initial.map(row => [...row]);
+    const cells = initial.map((row) => [...row]);
     sheets.set(name, {
       cells,
-      getDataRange: () => ({ getValues: () => cells.map(row => [...row]) }),
-      getRange: (row, column) => ({ setValue(value) { cells[row - 1][column - 1] = value; return this; } }),
-      appendRow(row) { cells.push([...row]); return this; },
+      getDataRange: () => ({ getValues: () => cells.map((row) => [...row]) }),
+      getRange: (row, column) => ({
+        setValue(value) {
+          cells[row - 1][column - 1] = value;
+          return this;
+        },
+      }),
+      appendRow(row) {
+        cells.push([...row]);
+        return this;
+      },
     });
   }
-  createSheet('Users', [USERS_HEADER, ...users.map(u => USERS_HEADER.map(field => u[field] ?? ''))]);
+  createSheet('Users', [
+    USERS_HEADER,
+    ...users.map((u) => USERS_HEADER.map((field) => u[field] ?? '')),
+  ]);
   createSheet('sessions', [SESSIONS_HEADER]);
-  createSheet('facilities', [['hoscode', 'hosname', 'is_active'],
+  createSheet('facilities', [
+    ['hoscode', 'hosname', 'is_active'],
     ['00588', 'สสอ. จำลอง', true],
     ['06422', 'รพ.สต. จำลอง', 'TRUE'],
     ['06499', 'รพ.สต. ปิดแล้ว', false],
@@ -61,17 +94,27 @@ function setup(users, { tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokenin
   let uuid = 0;
   const fetched = [];
   const context = vm.createContext({
-    getSpreadsheet: () => ({ getSheetByName: name => sheets.get(name) }),
+    getSpreadsheet: () => ({ getSheetByName: (name) => sheets.get(name) }),
     console: { error() {}, log() {} },
     logAction() {},
-    PropertiesService: { getScriptProperties: () => ({ getProperty: name => (name === 'GOOGLE_CLIENT_ID' ? clientId : null) }) },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (name) => (name === 'GOOGLE_CLIENT_ID' ? clientId : null),
+      }),
+    },
     UrlFetchApp: {
       fetch(url) {
         fetched.push(url);
         if (url.includes('tokeninfo')) {
-          return { getResponseCode: () => tokeninfoStatus, getContentText: () => JSON.stringify({ aud: tokenAudience, azp: tokenAudience }) };
+          return {
+            getResponseCode: () => tokeninfoStatus,
+            getContentText: () => JSON.stringify({ aud: tokenAudience, azp: tokenAudience }),
+          };
         }
-        return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ sub: googleSub }) };
+        return {
+          getResponseCode: () => 200,
+          getContentText: () => JSON.stringify({ sub: googleSub }),
+        };
       },
     },
     Utilities: {
@@ -84,12 +127,25 @@ function setup(users, { tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokenin
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/Auth.js'), 'utf8'), context);
 
   return {
-    signIn(sub) { googleSub = sub; return context.loginWithGoogle('synthetic-access-token', '127.0.0.1', 'test-agent'); },
-    validate: token => context.validateTokenAndGetRole(token),
+    signIn(sub) {
+      googleSub = sub;
+      return context.loginWithGoogle('synthetic-access-token', '127.0.0.1', 'test-agent');
+    },
+    validate: (token) => context.validateTokenAndGetRole(token),
     // A Session that exists however it was created, so validation can be asked about any User.
     seedSession(userId) {
       const token = `seeded-${userId}`;
-      sheets.get('sessions').cells.push([token, userId, 'digest', '', '', new Date(Date.now() + 3600000).toISOString(), new Date().toISOString()]);
+      sheets
+        .get('sessions')
+        .cells.push([
+          token,
+          userId,
+          'digest',
+          '',
+          '',
+          new Date(Date.now() + 3600000).toISOString(),
+          new Date().toISOString(),
+        ]);
       return token;
     },
     sessionRows: () => sheets.get('sessions').cells.slice(1),
@@ -98,7 +154,15 @@ function setup(users, { tokenAudience = CLIENT_ID, clientId = CLIENT_ID, tokenin
 }
 
 function user(role, status) {
-  return { id: `id-${role}`, google_id: `sub-${role}`, email: `${role}@example.test`, name: 'ข้อมูลจำลอง', hoscode: '00588', role, status };
+  return {
+    id: `id-${role}`,
+    google_id: `sub-${role}`,
+    email: `${role}@example.test`,
+    name: 'ข้อมูลจำลอง',
+    hoscode: '00588',
+    role,
+    status,
+  };
 }
 
 test('a rejected admin is refused at sign-in and gets no Session (Issue #158)', () => {
@@ -201,7 +265,9 @@ test('an unknown Google account still gets the registration path (Issue #158)', 
 });
 
 test('a Google access token issued to another app signs no one in', () => {
-  const h = setup([user('superadmin', 'approved')], { tokenAudience: 'another-app.apps.example.test' });
+  const h = setup([user('superadmin', 'approved')], {
+    tokenAudience: 'another-app.apps.example.test',
+  });
 
   const result = h.signIn('sub-superadmin');
 
@@ -209,7 +275,10 @@ test('a Google access token issued to another app signs no one in', () => {
   assert.equal(result.error, 'Invalid Google Access Token');
   assert.equal(result.session_id, undefined);
   assert.equal(h.sessionRows().length, 0);
-  assert.ok(h.fetched.every(url => url.includes('tokeninfo')), 'userinfo is never asked for a token that is not ours');
+  assert.ok(
+    h.fetched.every((url) => url.includes('tokeninfo')),
+    'userinfo is never asked for a token that is not ours',
+  );
 });
 
 test('a token Google does not accept signs no one in', () => {
@@ -230,7 +299,11 @@ test('sign-in fails closed while the server has no GOOGLE_CLIENT_ID', () => {
     assert.equal(result.success, false);
     assert.equal(result.session_id, undefined);
     assert.equal(h.sessionRows().length, 0);
-    assert.deepEqual(h.fetched, [], 'no token is sent anywhere while the audience cannot be checked');
+    assert.deepEqual(
+      h.fetched,
+      [],
+      'no token is sent anywhere while the audience cannot be checked',
+    );
   }
 });
 

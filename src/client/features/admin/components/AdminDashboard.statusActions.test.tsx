@@ -8,7 +8,11 @@
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, within } from '@testing-library/react';
-import { openMenuOf, renderAdminDashboardAs, userWithStoredStatus } from './AdminDashboard.rolesHarness';
+import {
+  openMenuOf,
+  renderAdminDashboardAs,
+  userWithStoredStatus,
+} from './AdminDashboard.rolesHarness';
 
 vi.mock('../../../shared/lib/api', () => ({ fetchApi: vi.fn() }));
 

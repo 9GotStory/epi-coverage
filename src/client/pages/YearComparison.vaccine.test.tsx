@@ -45,24 +45,59 @@ vi.mock('recharts', () => {
   return {
     __esModule: true,
     ResponsiveContainer: passthrough,
-    LineChart: stub, BarChart: stub, Line: stub, Bar: stub, XAxis: stub, YAxis: stub,
-    CartesianGrid: stub, Tooltip: stub, Legend: stub, ReferenceLine: stub,
-    ReferenceDot: stub, ComposedChart: stub, AreaChart: stub, Area: stub,
-    Cell: stub, LabelList: stub, PieChart: stub, Pie: stub, ScatterChart: stub, Scatter: stub,
+    LineChart: stub,
+    BarChart: stub,
+    Line: stub,
+    Bar: stub,
+    XAxis: stub,
+    YAxis: stub,
+    CartesianGrid: stub,
+    Tooltip: stub,
+    Legend: stub,
+    ReferenceLine: stub,
+    ReferenceDot: stub,
+    ComposedChart: stub,
+    AreaChart: stub,
+    Area: stub,
+    Cell: stub,
+    LabelList: stub,
+    PieChart: stub,
+    Pie: stub,
+    ScatterChart: stub,
+    Scatter: stub,
   };
 });
 
 /** Forward current-contract vaccine breakdown entry (Decision E) — test-only widening. */
 type ForwardEntry = VaccineBreakdownEntry & { metric_key?: string; vaccine_group?: string };
-const vent = (metric_key: string, vaccine_group: string, name: string, passed: number, total: number, coverage: number): ForwardEntry =>
-  ({ metric_key, vaccine_group, name, passed, total, coverage });
-const lent = (name: string, passed: number, total: number, coverage: number): VaccineBreakdownEntry =>
-  ({ name, passed, total, coverage });
+const vent = (
+  metric_key: string,
+  vaccine_group: string,
+  name: string,
+  passed: number,
+  total: number,
+  coverage: number,
+): ForwardEntry => ({ metric_key, vaccine_group, name, passed, total, coverage });
+const lent = (
+  name: string,
+  passed: number,
+  total: number,
+  coverage: number,
+): VaccineBreakdownEntry => ({ name, passed, total, coverage });
 /** Issue #97 writer contract: HDC-verdict bucket — keyless by design, labelled by the writer. */
-const vbent = (passed: number, total: number): VaccineBreakdownEntry =>
-  ({ name: 'ไม่ผ่านเกณฑ์ HDC (ตรวจสอบรายละเอียดในระบบ)', passed, total, coverage: 0, category: 'hdc_verdict' });
+const vbent = (passed: number, total: number): VaccineBreakdownEntry => ({
+  name: 'ไม่ผ่านเกณฑ์ HDC (ตรวจสอบรายละเอียดในระบบ)',
+  passed,
+  total,
+  coverage: 0,
+  category: 'hdc_verdict',
+});
 
-const UPDATED_AT: Record<number, string> = { 2568: '2026-06-01T09:00:00.000Z', 2569: '2026-09-01T10:00:00.000Z', 2570: '2026-09-20T14:30:00.000Z' };
+const UPDATED_AT: Record<number, string> = {
+  2568: '2026-06-01T09:00:00.000Z',
+  2569: '2026-09-01T10:00:00.000Z',
+  2570: '2026-09-20T14:30:00.000Z',
+};
 
 function summaryRow(
   fiscalYear: number,
@@ -75,11 +110,18 @@ function summaryRow(
     fiscalYear,
     updated_at: UPDATED_AT[fiscalYear],
     summaryData: {
-      total: 100, view2Coverage: fiscalYear === 2570 ? 86 : 85, view2Passed: 60,
-      view2ApplicableTotal: 70, view2PendingCount: 30, view1Coverage: 84,
-      view1PassedDoses: 50, view1TotalDoses: 60,
-      view1Breakdown: breakdowns.v1 ?? [], view2Breakdown: breakdowns.v2 ?? [],
-      facilityBreakdownV1: [], facilityBreakdownV2: [],
+      total: 100,
+      view2Coverage: fiscalYear === 2570 ? 86 : 85,
+      view2Passed: 60,
+      view2ApplicableTotal: 70,
+      view2PendingCount: 30,
+      view1Coverage: 84,
+      view1PassedDoses: 50,
+      view1TotalDoses: 60,
+      view1Breakdown: breakdowns.v1 ?? [],
+      view2Breakdown: breakdowns.v2 ?? [],
+      facilityBreakdownV1: [],
+      facilityBreakdownV2: [],
     },
   };
 }
@@ -95,10 +137,11 @@ interface Setup {
 
 function stubApi({ years, byYear, extraRows = [], targetConfig = {} }: Setup) {
   api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
-    if (action === 'getDashboardSummaryYears') return { data: { success: true, tables: { Epi_1_Year: years, Epi_2_Year: [] } } };
+    if (action === 'getDashboardSummaryYears')
+      return { data: { success: true, tables: { Epi_1_Year: years, Epi_2_Year: [] } } };
     if (action === 'getDashboardSummariesMultiYear') {
       const requested = payload?.fiscalYears ?? [];
-      const summaries = requested.flatMap(fy => (byYear[fy] ? [summaryRow(fy, byYear[fy])] : []));
+      const summaries = requested.flatMap((fy) => (byYear[fy] ? [summaryRow(fy, byYear[fy])] : []));
       return { data: { success: true, summaries: [...summaries, ...extraRows] } };
     }
     if (action === 'getTargetConfig') return { data: targetConfig };
@@ -121,7 +164,8 @@ async function renderComparison(setup: Setup) {
 
 const HEADING = 'การเปรียบเทียบวัคซีนข้ามปีงบประมาณ';
 const bodyText = (): string => document.body.textContent ?? '';
-const valueBoundary = (value: string): RegExp => new RegExp(`(?<![0-9.])${value.replace('.', '\\.')}(?![0-9])`);
+const valueBoundary = (value: string): RegExp =>
+  new RegExp(`(?<![0-9.])${value.replace('.', '\\.')}(?![0-9])`);
 
 /**
  * Visible-black-box series location: vaccine display names appear only in the vaccine
@@ -130,13 +174,18 @@ const valueBoundary = (value: string): RegExp => new RegExp(`(?<![0-9.])${value.
  * sr-only text, or test hooks required.
  */
 const rowsWithText = (needle: string): string[] =>
-  screen.getAllByRole('row')
-    .filter(r => (r.textContent ?? '').includes(needle))
-    .map(r => (r.textContent ?? '').replace(/\s+/g, ' '));
+  screen
+    .getAllByRole('row')
+    .filter((r) => (r.textContent ?? '').includes(needle))
+    .map((r) => (r.textContent ?? '').replace(/\s+/g, ' '));
 const joinedText = (needles: string[]): string => needles.flatMap(rowsWithText).join(' | ');
 
-beforeEach(() => { api.fetchApi.mockReset(); });
-afterEach(() => { cleanup(); });
+beforeEach(() => {
+  api.fetchApi.mockReset();
+});
+afterEach(() => {
+  cleanup();
+});
 
 describe('#26 — vaccine cross-year comparison (RED)', () => {
   it('D1: one stable series across selected FYs joins by metric_key with a pp delta', async () => {
@@ -152,7 +201,7 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
     // is a single series row, not values scattered across separate rows.
     const rows = rowsWithText('DTP เข็ม 1');
     expect(
-      rows.some(row => row.includes('80.00') && row.includes('92.00') && row.includes('+12.00')),
+      rows.some((row) => row.includes('80.00') && row.includes('92.00') && row.includes('+12.00')),
     ).toBe(true); // 92 − 80 in pp — forces a genuine cross-year join
   });
 
@@ -168,8 +217,10 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
     // SAME metric_key with different names stays ONE series. Deduplicate the rows matched
     // by either name: exactly ONE relevant series row may exist, and it must carry both
     // FY values and the delta — the values must not be split across two rename-fragments.
-    const uniqueRows = [...new Set([...rowsWithText('DTP เข็ม 1'), ...rowsWithText('วัคซีน DTP เข็มที่ 1')])];
-    const relevant = uniqueRows.filter(row => row.includes('80.00') || row.includes('92.00'));
+    const uniqueRows = [
+      ...new Set([...rowsWithText('DTP เข็ม 1'), ...rowsWithText('วัคซีน DTP เข็มที่ 1')]),
+    ];
+    const relevant = uniqueRows.filter((row) => row.includes('80.00') || row.includes('92.00'));
     expect(relevant.length).toBe(1);
     expect(relevant[0]).toContain('80.00');
     expect(relevant[0]).toContain('92.00');
@@ -180,8 +231,18 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
     await renderComparison({
       years: [2569, 2570],
       byYear: {
-        2569: { v2: [vent('dtp-a', 'DTP', 'DTP เข็ม 1', 70, 100, 70), vent('dtp-b', 'DTP', 'DTP เข็ม 1', 60, 100, 60)] },
-        2570: { v2: [vent('dtp-a', 'DTP', 'DTP เข็ม 1', 71, 100, 71), vent('dtp-b', 'DTP', 'DTP เข็ม 1', 61, 100, 61)] },
+        2569: {
+          v2: [
+            vent('dtp-a', 'DTP', 'DTP เข็ม 1', 70, 100, 70),
+            vent('dtp-b', 'DTP', 'DTP เข็ม 1', 60, 100, 60),
+          ],
+        },
+        2570: {
+          v2: [
+            vent('dtp-a', 'DTP', 'DTP เข็ม 1', 71, 100, 71),
+            vent('dtp-b', 'DTP', 'DTP เข็ม 1', 61, 100, 61),
+          ],
+        },
       },
     });
     // Two separate value sets under the SAME visible name: one lineage carries 70/71 only,
@@ -189,9 +250,9 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
     // whose rows then mix both value families — caught by the negative assertions.
     const rows = rowsWithText('DTP เข็ม 1');
     expect(rows.length).toBeGreaterThanOrEqual(2);
-    expect(rows.some(r => r.includes('71.00') && !r.includes('61.00'))).toBe(true);
-    expect(rows.some(r => r.includes('61.00') && !r.includes('71.00'))).toBe(true);
-    expect(rows.some(r => r.includes('71.00') && r.includes('61.00'))).toBe(false);
+    expect(rows.some((r) => r.includes('71.00') && !r.includes('61.00'))).toBe(true);
+    expect(rows.some((r) => r.includes('61.00') && !r.includes('71.00'))).toBe(true);
+    expect(rows.some((r) => r.includes('71.00') && r.includes('61.00'))).toBe(false);
   });
 
   it('D4: a legacy same-name entry never joins the current series; the legacy FY shows unavailable + a visible notice', async () => {
@@ -209,7 +270,9 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
     // join the current series NOR surface as its own separate name-based vaccine row.
     expect(series).not.toContain('80.00');
     // #58 Phase 1 copy (#97): measured counts for the selected age+view+FY — 1 entry, all unkeyed
-    expect(bodyText()).toContain('ปี 2568 · View 2: ข้อมูลสรุปมีวัคซีน 1 รายการ โดยทุกรายการยังไม่มีรหัสเชื่อมโยงสำหรับการเปรียบเทียบข้ามปี');
+    expect(bodyText()).toContain(
+      'ปี 2568 · View 2: ข้อมูลสรุปมีวัคซีน 1 รายการ โดยทุกรายการยังไม่มีรหัสเชื่อมโยงสำหรับการเปรียบเทียบข้ามปี',
+    );
   });
 
   it('D4b: an HDC-verdict bucket owning no key by design is not a vaccine — never raises the join warning (#97)', async () => {
@@ -278,14 +341,20 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
     expect(bodyText()).not.toContain('77.77');
   });
 
-  it('D8: only the active age group participates — another age group\'s vaccine series never leaks', async () => {
+  it("D8: only the active age group participates — another age group's vaccine series never leaks", async () => {
     await renderComparison({
       years: [2569, 2570],
       byYear: {
         2569: { v2: [vent('dtp-dose-1', 'DTP', 'DTP เข็ม 1', 80, 100, 80)] },
         2570: { v2: [vent('dtp-dose-1', 'DTP', 'DTP เข็ม 1', 92, 100, 92)] },
       },
-      extraRows: [summaryRow(2570, { v2: [vent('dtp-dose-1', 'DTP', 'Epi2 DTP', 99, 100, 99)] }, 'Epi_2_Year')],
+      extraRows: [
+        summaryRow(
+          2570,
+          { v2: [vent('dtp-dose-1', 'DTP', 'Epi2 DTP', 99, 100, 99)] },
+          'Epi_2_Year',
+        ),
+      ],
     });
     const series = joinedText(['DTP เข็ม 1']);
     expect(series).toContain('92.00');
@@ -311,9 +380,9 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
     // merge would mix both families into one series row.
     const rows = rowsWithText('VX ร่วม');
     expect(rows.length).toBeGreaterThanOrEqual(2);
-    expect(rows.some(r => r.includes('71.00') && !r.includes('81.00'))).toBe(true);
-    expect(rows.some(r => r.includes('81.00') && !r.includes('71.00'))).toBe(true);
-    expect(rows.some(r => r.includes('71.00') && r.includes('81.00'))).toBe(false);
+    expect(rows.some((r) => r.includes('71.00') && !r.includes('81.00'))).toBe(true);
+    expect(rows.some((r) => r.includes('81.00') && !r.includes('71.00'))).toBe(true);
+    expect(rows.some((r) => r.includes('71.00') && r.includes('81.00'))).toBe(false);
   });
 
   it('D10/D11: target lookup uses the entry snapshot vaccine_group via the existing authority; missing and zero targets are distinct', async () => {
@@ -323,8 +392,8 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
         2570: {
           v2: [
             vent('dtp-dose-1', 'DTP', 'DTP เข็ม 1', 92, 100, 92),
-            vent('hib-dose-1', 'Hib', 'Hib เข็ม 1', 50, 100, 50),   // no target configured
-            vent('mmr-dose-1', 'MMR', 'MMR เข็ม 1', 0, 100, 0),     // REAL configured target of 0
+            vent('hib-dose-1', 'Hib', 'Hib เข็ม 1', 50, 100, 50), // no target configured
+            vent('mmr-dose-1', 'MMR', 'MMR เข็ม 1', 0, 100, 0), // REAL configured target of 0
           ],
         },
         2569: {
@@ -375,6 +444,6 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
       },
     });
     expect(screen.getAllByText(HEADING).length).toBeGreaterThan(0);
-    expect(api.fetchApi.mock.calls.filter(call => call[0] === 'getVaccineRules')).toHaveLength(0);
+    expect(api.fetchApi.mock.calls.filter((call) => call[0] === 'getVaccineRules')).toHaveLength(0);
   });
 });

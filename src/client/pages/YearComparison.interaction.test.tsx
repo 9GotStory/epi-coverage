@@ -45,10 +45,26 @@ vi.mock('recharts', () => {
   return {
     __esModule: true,
     ResponsiveContainer: passthrough,
-    LineChart: stub, BarChart: stub, Line: stub, Bar: stub, XAxis: stub, YAxis: stub,
-    CartesianGrid: stub, Tooltip: stub, Legend: stub, ReferenceLine: stub,
-    ReferenceDot: stub, ComposedChart: stub, AreaChart: stub, Area: stub,
-    Cell: stub, LabelList: stub, PieChart: stub, Pie: stub, ScatterChart: stub, Scatter: stub,
+    LineChart: stub,
+    BarChart: stub,
+    Line: stub,
+    Bar: stub,
+    XAxis: stub,
+    YAxis: stub,
+    CartesianGrid: stub,
+    Tooltip: stub,
+    Legend: stub,
+    ReferenceLine: stub,
+    ReferenceDot: stub,
+    ComposedChart: stub,
+    AreaChart: stub,
+    Area: stub,
+    Cell: stub,
+    LabelList: stub,
+    PieChart: stub,
+    Pie: stub,
+    ScatterChart: stub,
+    Scatter: stub,
   };
 });
 
@@ -59,10 +75,18 @@ const makeRow = (fiscalYear: number): DashboardSummaryRow => ({
   fiscalYear,
   updated_at: '2026-09-01T10:00:00.000Z',
   summaryData: {
-    total: 100, view2Coverage: 50, view2Passed: 50,
-    view2ApplicableTotal: 100, view2PendingCount: 0,
-    view1Coverage: 0, view1PassedDoses: 0, view1TotalDoses: 0,
-    view1Breakdown: [], view2Breakdown: [], facilityBreakdownV1: [], facilityBreakdownV2: [],
+    total: 100,
+    view2Coverage: 50,
+    view2Passed: 50,
+    view2ApplicableTotal: 100,
+    view2PendingCount: 0,
+    view1Coverage: 0,
+    view1PassedDoses: 0,
+    view1TotalDoses: 0,
+    view1Breakdown: [],
+    view2Breakdown: [],
+    facilityBreakdownV1: [],
+    facilityBreakdownV2: [],
   },
 });
 
@@ -72,9 +96,19 @@ function stubApi(tables: Record<string, number[]>) {
     if (action === 'getDashboardSummaryYears') return { data: { success: true, tables } };
     if (action === 'getDashboardSummariesMultiYear') {
       const requested = payload?.fiscalYears ?? [];
-      const usable = new Set(requested.filter(year => (tables.Epi_1_Year ?? []).includes(year) || (tables.Epi_2_Year ?? []).includes(year)));
+      const usable = new Set(
+        requested.filter(
+          (year) =>
+            (tables.Epi_1_Year ?? []).includes(year) || (tables.Epi_2_Year ?? []).includes(year),
+        ),
+      );
       // Serve rows only for usable years — never fabricate data for clock-derived non-usable years.
-      return { data: { success: true, summaries: requested.filter(year => usable.has(year)).map(makeRow) } };
+      return {
+        data: {
+          success: true,
+          summaries: requested.filter((year) => usable.has(year)).map(makeRow),
+        },
+      };
     }
     if (action === 'getTargetConfig') return { data: {} };
     // Benign total fallback: the vitest runner itself probes the mock with no arguments
@@ -83,7 +117,8 @@ function stubApi(tables: Record<string, number[]>) {
   });
 }
 
-const multiYearCalls = () => api.fetchApi.mock.calls.filter(call => call[0] === 'getDashboardSummariesMultiYear');
+const multiYearCalls = () =>
+  api.fetchApi.mock.calls.filter((call) => call[0] === 'getDashboardSummariesMultiYear');
 const selectedYearsFromCalls = (): number[] => {
   const calls = multiYearCalls();
   return calls.length ? (calls[calls.length - 1][1] as { fiscalYears: number[] }).fiscalYears : [];
@@ -114,14 +149,18 @@ describe('#24 interaction — usable-year defaults (Issue #24 §B)', () => {
   it('A: default selection is the latest 2 usable FYs of the age group (not browser-clock FYs)', async () => {
     renderComparison({ Epi_1_Year: [2565, 2566, 2568] });
     await waitFor(() => {
-      expect(api.fetchApi).toHaveBeenCalledWith('getDashboardSummariesMultiYear', { fiscalYears: [2566, 2568] });
+      expect(api.fetchApi).toHaveBeenCalledWith('getDashboardSummariesMultiYear', {
+        fiscalYears: [2566, 2568],
+      });
     });
   });
 
   it('B: a single usable FY defaults to exactly that year — no fabricated second year', async () => {
     renderComparison({ Epi_1_Year: [2568] });
     await waitFor(() => {
-      expect(api.fetchApi).toHaveBeenCalledWith('getDashboardSummariesMultiYear', { fiscalYears: [2568] });
+      expect(api.fetchApi).toHaveBeenCalledWith('getDashboardSummariesMultiYear', {
+        fiscalYears: [2568],
+      });
     });
   });
 
@@ -141,7 +180,9 @@ describe('#24 interaction — age-group reset (Issue #24 §B/U)', () => {
   it('D: switching the age group through the rendered selector resets to that group’s latest-2 default', async () => {
     renderComparison({ Epi_1_Year: [2565, 2566, 2568], Epi_2_Year: [2564, 2567] });
     await waitFor(() => {
-      expect(api.fetchApi).toHaveBeenCalledWith('getDashboardSummariesMultiYear', { fiscalYears: [2566, 2568] });
+      expect(api.fetchApi).toHaveBeenCalledWith('getDashboardSummariesMultiYear', {
+        fiscalYears: [2566, 2568],
+      });
     });
 
     // Exercise the real Radix age-group selector via its keyboard path
@@ -152,7 +193,9 @@ describe('#24 interaction — age-group reset (Issue #24 §B/U)', () => {
     fireEvent.click(option);
 
     await waitFor(() => {
-      expect(api.fetchApi).toHaveBeenCalledWith('getDashboardSummariesMultiYear', { fiscalYears: [2564, 2567] });
+      expect(api.fetchApi).toHaveBeenCalledWith('getDashboardSummariesMultiYear', {
+        fiscalYears: [2564, 2567],
+      });
     });
   });
 });
@@ -181,7 +224,11 @@ describe('#24 interaction — max-5 selection cap (Issue #24 §B)', () => {
 
     // Contract: selection never exceeds 5 and no selected year is silently dropped.
     await waitFor(() => {
-      expect(multiYearCalls().every(call => ((call[1] as { fiscalYears: number[] }).fiscalYears ?? []).length <= 5)).toBe(true);
+      expect(
+        multiYearCalls().every(
+          (call) => ((call[1] as { fiscalYears: number[] }).fiscalYears ?? []).length <= 5,
+        ),
+      ).toBe(true);
     });
     const finalSelection = selectedYearsFromCalls();
     expect(finalSelection).toHaveLength(5);
@@ -224,7 +271,7 @@ describe('#24 interaction — deselect all and query suppression (Issue #24 §J/
     await waitFor(() => {
       expect(screen.getByText('กรุณาเลือกปีงบประมาณอย่างน้อย 1 ปี เพื่อดูข้อมูล')).toBeTruthy();
     });
-    const emptyPayloadCalls = multiYearCalls().filter(call => {
+    const emptyPayloadCalls = multiYearCalls().filter((call) => {
       const years = (call[1] as { fiscalYears?: number[] } | undefined)?.fiscalYears;
       return !years || years.length === 0;
     });

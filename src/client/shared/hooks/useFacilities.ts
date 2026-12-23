@@ -9,7 +9,7 @@ export function useFacilities() {
       if (response.data && response.data.error) {
         throw new Error(response.data.error);
       }
-      return Array.isArray(response.data) ? response.data : (response.data?.data || []);
+      return Array.isArray(response.data) ? response.data : response.data?.data || [];
     },
     staleTime: 60 * 60 * 1000, // Cache for 1 hour since facilities rarely change
   });

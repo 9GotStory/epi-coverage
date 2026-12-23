@@ -12,11 +12,11 @@ They complement, but do not replace, the project's canonical documentation.
 
 An ADR answers questions such as:
 
-* Why does this architecture exist?
-* What constraints led to the decision?
-* What alternatives were considered?
-* What consequences must future developers and agents preserve?
-* What would need to change before this decision should be revisited?
+- Why does this architecture exist?
+- What constraints led to the decision?
+- What alternatives were considered?
+- What consequences must future developers and agents preserve?
+- What would need to change before this decision should be revisited?
 
 ADRs preserve decision rationale. They must not duplicate detailed implementation or business documentation.
 
@@ -26,12 +26,12 @@ ADRs preserve decision rationale. They must not duplicate detailed implementatio
 
 Use the appropriate canonical document:
 
-* domain terminology → `../../CONTEXT.md`
-* business behavior and vaccine criteria → `../features.md`
-* data contracts and schema → `../schema.md`
-* current technical architecture → `../spec.md`
-* UI design rules → `../../DESIGN.md`
-* architectural rationale → this `docs/adr/` directory
+- domain terminology → `../../CONTEXT.md`
+- business behavior and vaccine criteria → `../features.md`
+- data contracts and schema → `../schema.md`
+- current technical architecture → `../spec.md`
+- UI design rules → `../../DESIGN.md`
+- architectural rationale → this `docs/adr/` directory
 
 An ADR may reference these documents but should not copy their detailed contents.
 
@@ -50,12 +50,12 @@ Create an ADR when a decision:
 
 Typical examples include:
 
-* backend or persistence architecture;
-* system integration boundaries;
-* ownership of shared business-rule evaluation;
-* authentication architecture;
-* deployment architecture;
-* major module boundaries.
+- backend or persistence architecture;
+- system integration boundaries;
+- ownership of shared business-rule evaluation;
+- authentication architecture;
+- deployment architecture;
+- major module boundaries.
 
 ---
 
@@ -63,15 +63,15 @@ Typical examples include:
 
 Do not create an ADR merely for:
 
-* a normal bug fix;
-* a small refactor;
-* one UI component;
-* individual vaccine criteria;
-* field definitions;
-* design tokens;
-* routine dependency upgrades;
-* temporary implementation details;
-* information already adequately represented by another canonical document.
+- a normal bug fix;
+- a small refactor;
+- one UI component;
+- individual vaccine criteria;
+- field definitions;
+- design tokens;
+- routine dependency upgrades;
+- temporary implementation details;
+- information already adequately represented by another canonical document.
 
 Use the existing source-of-truth document instead.
 
@@ -81,10 +81,10 @@ Use the existing source-of-truth document instead.
 
 Supported statuses are:
 
-* **Proposed** — under consideration and not yet authoritative;
-* **Accepted** — current architectural decision;
-* **Deprecated** — retained for history but no longer recommended;
-* **Superseded** — replaced by another ADR.
+- **Proposed** — under consideration and not yet authoritative;
+- **Accepted** — current architectural decision;
+- **Deprecated** — retained for history but no longer recommended;
+- **Superseded** — replaced by another ADR.
 
 Do not edit an Accepted ADR to make architectural history appear different.
 
@@ -104,9 +104,9 @@ EPI Coverage existed before this ADR directory was introduced.
 
 Existing architectural decisions may be recorded retrospectively when:
 
-* the decision is still active;
-* repository evidence supports it;
-* understanding its rationale will help future development.
+- the decision is still active;
+- repository evidence supports it;
+- understanding its rationale will help future development.
 
 Retrospective ADRs must include:
 
@@ -124,9 +124,9 @@ Use:
 
 Examples:
 
-* `0001-use-google-apps-script-and-google-sheets.md`
-* `0002-separate-individual-and-aggregate-epi-data.md`
-* `0003-centralize-config-driven-vaccine-rules.md`
+- `0001-use-google-apps-script-and-google-sheets.md`
+- `0002-separate-individual-and-aggregate-epi-data.md`
+- `0003-centralize-config-driven-vaccine-rules.md`
 
 Numbers are sequential and must not be reused.
 
@@ -142,11 +142,11 @@ Each ADR should use this structure:
 
 Metadata:
 
-* Status: Proposed | Accepted | Deprecated | Superseded
-* Date: YYYY-MM-DD
-* Recorded retrospectively: yes | no
-* Supersedes: none | ADR-NNNN
-* Superseded by: none | ADR-NNNN
+- Status: Proposed | Accepted | Deprecated | Superseded
+- Date: YYYY-MM-DD
+- Recorded retrospectively: yes | no
+- Supersedes: none | ADR-NNNN
+- Superseded by: none | ADR-NNNN
 
 ### Context
 
@@ -180,11 +180,11 @@ Reference relevant repository documentation, issues, source modules, or related 
 
 AI coding agents must:
 
-* read applicable ADRs before changing architecture covered by them;
-* not silently override an Accepted ADR;
-* surface conflicts when a requested change contradicts an Accepted ADR;
-* create a new ADR instead of rewriting architectural history when a decision changes;
-* avoid creating ADRs for routine implementation choices.
+- read applicable ADRs before changing architecture covered by them;
+- not silently override an Accepted ADR;
+- surface conflicts when a requested change contradicts an Accepted ADR;
+- create a new ADR instead of rewriting architectural history when a decision changes;
+- avoid creating ADRs for routine implementation choices.
 
 Creating an ADR documents an architectural decision. It does not authorize expansion of implementation scope.
 

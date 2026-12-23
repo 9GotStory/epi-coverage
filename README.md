@@ -10,15 +10,15 @@ EPI Coverage แสดงผลข้อมูลรายบุคคลจา�
 
 ระบบสนับสนุนงานหลัก ได้แก่:
 
-* ติดตามการได้รับวัคซีนรายบุคคล (View 1) ตามเกณฑ์ที่ตั้งค่าใน `vaccine_rules`;
-* ประเมินผล Fully Immunized (View 2) ตามเกณฑ์ View 2 ที่ตั้งค่าเป็นหลัก พร้อมแสดงค่า `result` ที่นำเข้าจาก HDC ประกอบและป้ายแจ้งผลไม่ตรงกับ HDC (ADR-0006);
-* ซิงค์และจัดเก็บข้อมูลสถิติรวมจาก MOPH/HDC OpenData ใน Backend cache แยกต่างหาก และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า `/dashboard` ผ่าน GAS action `getOpenData` (ADR-0002, ADR-0004, `docs/features.md` §3.5);
-* นำเข้าข้อมูล EPI ตามกลุ่มอายุ;
-* จัดการหน่วยบริการและผู้ใช้งาน;
-* จัดการเกณฑ์วัคซีนแบบ configurable;
-* ตรวจสอบคุณภาพวันที่วัคซีน;
-* ส่งออกข้อมูลสำหรับการติดตามในพื้นที่;
-* บันทึกกิจกรรมที่สำคัญเพื่อการตรวจสอบย้อนหลัง.
+- ติดตามการได้รับวัคซีนรายบุคคล (View 1) ตามเกณฑ์ที่ตั้งค่าใน `vaccine_rules`;
+- ประเมินผล Fully Immunized (View 2) ตามเกณฑ์ View 2 ที่ตั้งค่าเป็นหลัก พร้อมแสดงค่า `result` ที่นำเข้าจาก HDC ประกอบและป้ายแจ้งผลไม่ตรงกับ HDC (ADR-0006);
+- ซิงค์และจัดเก็บข้อมูลสถิติรวมจาก MOPH/HDC OpenData ใน Backend cache แยกต่างหาก และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า `/dashboard` ผ่าน GAS action `getOpenData` (ADR-0002, ADR-0004, `docs/features.md` §3.5);
+- นำเข้าข้อมูล EPI ตามกลุ่มอายุ;
+- จัดการหน่วยบริการและผู้ใช้งาน;
+- จัดการเกณฑ์วัคซีนแบบ configurable;
+- ตรวจสอบคุณภาพวันที่วัคซีน;
+- ส่งออกข้อมูลสำหรับการติดตามในพื้นที่;
+- บันทึกกิจกรรมที่สำคัญเพื่อการตรวจสอบย้อนหลัง.
 
 ---
 
@@ -60,11 +60,11 @@ Google Apps Script
 
 องค์ประกอบหลัก:
 
-* **Frontend:** React SPA + TypeScript + Vite
-* **Backend/API:** Google Apps Script
-* **Persistence:** Google Sheets
-* **Authentication:** Google OAuth
-* **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
+- **Frontend:** React SPA + TypeScript + Vite
+- **Backend/API:** Google Apps Script
+- **Persistence:** Google Sheets
+- **Authentication:** Google OAuth
+- **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
 
 ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มีเฉพาะ `/api/health` งานอื่นยังเรียก GAS
 
@@ -76,30 +76,30 @@ Google Apps Script
 
 ### Frontend
 
-* React
-* TypeScript
-* Vite
-* React Router
-* Tailwind CSS
-* Radix / Shadcn-style UI components
-* TanStack Query
-* TanStack Table
-* TanStack Virtual
-* Recharts
-* React Hook Form
-* Zod
-* SheetJS
-* jsPDF
-* Vitest
-* Playwright (`@playwright/test`)
-* Oxlint
+- React
+- TypeScript
+- Vite
+- React Router
+- Tailwind CSS
+- Radix / Shadcn-style UI components
+- TanStack Query
+- TanStack Table
+- TanStack Virtual
+- Recharts
+- React Hook Form
+- Zod
+- SheetJS
+- jsPDF
+- Vitest
+- Playwright (`@playwright/test`)
+- ESLint 10 and Prettier
 
 ### Backend
 
-* Google Apps Script
-* Google Sheets
-* JavaScript / CommonJS-oriented tooling
-* Google Apps Script type definitions
+- Google Apps Script
+- Google Sheets
+- JavaScript / CommonJS-oriented tooling
+- Google Apps Script type definitions
 
 ---
 
@@ -146,9 +146,9 @@ The client follows Feature-Sliced Design principles. Existing boundaries should 
 
 Local development and verification require:
 
-* Git
-* Node.js 26 Active LTS (`.nvmrc`, `engines.node`: `>=26.0.0 <27.0.0`)
-* pnpm 12 (`engines.pnpm`: `>=12.0.0 <13.0.0`)
+- Git
+- Node.js 26 Active LTS (`.nvmrc`, `engines.node`: `>=26.0.0 <27.0.0`)
+- pnpm 12 (`engines.pnpm`: `>=12.0.0 <13.0.0`)
 
 Do not commit credentials, tokens, private health data, or production `.env` files.
 
@@ -205,13 +205,13 @@ backend/
 
 The GAS application owns backend responsibilities such as:
 
-* persistence;
-* authenticated application operations;
-* imports and synchronization;
-* administrative behavior;
-* vaccine-rule configuration;
-* audit-related behavior;
-* server-side external API integration.
+- persistence;
+- authenticated application operations;
+- imports and synchronization;
+- administrative behavior;
+- vaccine-rule configuration;
+- audit-related behavior;
+- server-side external API integration.
 
 Do not move privileged backend behavior into the browser without an explicit architectural decision.
 
@@ -225,12 +225,12 @@ Follow the current architecture and `.gitignore` rules for environment-specific 
 
 Never commit:
 
-* OAuth secrets;
-* deployment credentials;
-* private tokens;
-* production health records;
-* real CID data;
-* ignored local EPI source datasets.
+- OAuth secrets;
+- deployment credentials;
+- private tokens;
+- production health records;
+- real CID data;
+- ignored local EPI source datasets.
 
 Local files matching `EPI-*YEAR.json` are treated as local source data and must remain untracked unless a separately designed sanitized-data workflow explicitly permits otherwise.
 
@@ -274,7 +274,7 @@ pnpm verify
 
 1. Node.js 26 / pnpm 12 toolchain check (`.nvmrc` and `package.json` `engines`)
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
-3. Oxlint over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored)
+3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
 5. Vitest suite for the client, shared code and configuration (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
@@ -294,7 +294,7 @@ pnpm test:verify
 
 ```bash
 pnpm typecheck
-pnpm lint
+pnpm check:style
 pnpm test
 pnpm build
 ```
@@ -337,16 +337,16 @@ Do not claim a check passed unless that specific command was actually executed s
 
 EPI Coverage uses explicit documentation ownership to reduce duplicated or conflicting rules.
 
-| Question                                 | Canonical Source                              |
-| ---------------------------------------- | --------------------------------------------- |
-| What does a domain term mean?            | `CONTEXT.md`                                  |
-| What should the system do?               | `docs/features.md`                            |
-| What does the data mean?                 | `docs/schema.md`                              |
-| How is the system architected?           | `docs/spec.md`                                |
-| Why was an architecture chosen?          | `docs/adr/`                                   |
-| How should the UI look?                  | `DESIGN.md`                                   |
+| Question                                 | Canonical Source                               |
+| ---------------------------------------- | ---------------------------------------------- |
+| What does a domain term mean?            | `CONTEXT.md`                                   |
+| What should the system do?               | `docs/features.md`                             |
+| What does the data mean?                 | `docs/schema.md`                               |
+| How is the system architected?           | `docs/spec.md`                                 |
+| Why was an architecture chosen?          | `docs/adr/`                                    |
+| How should the UI look?                  | `DESIGN.md`                                    |
 | How must coding agents work?             | `AGENTS.md` (`CLAUDE.md` imports `@AGENTS.md`) |
-| What is the agent workflow & UI overlay? | `docs/agent-workflow.md`                      |
+| What is the agent workflow & UI overlay? | `docs/agent-workflow.md`                       |
 
 Do not duplicate canonical rules into several documents.
 
@@ -362,22 +362,22 @@ docs/adr/
 
 Complete ADR Index (`ADR-0001`–`ADR-0016`):
 
-* [ADR-0001](docs/adr/0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend (**Superseded** by ADR-0016)
-* [ADR-0002](docs/adr/0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData (**Accepted**)
-* [ADR-0003](docs/adr/0003-centralize-config-driven-vaccine-rules.md) — Centralize configurable vaccine-rule ownership in the backend (**Accepted**)
-* [ADR-0004](docs/adr/0004-rate-limit-safe-moph-opendata-sync.md) — Use paced, bounded retries for MOPH OpenData synchronization (**Accepted**)
-* [ADR-0005](docs/adr/0005-route-opendata-through-external-relay.md) — Route OpenData acquisition through an external fetch relay (**Deprecated** — Workers runtime rejected at Issue #39 canary; acquisition is direct GAS → MOPH under ADR-0004)
-* [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md) — The staff-configured `vaccine_rules` sheet is the primary source for follow-up; rule evaluation is authoritative for View 2 (**Accepted**)
-* [ADR-0007](docs/adr/0007-mandatory-import-preflight.md) — Every EPI import runs a read-only, server-enforced preflight; risky imports need typed confirmation (**Accepted**)
-* [ADR-0008](docs/adr/0008-vaccine-rule-birth-window-keyed-on-birth-date.md) — A schedule change between cohorts is a per-rule Birth Window keyed on birth date (**Accepted**)
-* [ADR-0009](docs/adr/0009-import-undo-is-exact-or-refused.md) — Import Undo reverses only record activity, exact or refused (**Accepted**)
-* [ADR-0010](docs/adr/0010-import-undo-finishes-or-stays-unfinished.md) — Import Undo records an `undoing` plan first, becomes `undone` only when every step completes, and blocks Imports while unfinished (**Accepted**)
-* [ADR-0011](docs/adr/0011-last-chunk-finalizes-the-import.md) — Writing the last missing chunk finalizes the Batch in the same request (**Accepted**)
-* [ADR-0012](docs/adr/0012-finalize-audit-is-rebuilt-from-the-receipt.md) — Exactly one `cleanup_epi_data` audit event per finalized Batch, rebuilt from the `finalize` receipt marker (**Accepted**)
-* [ADR-0013](docs/adr/0013-superadmin-alone-manages-roles.md) — Only `superadmin` changes a Role; `admin` changes only `user` rows; no one changes their own row (**Accepted**)
-* [ADR-0014](docs/adr/0014-facility-breakdown-is-not-public.md) — Facility Breakdown on `/dashboard` is returned only to authenticated callers; summary actions stay public and return 401 to rejected tokens (**Accepted**)
-* [ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md) — Adopt 3-layer Global-First multi-agent governance (`AGENTS.md`, single-line `CLAUDE.md`, read-on-demand `docs/agent-workflow.md`), retire bundled repository skills, align GitHub Issues as sole SSOT, and configure `.impeccable/` ignore hygiene (**Accepted**)
-* [ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md) — Run the app and its API on one Cloudflare Worker with D1 as the only store (**Accepted**)
+- [ADR-0001](docs/adr/0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend (**Superseded** by ADR-0016)
+- [ADR-0002](docs/adr/0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData (**Accepted**)
+- [ADR-0003](docs/adr/0003-centralize-config-driven-vaccine-rules.md) — Centralize configurable vaccine-rule ownership in the backend (**Accepted**)
+- [ADR-0004](docs/adr/0004-rate-limit-safe-moph-opendata-sync.md) — Use paced, bounded retries for MOPH OpenData synchronization (**Accepted**)
+- [ADR-0005](docs/adr/0005-route-opendata-through-external-relay.md) — Route OpenData acquisition through an external fetch relay (**Deprecated** — Workers runtime rejected at Issue #39 canary; acquisition is direct GAS → MOPH under ADR-0004)
+- [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md) — The staff-configured `vaccine_rules` sheet is the primary source for follow-up; rule evaluation is authoritative for View 2 (**Accepted**)
+- [ADR-0007](docs/adr/0007-mandatory-import-preflight.md) — Every EPI import runs a read-only, server-enforced preflight; risky imports need typed confirmation (**Accepted**)
+- [ADR-0008](docs/adr/0008-vaccine-rule-birth-window-keyed-on-birth-date.md) — A schedule change between cohorts is a per-rule Birth Window keyed on birth date (**Accepted**)
+- [ADR-0009](docs/adr/0009-import-undo-is-exact-or-refused.md) — Import Undo reverses only record activity, exact or refused (**Accepted**)
+- [ADR-0010](docs/adr/0010-import-undo-finishes-or-stays-unfinished.md) — Import Undo records an `undoing` plan first, becomes `undone` only when every step completes, and blocks Imports while unfinished (**Accepted**)
+- [ADR-0011](docs/adr/0011-last-chunk-finalizes-the-import.md) — Writing the last missing chunk finalizes the Batch in the same request (**Accepted**)
+- [ADR-0012](docs/adr/0012-finalize-audit-is-rebuilt-from-the-receipt.md) — Exactly one `cleanup_epi_data` audit event per finalized Batch, rebuilt from the `finalize` receipt marker (**Accepted**)
+- [ADR-0013](docs/adr/0013-superadmin-alone-manages-roles.md) — Only `superadmin` changes a Role; `admin` changes only `user` rows; no one changes their own row (**Accepted**)
+- [ADR-0014](docs/adr/0014-facility-breakdown-is-not-public.md) — Facility Breakdown on `/dashboard` is returned only to authenticated callers; summary actions stay public and return 401 to rejected tokens (**Accepted**)
+- [ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md) — Adopt 3-layer Global-First multi-agent governance (`AGENTS.md`, single-line `CLAUDE.md`, read-on-demand `docs/agent-workflow.md`), retire bundled repository skills, align GitHub Issues as sole SSOT, and configure `.impeccable/` ignore hygiene (**Accepted**)
+- [ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md) — Run the app and its API on one Cloudflare Worker with D1 as the only store (**Accepted**)
 
 See `docs/adr/README.md` for ADR policy, lifecycle, and full summaries.
 
@@ -387,10 +387,10 @@ See `docs/adr/README.md` for ADR policy, lifecycle, and full summaries.
 
 The repository follows a **3-Layer Global-First Multi-Agent Governance** model ([ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md)) across **Claude Code**, **Codex CLI**, and **Antigravity**:
 
-* **Layer 1 (Host Global — Untouched):** Host-level Global Rules, Global Skills, Global Design Hooks, and user-local settings live outside repository control. The repository bundles zero local skills (no `.agents/skills/`, `.claude/skills/`, or `skills-lock.json`).
-* **Layer 2 (Project Rules SSOT):** Root `AGENTS.md` is the canonical project-wide agent operating contract; `CLAUDE.md` is strictly a single-line adapter (`@AGENTS.md`).
-* **Layer 3 (Read-on-Demand Playbook):** `docs/agent-workflow.md` defines task-proportional workflows, the Impact-Driven Impeccable 3-Tier UI Overlay (with mandatory PO Design Approval before Tier 2/Tier 3 implementation), GAS browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), and Two-Layer Acceptance Verification.
-* **Issue Tracker SSOT:** GitHub Issues (`9GotStory/epi-coverage`) via the `gh` CLI is the sole SSOT for specs, tickets, and tracking (`docs/agents/issue-tracker.md`, no `.scratch/` fallback).
+- **Layer 1 (Host Global — Untouched):** Host-level Global Rules, Global Skills, Global Design Hooks, and user-local settings live outside repository control. The repository bundles zero local skills (no `.agents/skills/`, `.claude/skills/`, or `skills-lock.json`).
+- **Layer 2 (Project Rules SSOT):** Root `AGENTS.md` is the canonical project-wide agent operating contract; `CLAUDE.md` is strictly a single-line adapter (`@AGENTS.md`).
+- **Layer 3 (Read-on-Demand Playbook):** `docs/agent-workflow.md` defines task-proportional workflows, the Impact-Driven Impeccable 3-Tier UI Overlay (with mandatory PO Design Approval before Tier 2/Tier 3 implementation), GAS browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), and Two-Layer Acceptance Verification.
+- **Issue Tracker SSOT:** GitHub Issues (`9GotStory/epi-coverage`) via the `gh` CLI is the sole SSOT for specs, tickets, and tracking (`docs/agents/issue-tracker.md`, no `.scratch/` fallback).
 
 Agents must also follow the canonical domain, architecture, data, design, and ADR documentation applicable to each change. Skills do not override the repository's canonical rules.
 
@@ -402,13 +402,13 @@ EPI Coverage processes health-related information and must be developed with app
 
 Development rules include:
 
-* do not commit production health records;
-* do not include real CID values in test fixtures;
-* do not expose sensitive records through logs;
-* do not hardcode credentials or secrets;
-* preserve authentication and authorization boundaries;
-* use synthetic or irreversibly anonymized data for automated tests;
-* do not bypass `.gitignore` to commit sensitive local datasets.
+- do not commit production health records;
+- do not include real CID values in test fixtures;
+- do not expose sensitive records through logs;
+- do not hardcode credentials or secrets;
+- preserve authentication and authorization boundaries;
+- use synthetic or irreversibly anonymized data for automated tests;
+- do not bypass `.gitignore` to commit sensitive local datasets.
 
 Correctness, data integrity, security, and traceability take priority over implementation speed.
 
@@ -430,9 +430,9 @@ EPI Coverage follows a simple project principle:
 
 Prefer the smallest coherent solution that:
 
-* preserves documented business behavior;
-* protects sensitive data;
-* respects existing architectural boundaries;
-* is testable;
-* is maintainable;
-* avoids unnecessary abstraction or infrastructure.
+- preserves documented business behavior;
+- protects sensitive data;
+- respects existing architectural boundaries;
+- is testable;
+- is maintainable;
+- avoids unnecessary abstraction or infrastructure.

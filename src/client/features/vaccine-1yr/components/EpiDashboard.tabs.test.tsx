@@ -27,7 +27,9 @@ vi.mock('../../../shared/components/ui/select', () => ({
   SelectValue: () => null,
 }));
 vi.mock('../../../shared/components/HdcRecordsView', () => ({
-  HdcRecordsView: () => <div data-testid="individual-view-2">Fully Immunized individual records</div>,
+  HdcRecordsView: () => (
+    <div data-testid="individual-view-2">Fully Immunized individual records</div>
+  ),
 }));
 vi.mock('./View1Individual', () => ({
   View1Individual: () => <div data-testid="individual-view-1">Individual vaccine records</div>,

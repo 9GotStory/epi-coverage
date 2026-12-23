@@ -1,14 +1,16 @@
 # Technical Specifications (Spec)
 
 ## 1. สถาปัตยกรรมระบบ (System Architecture)
+
 - **Frontend:** React (SPA)
-- **Backend/API:** Google Apps Script (GAS) 
+- **Backend/API:** Google Apps Script (GAS)
 - **Database:** Google Sheets
 - **Hosting:** Cloudflare Pages (build ล่าสุดก่อนย้ายโครงสร้าง)
 
 ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มีเฉพาะ `/api/health` งานอื่นทั้งหมดยังเรียก GAS ตามเอกสารนี้จนกว่า ticket ของงานนั้นจะย้าย
 
 ## 2. Technology Stack (Frontend)
+
 - **Framework:** Vite + React (TypeScript 100%)
 - **UI & Styling:** Tailwind CSS v4 + Shadcn UI
 - **State Management & API Fetching:** `@tanstack/react-query` (ทำ Caching และ Auto-retry)
@@ -22,6 +24,7 @@
 ## 3. Architecture & Code Best Practices
 
 ### 3.1 ความปลอดภัย (Security & API Protection)
+
 - **Session Verification:** ฝั่ง React ได้รับ access token จาก Google (implicit flow ไม่ใช่ ID Token) และส่งให้ GAS ครั้งเดียวตอนเข้าสู่ระบบ (`loginWithGoogle`) GAS ยืนยัน token กับ Google ตามข้อ "ตรวจผู้รับของ Google token" ด้านล่าง แล้วออก `session_id` (UUID อายุ 24 ชั่วโมง, [`schema.md`](schema.md) §8) ให้ผู้ใช้ที่ Approval Status เป็น `approved` คำขอหลังจากนั้นส่ง `session_id` ใน body เป็น `auth_token` ทุกครั้ง GAS ตรวจว่าเซสชันมีอยู่และยังไม่หมดอายุ แล้วอ่าน Role, Approval Status และสังกัดจากแถวใน `Users` ของคำขอนั้นเอง ไม่เชื่อค่าที่ browser ส่งมา Google token ไม่ถูกส่งซ้ำและไม่ถูกเก็บในรูปที่ใช้งานได้
 - **Environment Variables:** เก็บ URL ของ GAS Web App และ Client ID ของ Google ไว้ในไฟล์ `.env` เสมอ ห้าม Hardcode และต้องเพิ่ม `.env` ไว้ใน `.gitignore` ทุกครั้ง ฝั่ง GAS เก็บ Client ID เดียวกันใน Script Property `GOOGLE_CLIENT_ID` ไม่อยู่ในซอร์ส
 - **ตรวจผู้รับของ Google token (`loginWithGoogle`, `createUser`):** ทั้งสอง action เป็น public และรับ Google access token เซิร์ฟเวอร์ถาม `oauth2.googleapis.com/tokeninfo` ก่อนว่า `aud` ของ token ตรงกับ `GOOGLE_CLIENT_ID` แล้วจึงอ่านตัวตนจาก `userinfo` เพราะ access token ของ Google ใช้กับ `userinfo` ได้ไม่ว่าออกให้แอปใด token ส่งใน body หรือ header เท่านั้น ไม่อยู่ใน URL Fail closed: ถ้ายังไม่ได้ตั้ง `GOOGLE_CLIENT_ID` ทั้งการเข้าสู่ระบบและการลงทะเบียนถูกปฏิเสธทุกคำขอ โดยไม่ส่ง token ไปที่ใด จึงต้องตั้ง property นี้ก่อน deploy backend `createUser` รับเฉพาะ token กับ `hoscode` ตัวตน, `id`, Role และ Approval Status เป็นของเซิร์ฟเวอร์ ([`features.md`](features.md) §1) ฝั่ง browser ถือ token ไว้ในหน่วยความจำเท่านั้นระหว่าง First-time Setup ไม่เขียนลง storage
@@ -34,15 +37,17 @@
 - **OpenData Sync (Rate-limit-aware):** การซิงค์ MOPH/HDC OpenData เป็นความรับผิดชอบของ Backend (GAS) ซึ่งดึงข้อมูลจาก MOPH OpenData โดยตรง แบบ fail-closed และคำนึงถึง rate limit ของต้นทาง — คำขอทุก dataset/FY pair เป็นแบบ sequential พร้อม pacing ระหว่างคู่ และ bounded transient retry (เฉพาะ 429 / 5xx) คู่ที่ล้มเหลวจะคง last-known-good cache ไว้ และ source ของการเรียก (manual/trigger) ถูกบันทึกใน sanitized sync audit เดิม — เหตุผลและข้อจำกัดโดยละเอียดอยู่ที่ [ADR-0004](adr/0004-rate-limit-safe-moph-opendata-sync.md)
 
 ### 3.2 ประสิทธิภาพ (Performance & Scalability)
-- **Batch Processing:** 
-  - การบันทึกข้อมูลลง Google Sheets ผ่าน GAS ต้องจัดกลุ่มข้อมูลเป็น Array 2 มิติ และใช้คำสั่ง `setValues()` เพียงครั้งเดียว 
+
+- **Batch Processing:**
+  - การบันทึกข้อมูลลง Google Sheets ผ่าน GAS ต้องจัดกลุ่มข้อมูลเป็น Array 2 มิติ และใช้คำสั่ง `setValues()` เพียงครั้งเดียว
   - หลีกเลี่ยงการใช้ `setValue()` ภายในลูปเด็ดขาด เพื่อป้องกันปัญหา Time-out (เกิน 6 นาที)
 - **Data Formatting:**
-  - การจัดการข้อมูลประเภท "รหัสสถานบริการ" (`hoscode`, `bcg_hospcode`, ฯลฯ) ที่มีเลข 0 นำหน้า 
+  - การจัดการข้อมูลประเภท "รหัสสถานบริการ" (`hoscode`, `bcg_hospcode`, ฯลฯ) ที่มีเลข 0 นำหน้า
   - ฝั่ง Frontend จะแปลงข้อมูลเป็น String ทันทีตอนอ่านจาก Excel
   - ฝั่ง GAS จะใช้คำสั่ง `range.setNumberFormat("@")` (Plain Text format) ก่อน `setValues()` เสมอ เป็น Best Practice ของ Google API
 
 ### 3.3 โครงสร้างโค้ด (Code Structure)
+
 - นำหลักการ **Feature-Sliced Design (FSD)** มาใช้ในการจัดโครงสร้างโปรเจกต์ React (`src/client/app/`, `pages/`, `widgets/`, `features/`, `shared/`):
   - `src/client/features/auth` (จัดการ Login, OAuth, สิทธิ์ผู้ใช้งาน)
   - `src/client/features/vaccine-1yr` (EPI Tracking วัคซีน 1 ปี — มุมมองที่ 1 และ 2)

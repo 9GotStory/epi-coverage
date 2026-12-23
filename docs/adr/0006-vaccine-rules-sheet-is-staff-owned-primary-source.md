@@ -1,10 +1,10 @@
 # ADR-0006: The `vaccine_rules` Sheet Is the Staff-Owned Primary Source for Follow-Up
 
-* Status: Accepted
-* Date: 2026-11-10
-* Recorded retrospectively: no
-* Supersedes: ADR-0003, section "Relationship to View 2" only (the rest of ADR-0003 stays in force); ADR-0002, section "View 2 Boundary" only (the rest of ADR-0002 stays in force)
-* Superseded by: none
+- Status: Accepted
+- Date: 2026-11-10
+- Recorded retrospectively: no
+- Supersedes: ADR-0003, section "Relationship to View 2" only (the rest of ADR-0003 stays in force); ADR-0002, section "View 2 Boundary" only (the rest of ADR-0002 stays in force)
+- Superseded by: none
 
 ## Context
 
@@ -16,9 +16,9 @@ ADR-0003 made the Vaccine Rules Engine own configurable rule semantics. It kept 
 
 A review on 2026-11-10 found the following:
 
-* The HDC `result = ผ่าน` overrides local rule findings, so a child whose configured rules show a missing dose can drop out of follow-up.
-* Date-check warnings are counted as missing vaccines.
-* A confirmed missing dose can be hidden as "ประเมินไม่ได้" when another rule's source column is absent.
+- The HDC `result = ผ่าน` overrides local rule findings, so a child whose configured rules show a missing dose can drop out of follow-up.
+- Date-check warnings are counted as missing vaccines.
+- A confirmed missing dose can be hidden as "ประเมินไม่ได้" when another rule's source column is absent.
 
 ## Decision
 
@@ -32,27 +32,27 @@ Until each implementation issue lands, the current behavior described in `docs/f
 
 ## Rationale
 
-* Staff who run the programme own the yearly schedule. Configuration is the only place that can track MOPH changes without a code release.
-* A follow-up system must not lose a child with a known missing dose. This applies whether the child would be lost because of an aggregate verdict, a data-quality warning, or an unrelated missing column.
-* Data-quality problems and vaccination gaps need different actions: fixing the source record versus visiting the child. Mixing them makes both lists less useful.
+- Staff who run the programme own the yearly schedule. Configuration is the only place that can track MOPH changes without a code release.
+- A follow-up system must not lose a child with a known missing dose. This applies whether the child would be lost because of an aggregate verdict, a data-quality warning, or an unrelated missing column.
+- Data-quality problems and vaccination gaps need different actions: fixing the source record versus visiting the child. Mixing them makes both lists less useful.
 
 ## Consequences
 
-* The engine can enforce only what a rule can express. Today a rule checks that dates are present (ALL / ANY / a two-way BRANCH) plus the configured date checks. Age windows, minimum intervals and more than two alternative series are not expressible. Supporting them is a change to the engine, not to configuration.
-* Defaults that the frontend infers for rules without saved configuration (for example, the date-check fallback) must derive from the configured rules, never from vaccine column numbering (#100).
-* Summaries are stored snapshots. They reflect the new semantics only after they are reprocessed.
-* Comparisons with HDC (OpenData aggregates and the imported `result`) remain reference signals. They are shown beside the rule evaluation and do not replace it (ADR-0002).
+- The engine can enforce only what a rule can express. Today a rule checks that dates are present (ALL / ANY / a two-way BRANCH) plus the configured date checks. Age windows, minimum intervals and more than two alternative series are not expressible. Supporting them is a change to the engine, not to configuration.
+- Defaults that the frontend infers for rules without saved configuration (for example, the date-check fallback) must derive from the configured rules, never from vaccine column numbering (#100).
+- Summaries are stored snapshots. They reflect the new semantics only after they are reprocessed.
+- Comparisons with HDC (OpenData aggregates and the imported `result`) remain reference signals. They are shown beside the rule evaluation and do not replace it (ADR-0002).
 
 ## Alternatives Considered
 
-* **Keep the HDC `result` authoritative for View 2** (the ADR-0003 position). The owner rejected this because children whose configured rules show missing doses could drop out of follow-up.
-* **Report rule-based and HDC coverage as two independent figures.** This was offered and not chosen. The HDC `result` is kept as supporting information on each record instead.
+- **Keep the HDC `result` authoritative for View 2** (the ADR-0003 position). The owner rejected this because children whose configured rules show missing doses could drop out of follow-up.
+- **Report rule-based and HDC coverage as two independent figures.** This was offered and not chosen. The HDC `result` is kept as supporting information on each record instead.
 
 ## References
 
-* `0003-centralize-config-driven-vaccine-rules.md`: rule ownership (still in force)
-* `0002-separate-individual-and-aggregate-epi-data.md`
-* `../features.md` §3.1, §3.6
-* `../../CONTEXT.md` §12, §19–§26
-* Issues #100, #101, #102, #103, #104, #105
-* `../research/hdc-je-indicators-and-epi-schedule-2569.md`: MOPH EPI schedule 2569 and HDC JE/LAJE indicator definitions, a reference for staff configuring yearly rules
+- `0003-centralize-config-driven-vaccine-rules.md`: rule ownership (still in force)
+- `0002-separate-individual-and-aggregate-epi-data.md`
+- `../features.md` §3.1, §3.6
+- `../../CONTEXT.md` §12, §19–§26
+- Issues #100, #101, #102, #103, #104, #105
+- `../research/hdc-je-indicators-and-epi-schedule-2569.md`: MOPH EPI schedule 2569 and HDC JE/LAJE indicator definitions, a reference for staff configuring yearly rules

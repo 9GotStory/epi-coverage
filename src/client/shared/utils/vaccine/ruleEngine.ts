@@ -22,7 +22,10 @@ export interface View1Evaluation {
   inapplicableRules?: InapplicableRule[];
 }
 
-export const getAgeInMonths = (birthDateStr: string | Date | undefined, evaluationDate: Date = new Date()): number => {
+export const getAgeInMonths = (
+  birthDateStr: string | Date | undefined,
+  evaluationDate: Date = new Date(),
+): number => {
   if (!birthDateStr) return 999; // If no birth date, assume reached age
   const day = calendarDay(birthDateStr);
   if (!day) return 999;
@@ -59,14 +62,25 @@ export interface VaccineRule extends BirthWindow {
   metric_key?: string;
 }
 
-const inapplicableEntry = (rule: VaccineRule, excludedBy: { side: BirthWindowSide; date: string }): InapplicableRule =>
-  ({ rule_id: rule.rule_id, display_name: rule.display_name, side: excludedBy.side, date: excludedBy.date });
+const inapplicableEntry = (
+  rule: VaccineRule,
+  excludedBy: { side: BirthWindowSide; date: string },
+): InapplicableRule => ({
+  rule_id: rule.rule_id,
+  display_name: rule.display_name,
+  side: excludedBy.side,
+  date: excludedBy.date,
+});
 
 /**
  * ตรวจวันที่ผิดปกติ: ก่อนวันเกิด หรือตรงวันเกิดทั้งที่ rule ไม่อนุญาต
  * (allowOnBirth มาจาก config — rule.target_age_months === 0 — เท่านั้น ไม่มี fallback)
  */
-export const hasFieldDataError = (record: EpiRecord, field: keyof EpiRecord, allowOnBirth: boolean = false): boolean => {
+export const hasFieldDataError = (
+  record: EpiRecord,
+  field: keyof EpiRecord,
+  allowOnBirth: boolean = false,
+): boolean => {
   const val = record[field];
   if (val === null || val === undefined || val === '' || !record.birth) return false;
 
@@ -92,7 +106,11 @@ export const hasFieldDataError = (record: EpiRecord, field: keyof EpiRecord, all
  * ไม่ใช่ตัวตัดสินว่าขาดวัคซีน — engine ถือวันที่ผิดปกติเป็น "ตรวจสอบประวัติ" (Issue #102, CONTEXT.md §23)
  * @param allowOnBirth อนุญาตให้วันที่ตรงวันเกิดได้ — ผู้เรียกต้องส่งจาก rule.target_age_months === 0
  */
-export const hasDose = (record: EpiRecord, field: keyof EpiRecord, allowOnBirth: boolean = false): boolean => {
+export const hasDose = (
+  record: EpiRecord,
+  field: keyof EpiRecord,
+  allowOnBirth: boolean = false,
+): boolean => {
   const val = record[field];
   if (val === null || val === undefined || val === '') return false;
 
@@ -104,8 +122,11 @@ export const hasDose = (record: EpiRecord, field: keyof EpiRecord, allowOnBirth:
 
 /** rule นี้อนุญาตให้ฉีดตรงวันเกิดได้ไหม — อ่านตรงจาก config ไม่มีการเดา */
 
-
-export const ruleHasDataError = (record: EpiRecord, rule: VaccineRule, allRules?: VaccineRule[]): string | null => {
+export const ruleHasDataError = (
+  record: EpiRecord,
+  rule: VaccineRule,
+  allRules?: VaccineRule[],
+): string | null => {
   return getRuleDateWarnings(record, rule, allRules || [rule])[0] || null;
 };
 
@@ -135,7 +156,10 @@ export const getDataErrors = (record: EpiRecord, rules: VaccineRule[]): string[]
  * ถ้าอยากได้รายละเอียดรายเข็ม ให้แยกเป็น rule ย่อยๆ ใน vaccine_rules (ดู seed แบบ Single Responsibility)
  * @param isPending true เมื่อเด็กยังเล็กกว่าอายุเป้าหมาย (target_age_months) ของ rule
  */
-const resolveMissingRuleNames = (rule: VaccineRule, currentAgeMonths: number): { names: string[], isPending: boolean } => {
+const resolveMissingRuleNames = (
+  rule: VaccineRule,
+  currentAgeMonths: number,
+): { names: string[]; isPending: boolean } => {
   // ถ้า rule ไม่ได้ตั้งอายุเป้าหมายมา ให้ถือว่าไม่ใช่ Pending แน่นอน (ถ้าไม่ได้ฉีดคือ Missing ทันที)
   const targetAge = rule.target_age_months;
   const isPending = targetAge !== undefined && targetAge !== null && currentAgeMonths < targetAge;
@@ -149,10 +173,11 @@ const resolveMissingRuleNames = (rule: VaccineRule, currentAgeMonths: number): {
  * - normalize target_age_months: Google Sheet เก็บค่าว่างเป็น '' → เปลี่ยนเป็น undefined
  */
 export function markSourceAware(rules: VaccineRule[]): VaccineRule[] {
-  return rules.map(rule => ({
+  return rules.map((rule) => ({
     ...rule,
     source_aware: rule.source_aware ?? true,
-    target_age_months: typeof rule.target_age_months === 'number' ? rule.target_age_months : undefined,
+    target_age_months:
+      typeof rule.target_age_months === 'number' ? rule.target_age_months : undefined,
   }));
 }
 
@@ -165,8 +190,13 @@ export function markSourceAware(rules: VaccineRule[]): VaccineRule[] {
  *   (branch_alt_fields ว่าง) ไม่มีคอลัมน์ที่ต้องยืนยันเพิ่ม จึงไม่กลายเป็นประเมินไม่ได้
  */
 export function ruleSourceDecidable(rule: VaccineRule, record: EpiRecord): boolean {
-  const primaryKnown = rule.required_fields.length > 0 && rule.required_fields.every(field => hasSourceColumn(record, field));
-  const alternativeKnown = !rule.branch_alt_fields || rule.branch_alt_fields.length === 0 || rule.branch_alt_fields.every(field => hasSourceColumn(record, field));
+  const primaryKnown =
+    rule.required_fields.length > 0 &&
+    rule.required_fields.every((field) => hasSourceColumn(record, field));
+  const alternativeKnown =
+    !rule.branch_alt_fields ||
+    rule.branch_alt_fields.length === 0 ||
+    rule.branch_alt_fields.every((field) => hasSourceColumn(record, field));
   return rule.logic_type === 'BRANCH' ? primaryKnown && alternativeKnown : primaryKnown;
 }
 
@@ -176,10 +206,13 @@ export function ruleSourceDecidable(rule: VaccineRule, record: EpiRecord): boole
  */
 const ruleDatesPresent = (record: EpiRecord, rule: VaccineRule): boolean => {
   const present = (field: string) => dateKey(record[field as keyof EpiRecord]) !== null;
-  const allPresent = (fields: string[] | undefined) => !!fields && fields.length > 0 && fields.every(present);
-  if (rule.logic_type === 'ANY') return !!rule.required_fields && rule.required_fields.some(present);
+  const allPresent = (fields: string[] | undefined) =>
+    !!fields && fields.length > 0 && fields.every(present);
+  if (rule.logic_type === 'ANY')
+    return !!rule.required_fields && rule.required_fields.some(present);
   // BRANCH ผ่านเมื่อเส้นทางใดเส้นทางหนึ่งครบ (เช่น Rota 2 เข็ม หรือ 3 เข็ม)
-  if (rule.logic_type === 'BRANCH') return allPresent(rule.required_fields) || allPresent(rule.branch_alt_fields);
+  if (rule.logic_type === 'BRANCH')
+    return allPresent(rule.required_fields) || allPresent(rule.branch_alt_fields);
   return rule.logic_type === 'ALL' && allPresent(rule.required_fields);
 };
 
@@ -187,7 +220,11 @@ const ruleDatesPresent = (record: EpiRecord, rule: VaccineRule): boolean => {
  * Evaluate Dynamic View 1 (รายเข็ม)
  * Return structure ให้เข้ากันกับ View1Evaluation
  */
-export const evaluateDynamicV1 = (record: EpiRecord, rules: VaccineRule[], evaluationDate: Date = new Date()): View1Evaluation => {
+export const evaluateDynamicV1 = (
+  record: EpiRecord,
+  rules: VaccineRule[],
+  evaluationDate: Date = new Date(),
+): View1Evaluation => {
   const missingVaccines: string[] = [];
   const pendingVaccines: string[] = [];
   const pendingRuleNames: string[] = [];
@@ -195,7 +232,9 @@ export const evaluateDynamicV1 = (record: EpiRecord, rules: VaccineRule[], evalu
 
   const currentAgeMonths = getAgeInMonths(record.birth, evaluationDate);
 
-  const v1Rules = rules.filter(rule => rule.view_type === 1 && rule.is_active && !(rule.display_only || isOutPlanRule(rule)));
+  const v1Rules = rules.filter(
+    (rule) => rule.view_type === 1 && rule.is_active && !(rule.display_only || isOutPlanRule(rule)),
+  );
   const unknownVaccines: string[] = [];
   const unknownRuleNames: string[] = [];
   const reviewRuleNames: string[] = [];
@@ -218,7 +257,9 @@ export const evaluateDynamicV1 = (record: EpiRecord, rules: VaccineRule[], evalu
     if (rule.unavailable_reason || (rule.source_aware && !ruleSourceDecidable(rule, record))) {
       results[rule.display_name] = false;
       unknownRuleNames.push(rule.display_name);
-      unknownVaccines.push(`${rule.display_name}: ${rule.unavailable_reason || 'ไฟล์ไม่มีคอลัมน์ที่จำเป็น'}`);
+      unknownVaccines.push(
+        `${rule.display_name}: ${rule.unavailable_reason || 'ไฟล์ไม่มีคอลัมน์ที่จำเป็น'}`,
+      );
       continue;
     }
     // Issue #102: วันที่ครบแต่มีคำเตือน = ตรวจสอบประวัติ ไม่ผ่านและไม่ขาด (ตัดออกจากตัวหารแบบ pending/unknown)
@@ -244,7 +285,17 @@ export const evaluateDynamicV1 = (record: EpiRecord, rules: VaccineRule[], evalu
     }
   }
 
-  return { missingVaccines, pendingVaccines, pendingRuleNames, unknownVaccines, unknownRuleNames, reviewRuleNames, passedCount, results, inapplicableRules };
+  return {
+    missingVaccines,
+    pendingVaccines,
+    pendingRuleNames,
+    unknownVaccines,
+    unknownRuleNames,
+    reviewRuleNames,
+    passedCount,
+    results,
+    inapplicableRules,
+  };
 };
 
 /** คำตัดสินจาก `result` ของ HDC — ค่าว่างหรือค่าที่ระบบไม่รู้จัก (เช่น '-') คือไม่มีคำตัดสิน */
@@ -265,7 +316,11 @@ const readHdcVerdict = (result: unknown): 'PASS' | 'FAIL' | null => {
  * Issue #101 (ADR-0006): กฎในระบบตัดสิน status เท่านั้น — `result` ของ HDC คืนเป็น hdcVerdict
  * ประกอบ พร้อม hdcMismatch เมื่อคำตัดสินสองฝ่ายขัดกัน (CONTEXT.md §43)
  */
-export const evaluateDynamicV2 = (record: EpiRecord, rules: VaccineRule[], evaluationDate: Date = new Date()): VaccineStatus => {
+export const evaluateDynamicV2 = (
+  record: EpiRecord,
+  rules: VaccineRule[],
+  evaluationDate: Date = new Date(),
+): VaccineStatus => {
   const missingVaccines: string[] = [];
   const pendingVaccines: string[] = [];
   const passedVaccines: string[] = [];
@@ -275,7 +330,7 @@ export const evaluateDynamicV2 = (record: EpiRecord, rules: VaccineRule[], evalu
 
   const currentAgeMonths = getAgeInMonths(record.birth, evaluationDate);
 
-  const v2Rules = rules.filter(r => r.view_type === 2 && r.is_active);
+  const v2Rules = rules.filter((r) => r.view_type === 2 && r.is_active);
 
   for (const rule of v2Rules) {
     // Issue #121: Inapplicable Rule ไม่เข้ารายการใดเลย จึงไม่อยู่ในตัวหารรายกฎ
@@ -315,16 +370,32 @@ export const evaluateDynamicV2 = (record: EpiRecord, rules: VaccineRule[], evalu
   // คงสถานะ PENDING ตามสัญญา #23 อายุถึงแล้วคอลัมน์ยังไม่ครบจึงเป็น NOT_EVALUABLE (งานตามหาไฟล์ใหม่ #89)
   // ไม่มีกฎ View 2 ที่เปิดใช้เลยก็ตัดสินไม่ได้ ไม่ใช่ผ่าน (fail closed — summary ต้องไม่เป็น 100% ปลอม)
   const status: NonNullable<VaccineStatus['status']> =
-    missingVaccines.length > 0 ? 'FAIL'
-      : reviewVaccines.length > 0 ? 'REVIEW'
-        : pendingVaccines.length > 0 ? 'PENDING'
-          : notEvaluableVaccines.length > 0 || v2Rules.length === 0 ? 'NOT_EVALUABLE'
+    missingVaccines.length > 0
+      ? 'FAIL'
+      : reviewVaccines.length > 0
+        ? 'REVIEW'
+        : pendingVaccines.length > 0
+          ? 'PENDING'
+          : notEvaluableVaccines.length > 0 || v2Rules.length === 0
+            ? 'NOT_EVALUABLE'
             : 'PASS';
 
   // Issue #101 (ADR-0006): ผลจากกฎเป็นหลัก `result` ของ HDC แสดงประกอบเท่านั้น ไม่เปลี่ยน status
   // ขัดกัน = ทั้งสองฝ่ายตัดสินผ่าน/ไม่ผ่านแล้วไม่ตรงกัน — ตรวจสอบประวัติ/View 2 Pending/ประเมินไม่ได้ไม่ใช่คำตัดสิน จึงไม่ติดป้าย
   const hdcVerdict = readHdcVerdict(record.result);
-  const hdcMismatch = (hdcVerdict === 'PASS' && status === 'FAIL') || (hdcVerdict === 'FAIL' && status === 'PASS');
+  const hdcMismatch =
+    (hdcVerdict === 'PASS' && status === 'FAIL') || (hdcVerdict === 'FAIL' && status === 'PASS');
 
-  return { isFullyImmunized: status === 'PASS', status, missingVaccines, pendingVaccines, passedVaccines, reviewVaccines, notEvaluableVaccines, inapplicableRules, hdcVerdict, hdcMismatch };
+  return {
+    isFullyImmunized: status === 'PASS',
+    status,
+    missingVaccines,
+    pendingVaccines,
+    passedVaccines,
+    reviewVaccines,
+    notEvaluableVaccines,
+    inapplicableRules,
+    hdcVerdict,
+    hdcMismatch,
+  };
 };

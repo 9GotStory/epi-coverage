@@ -3,9 +3,18 @@ import type { VaccineRule } from './ruleEngine';
 import { isOutPlanRule, sortRulesForDisplay } from './rulePresentation';
 
 const rule = (overrides: Partial<VaccineRule>): VaccineRule => ({
-  rule_id: overrides.rule_id || 'r', fiscal_year: 2569, age_group: '1yr', view_type: 1,
-  vaccine_group: '', display_name: '', hdc_code: '', required_fields: [], logic_type: 'ALL',
-  is_required_for_v2: true, is_active: true, ...overrides,
+  rule_id: overrides.rule_id || 'r',
+  fiscal_year: 2569,
+  age_group: '1yr',
+  view_type: 1,
+  vaccine_group: '',
+  display_name: '',
+  hdc_code: '',
+  required_fields: [],
+  logic_type: 'ALL',
+  is_required_for_v2: true,
+  is_active: true,
+  ...overrides,
 });
 
 describe('isOutPlanRule', () => {
@@ -19,19 +28,37 @@ describe('isOutPlanRule', () => {
 describe('sortRulesForDisplay', () => {
   it('sorts by target age ascending with unset ages last, then vaccine group, then display name', () => {
     const sorted = sortRulesForDisplay([
-      rule({ rule_id: 'mmr', display_name: 'MMR เข็ม 1', vaccine_group: 'MMR', target_age_months: 9 }),
+      rule({
+        rule_id: 'mmr',
+        display_name: 'MMR เข็ม 1',
+        vaccine_group: 'MMR',
+        target_age_months: 9,
+      }),
       rule({ rule_id: 'noage', display_name: 'ไม่ระบุอายุ', vaccine_group: 'ZZ' }),
       rule({ rule_id: 'bcg', display_name: 'BCG', vaccine_group: 'BCG', target_age_months: 0 }),
-      rule({ rule_id: 'dtp2', display_name: 'DTP เข็ม 2', vaccine_group: 'DTP', target_age_months: 4 }),
-      rule({ rule_id: 'dtp1', display_name: 'DTP เข็ม 1', vaccine_group: 'DTP', target_age_months: 2 }),
+      rule({
+        rule_id: 'dtp2',
+        display_name: 'DTP เข็ม 2',
+        vaccine_group: 'DTP',
+        target_age_months: 4,
+      }),
+      rule({
+        rule_id: 'dtp1',
+        display_name: 'DTP เข็ม 1',
+        vaccine_group: 'DTP',
+        target_age_months: 2,
+      }),
     ]);
-    expect(sorted.map(r => r.rule_id)).toEqual(['bcg', 'dtp1', 'dtp2', 'mmr', 'noage']);
+    expect(sorted.map((r) => r.rule_id)).toEqual(['bcg', 'dtp1', 'dtp2', 'mmr', 'noage']);
   });
 
   it('does not mutate the input array', () => {
-    const input = [rule({ rule_id: 'b', target_age_months: 9 }), rule({ rule_id: 'a', target_age_months: 0 })];
+    const input = [
+      rule({ rule_id: 'b', target_age_months: 9 }),
+      rule({ rule_id: 'a', target_age_months: 0 }),
+    ];
     sortRulesForDisplay(input);
-    expect(input.map(r => r.rule_id)).toEqual(['b', 'a']);
+    expect(input.map((r) => r.rule_id)).toEqual(['b', 'a']);
   });
 
   it('treats empty-string target age (as stored by the sheet) the same as unset', () => {
@@ -39,6 +66,6 @@ describe('sortRulesForDisplay', () => {
       rule({ rule_id: 'blank', target_age_months: '' as unknown as number }),
       rule({ rule_id: 'aged', target_age_months: 48 }),
     ]);
-    expect(sorted.map(r => r.rule_id)).toEqual(['aged', 'blank']);
+    expect(sorted.map((r) => r.rule_id)).toEqual(['aged', 'blank']);
   });
 });

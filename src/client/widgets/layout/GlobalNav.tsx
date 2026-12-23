@@ -14,16 +14,36 @@ export function GlobalNav() {
 
   const navLinks = [
     { name: 'Dashboard', path: '/dashboard' },
-    { name: 'EPI Tracking (1 ปี)', path: '/dashboard/epi-1yr', roles: ['superadmin', 'admin', 'user'] },
-    { name: 'EPI Tracking (2 ปี)', path: '/dashboard/epi-2yr', roles: ['superadmin', 'admin', 'user'] },
-    { name: 'EPI Tracking (3 ปี)', path: '/dashboard/epi-3yr', roles: ['superadmin', 'admin', 'user'] },
-    { name: 'EPI Tracking (5 ปี)', path: '/dashboard/epi-5yr', roles: ['superadmin', 'admin', 'user'] },
-    { name: 'Year Comparison', path: '/dashboard/comparison', roles: ['superadmin', 'admin', 'user'] },
+    {
+      name: 'EPI Tracking (1 ปี)',
+      path: '/dashboard/epi-1yr',
+      roles: ['superadmin', 'admin', 'user'],
+    },
+    {
+      name: 'EPI Tracking (2 ปี)',
+      path: '/dashboard/epi-2yr',
+      roles: ['superadmin', 'admin', 'user'],
+    },
+    {
+      name: 'EPI Tracking (3 ปี)',
+      path: '/dashboard/epi-3yr',
+      roles: ['superadmin', 'admin', 'user'],
+    },
+    {
+      name: 'EPI Tracking (5 ปี)',
+      path: '/dashboard/epi-5yr',
+      roles: ['superadmin', 'admin', 'user'],
+    },
+    {
+      name: 'Year Comparison',
+      path: '/dashboard/comparison',
+      roles: ['superadmin', 'admin', 'user'],
+    },
     { name: 'Upload Data', path: '/upload', roles: ['admin', 'superadmin'], hoscodes: ['00588'] },
-    { name: 'Admin Panel', path: '/admin', roles: ['admin', 'superadmin'] }
+    { name: 'Admin Panel', path: '/admin', roles: ['admin', 'superadmin'] },
   ];
 
-  const visibleLinks = navLinks.filter(link => {
+  const visibleLinks = navLinks.filter((link) => {
     if (link.roles && (!user?.role || !link.roles.includes(user.role))) return false;
     if (link.hoscodes && (!user?.hoscode || !link.hoscodes.includes(user.hoscode))) return false;
     return true;
@@ -33,24 +53,25 @@ export function GlobalNav() {
     <>
       <nav className="h-[44px] bg-[#000000] text-white w-full flex items-center px-4 md:px-8 text-[12px] font-normal tracking-[-0.12px] z-50 fixed top-0 transition-colors">
         <div className="max-w-[1440px] mx-auto w-full flex items-center justify-between">
-          
           {/* Logo / Brand */}
-          <Link 
-            to="/dashboard" 
+          <Link
+            to="/dashboard"
             className="flex items-center opacity-80 hover:opacity-100 transition-opacity"
             onClick={() => setIsMobileMenuOpen(false)}
           >
             <ShieldAlert className="w-4 h-4 mr-2" />
-            <span className="font-semibold tracking-normal text-[14px] hidden sm:block">EPI Coverage</span>
+            <span className="font-semibold tracking-normal text-[14px] hidden sm:block">
+              EPI Coverage
+            </span>
           </Link>
 
           {/* Desktop Links */}
           <div className="hidden md:flex items-center space-x-8">
-            {visibleLinks.map(link => (
-              <NavLink 
+            {visibleLinks.map((link) => (
+              <NavLink
                 key={link.path}
                 to={link.path}
-                className={({ isActive }) => 
+                className={({ isActive }) =>
                   `opacity-80 hover:opacity-100 transition-opacity ${isActive ? 'opacity-100 font-medium' : ''}`
                 }
               >
@@ -63,12 +84,14 @@ export function GlobalNav() {
           <div className="flex items-center space-x-4">
             <span className="opacity-80 hidden md:block">
               {user ? (
-                <>{user.name} <span className="opacity-50 mx-1">|</span> {user.hoscode}</>
+                <>
+                  {user.name} <span className="opacity-50 mx-1">|</span> {user.hoscode}
+                </>
               ) : (
                 <>Public View</>
               )}
             </span>
-            
+
             {user ? (
               <ConfirmModal
                 title="ยืนยันการออกจากระบบ"
@@ -76,7 +99,7 @@ export function GlobalNav() {
                 onConfirm={handleLogout}
                 confirmText="ออกจากระบบ"
               >
-                <button 
+                <button
                   className="opacity-80 hover:opacity-100 transition-opacity flex items-center"
                   title="Sign Out"
                 >
@@ -85,7 +108,7 @@ export function GlobalNav() {
                 </button>
               </ConfirmModal>
             ) : (
-              <Link 
+              <Link
                 to="/login"
                 className="opacity-80 hover:opacity-100 transition-opacity flex items-center bg-white/10 px-3 py-1.5 rounded-full"
               >
@@ -94,7 +117,7 @@ export function GlobalNav() {
             )}
 
             {/* Hamburger Toggle */}
-            <button 
+            <button
               className="md:hidden opacity-80 hover:opacity-100 transition-opacity p-1"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             >
@@ -110,12 +133,12 @@ export function GlobalNav() {
           <div className="text-white/60 text-xs mb-4">
             {user ? `${user.name} — ${user.hoscode}` : 'Public View'}
           </div>
-          {visibleLinks.map(link => (
-            <NavLink 
+          {visibleLinks.map((link) => (
+            <NavLink
               key={link.path}
               to={link.path}
               onClick={() => setIsMobileMenuOpen(false)}
-              className={({ isActive }) => 
+              className={({ isActive }) =>
                 `text-xl text-white font-semibold tracking-tight border-b border-white/10 pb-4 ${isActive ? 'opacity-100' : 'opacity-80'}`
               }
             >

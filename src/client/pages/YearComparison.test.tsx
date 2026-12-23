@@ -84,10 +84,15 @@ describe('YearComparison honest no-data vs real zero (Issue #22)', () => {
 
     const missingEntry = chartData!.find((d) => d.name === `ปี ${currentYear}`);
     const fabricatedZero =
-      missingEntry !== undefined && isExplicitZero(missingEntry.percentV2) && isExplicitZero(missingEntry.total);
+      missingEntry !== undefined &&
+      isExplicitZero(missingEntry.percentV2) &&
+      isExplicitZero(missingEntry.total);
     // Future contract: a missing summary is not a 0%/0-count chart point — it is
     // either omitted or represented as no-data, never as numeric zero coverage.
-    expect(fabricatedZero, `FY ${currentYear} has no summary and must not be charted as 0% / 0 children`).toBe(false);
+    expect(
+      fabricatedZero,
+      `FY ${currentYear} has no summary and must not be charted as 0% / 0 children`,
+    ).toBe(false);
 
     // Future contract: an honest no-data state is exposed for the missing year.
     expect(html).toContain('ไม่มีข้อมูลสรุป');
@@ -109,7 +114,14 @@ describe('YearComparison honest no-data vs real zero (Issue #22)', () => {
 });
 
 describe('Issue #102 — View 2 composition shows ตรวจสอบประวัติ apart from ไม่ผ่านเกณฑ์', () => {
-  const current = { total: 10, view2Coverage: 50, view2Passed: 3, view2ApplicableTotal: 6, view2PendingCount: 1, view2NotEvaluableCount: 1 };
+  const current = {
+    total: 10,
+    view2Coverage: 50,
+    view2Passed: 3,
+    view2ApplicableTotal: 6,
+    view2PendingCount: 1,
+    view2NotEvaluableCount: 1,
+  };
 
   it('charts and tables the review count so the composition adds up to the cohort', () => {
     const { html, chartData } = renderComparison([
@@ -122,7 +134,10 @@ describe('Issue #102 — View 2 composition shows ตรวจสอบประ
   });
 
   it('keeps a summary generated before #102 as unknown (—), never zero', () => {
-    const { chartData } = renderComparison([makeSummary(previousYear, current), makeSummary(currentYear, current)]);
+    const { chartData } = renderComparison([
+      makeSummary(previousYear, current),
+      makeSummary(currentYear, current),
+    ]);
     expect(chartData!.find((d) => d.name === `ปี ${currentYear}`)!.review).toBeNull();
   });
 });

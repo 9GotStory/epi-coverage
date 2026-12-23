@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { DataTable } from './data-table';
 import { facilityColumns } from './columns-facilities';
@@ -30,47 +31,46 @@ export function FacilitiesTab() {
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Dialog State
   const [isOpen, setIsOpen] = useState(false);
   const [newHoscode, setNewHoscode] = useState('');
   const [newHosname, setNewHosname] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadFacilities = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetchApi('getFacilities', {});
-      if (res.data) {
-        setFacilities(res.data);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load facilities');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const loadFacilities = () =>
+    fetchApi('getFacilities', {})
+      .then((res) => {
+        if (res.data) setFacilities(res.data);
+      })
+      .catch((err) => setError(errorMessage(err, 'Failed to load facilities')))
+      .finally(() => setIsLoading(false));
 
   useEffect(() => {
     loadFacilities();
   }, []);
+
+  const reloadFacilities = () => {
+    setIsLoading(true);
+    setError(null);
+    loadFacilities();
+  };
 
   const handleToggleActive = async (hoscode: string, currentActive: boolean) => {
     try {
       const res = await fetchApi('upsertFacility', {
         hoscode,
         isActive: !currentActive,
-        adminEmail: user?.email
+        adminEmail: user?.email,
       });
       if (res.data?.success) {
         toast.success(`อัปเดตสถานะสถานบริการ ${hoscode} สำเร็จ`);
-        loadFacilities();
+        reloadFacilities();
       } else {
         toast.error(res.data?.error || 'ไม่สามารถอัปเดตสถานบริการได้');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการอัปเดตสถานบริการ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการอัปเดตสถานบริการ'));
     }
   };
 
@@ -79,26 +79,26 @@ export function FacilitiesTab() {
       toast.warning('โปรดกรอกข้อมูลให้ครบทั้ง 2 ช่อง');
       return;
     }
-    
+
     setIsSubmitting(true);
     try {
       const res = await fetchApi('upsertFacility', {
         hoscode: newHoscode,
         hosname: newHosname,
         isActive: true,
-        adminEmail: user?.email
+        adminEmail: user?.email,
       });
       if (res.data?.success) {
         toast.success(`เพิ่มสถานบริการใหม่เรียบร้อยแล้ว`);
         setIsOpen(false);
         setNewHoscode('');
         setNewHosname('');
-        loadFacilities();
+        reloadFacilities();
       } else {
         toast.error(res.data?.error || 'ไม่สามารถเพิ่มสถานบริการได้');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการเพิ่มสถานบริการ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการเพิ่มสถานบริการ'));
     } finally {
       setIsSubmitting(false);
     }
@@ -112,9 +112,11 @@ export function FacilitiesTab() {
             <Building2 className="w-5 h-5 text-slate-400" />
             รายชื่อสถานบริการในเครือข่าย
           </h2>
-          <p className="text-sm text-slate-500 mt-1">จัดการรายชื่อ รพ.สต. และเปิด/ปิดสถานะการทำงานเพื่อคำนวณเป้าหมาย</p>
+          <p className="text-sm text-slate-500 mt-1">
+            จัดการรายชื่อ รพ.สต. และเปิด/ปิดสถานะการทำงานเพื่อคำนวณเป้าหมาย
+          </p>
         </div>
-        
+
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
           <DialogTrigger asChild>
             <Button className="bg-primary hover:bg-primary/90 text-white">
@@ -165,14 +167,14 @@ export function FacilitiesTab() {
       )}
 
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <DataTable 
-          columns={facilityColumns as any}
-          data={facilities} 
-          isLoading={isLoading} 
+        <DataTable
+          columns={facilityColumns}
+          data={facilities}
+          isLoading={isLoading}
           searchKey="hosname"
           searchPlaceholder="ค้นหาชื่อสถานบริการ..."
           meta={{
-            handleToggleActive
+            handleToggleActive,
           }}
         />
       </div>

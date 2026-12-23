@@ -15,7 +15,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('a superadmin keeps today\'s actions on every other row, including promote on a user row, but not on its own row (Issue #166)', async () => {
+it("a superadmin keeps today's actions on every other row, including promote on a user row, but not on its own row (Issue #166)", async () => {
   renderAdminDashboardAs('superadmin');
 
   expect(await isMenuDisabled('self')).toBe(true);
@@ -23,7 +23,12 @@ it('a superadmin keeps today\'s actions on every other row, including promote on
   expect(await isMenuDisabled('other-superadmin')).toBe(false);
 
   const staff = await openMenuOf('staff');
-  for (const action of ['อนุมัติสิทธิ์เข้าใช้งาน', 'ระงับสิทธิ์ / ปฏิเสธ', 'ย้ายสังกัด / เปลี่ยน รพ.สต.', 'ตั้งเป็น Admin']) {
+  for (const action of [
+    'อนุมัติสิทธิ์เข้าใช้งาน',
+    'ระงับสิทธิ์ / ปฏิเสธ',
+    'ย้ายสังกัด / เปลี่ยน รพ.สต.',
+    'ตั้งเป็น Admin',
+  ]) {
     expect(within(staff).getByText(action)).toBeTruthy();
   }
 });

@@ -24,7 +24,9 @@ export function isIsoCalendarDate(value: string): boolean {
   if (!match) return false;
   const [year, month, day] = match.slice(1).map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 }
 
 const windowSide = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -49,12 +51,26 @@ export function ruleApplicability(rule: BirthWindow, record: EpiRecord): RuleApp
   }
   const birth = calendarDay(record.birth);
   if (!birth) return { kind: 'not_evaluable', reason: 'ไม่มีวันเกิดที่ถูกต้อง' };
-  if (start && birth < start) return { kind: 'inapplicable', side: 'born_on_or_after', date: start };
+  if (start && birth < start)
+    return { kind: 'inapplicable', side: 'born_on_or_after', date: start };
   if (end && birth >= end) return { kind: 'inapplicable', side: 'born_before', date: end };
   return { kind: 'applies' };
 }
 
-const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const THAI_MONTHS = [
+  'ม.ค.',
+  'ก.พ.',
+  'มี.ค.',
+  'เม.ย.',
+  'พ.ค.',
+  'มิ.ย.',
+  'ก.ค.',
+  'ส.ค.',
+  'ก.ย.',
+  'ต.ค.',
+  'พ.ย.',
+  'ธ.ค.',
+];
 
 /** `2023-05-01` → `1 พ.ค. 2566` (พ.ศ.) — แปลงจากตัวเลขตรง ไม่ผ่าน Date จึงไม่เลื่อนตามเขตเวลา */
 export function formatBirthWindowDate(iso: string): string {

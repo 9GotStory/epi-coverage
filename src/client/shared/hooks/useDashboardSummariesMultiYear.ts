@@ -24,6 +24,6 @@ export const useDashboardSummariesMultiYear = (fiscalYears: number[]) => {
   return {
     data: data || [],
     isLoading,
-    error: error ? error.message : null
+    error: error ? error.message : null,
   };
 };

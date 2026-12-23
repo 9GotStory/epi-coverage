@@ -18,13 +18,21 @@ import { resolveTargetValue } from './useTargetSettings';
 describe('resolveTargetValue', () => {
   it('resolves numbers and numeric strings from configs_system', () => {
     expect(resolveTargetValue({ target_q4: 95 }, 'all', undefined, undefined, undefined)).toBe(95);
-    expect(resolveTargetValue({ target_q4: '95' }, 'all', undefined, undefined, undefined)).toBe(95);
-    expect(resolveTargetValue({ target_view2_q4: '90.5' }, 'all', 2, undefined, undefined)).toBe(90.5);
+    expect(resolveTargetValue({ target_q4: '95' }, 'all', undefined, undefined, undefined)).toBe(
+      95,
+    );
+    expect(resolveTargetValue({ target_view2_q4: '90.5' }, 'all', 2, undefined, undefined)).toBe(
+      90.5,
+    );
   });
 
   it('treats a non-numeric config value as no target — never NaN', () => {
-    expect(resolveTargetValue({ target_q4: 'ร้อยละ 95' }, 'all', undefined, undefined, undefined)).toBeUndefined();
-    expect(resolveTargetValue({ target_q4: '' }, 'all', undefined, undefined, undefined)).toBeUndefined();
+    expect(
+      resolveTargetValue({ target_q4: 'ร้อยละ 95' }, 'all', undefined, undefined, undefined),
+    ).toBeUndefined();
+    expect(
+      resolveTargetValue({ target_q4: '' }, 'all', undefined, undefined, undefined),
+    ).toBeUndefined();
     // null ไม่อยู่ในประเภท ConfigMap ปกติ แต่ resolver ต้องรับมือค่าผิดรูปจาก JSON ได้
     const nullValue = { target_q4: null } as unknown as Record<string, string>;
     expect(resolveTargetValue(nullValue, 'all', undefined, undefined, undefined)).toBeUndefined();

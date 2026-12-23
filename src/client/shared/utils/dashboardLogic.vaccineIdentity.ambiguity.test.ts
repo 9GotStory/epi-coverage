@@ -51,7 +51,7 @@ function rule(overrides: Partial<VaccineRule>): VaccineRule {
 const evalV1For = (names: string[]) => (): View1Evaluation =>
   ({
     passedCount: names.length,
-    results: Object.fromEntries(names.map(n => [n, true])),
+    results: Object.fromEntries(names.map((n) => [n, true])),
     missingVaccines: [],
     pendingRuleNames: [],
     unknownRuleNames: [],
@@ -67,20 +67,41 @@ const evalV2For = (passed: string[], missing: string[]) => (): VaccineStatus =>
     pendingVaccines: [],
   }) as unknown as VaccineStatus;
 
-const record = (): EpiRecord => ({ hoscode: '06413', hosname: 'บ้านหนุน', birth: '2025-01-15' }) as unknown as EpiRecord;
+const record = (): EpiRecord =>
+  ({ hoscode: '06413', hosname: 'บ้านหนุน', birth: '2025-01-15' }) as unknown as EpiRecord;
 
 describe('#26 — ambiguous snapshot identity (RED)', () => {
   it('E1: two ACTIVE same-view rules sharing a display_name but differing in lineage leave the View 2 entry identity-less', () => {
     const ambiguous = 'DTP ซ้ำ';
     // Two active View 2 rules, same display_name, DIFFERENT rule_id + metric_key + vaccine_group:
     // neither candidate identity may be chosen arbitrarily for the shared aggregate.
-    const ruleA = rule({ rule_id: 'rule-A', view_type: 2, display_name: ambiguous, vaccine_group: 'DTP', metric_key: 'lineage-A' });
-    const ruleB = rule({ rule_id: 'rule-B', view_type: 2, display_name: ambiguous, vaccine_group: 'DTP รวมเข็ม', metric_key: 'lineage-B' });
+    const ruleA = rule({
+      rule_id: 'rule-A',
+      view_type: 2,
+      display_name: ambiguous,
+      vaccine_group: 'DTP',
+      metric_key: 'lineage-A',
+    });
+    const ruleB = rule({
+      rule_id: 'rule-B',
+      view_type: 2,
+      display_name: ambiguous,
+      vaccine_group: 'DTP รวมเข็ม',
+      metric_key: 'lineage-B',
+    });
     // The evaluator emits ONE aggregate under the shared display_name (existing name-keyed behavior).
-    const summary = calcGroupSummary([record(), record()], emptyV1, evalV2For([ambiguous], []), 2569, [ruleA, ruleB]);
+    const summary = calcGroupSummary(
+      [record(), record()],
+      emptyV1,
+      evalV2For([ambiguous], []),
+      2569,
+      [ruleA, ruleB],
+    );
 
-    const entries = summary.view2Breakdown.filter(e => e.name === ambiguous);
-    expect(entries.length, 'the evaluator emits one aggregate under the shared display_name').toBe(1);
+    const entries = summary.view2Breakdown.filter((e) => e.name === ambiguous);
+    expect(entries.length, 'the evaluator emits one aggregate under the shared display_name').toBe(
+      1,
+    );
     const entry = entries[0];
     // Existing numeric/name contract is retained untouched.
     expect(entry.name).toBe(ambiguous);
@@ -93,8 +114,10 @@ describe('#26 — ambiguous snapshot identity (RED)', () => {
 
     // Serialized snapshot must not persist a false continuity: undefined identity
     // fields are naturally omitted by JSON.
-    const restored = JSON.parse(JSON.stringify(summary)) as { view2Breakdown: Record<string, unknown>[] };
-    const restoredEntry = restored.view2Breakdown.find(e => e.name === ambiguous);
+    const restored = JSON.parse(JSON.stringify(summary)) as {
+      view2Breakdown: Record<string, unknown>[];
+    };
+    const restoredEntry = restored.view2Breakdown.find((e) => e.name === ambiguous);
     expect(restoredEntry).toBeDefined();
     expect('metric_key' in (restoredEntry as object)).toBe(false);
     expect('vaccine_group' in (restoredEntry as object)).toBe(false);
@@ -102,11 +125,26 @@ describe('#26 — ambiguous snapshot identity (RED)', () => {
 
   it('E2: the same safety rule covers the shared enrichment mechanism in View 1', () => {
     const ambiguous = 'HBV ซ้ำ';
-    const ruleC = rule({ rule_id: 'rule-C', view_type: 1, display_name: ambiguous, vaccine_group: 'HBV', metric_key: 'lineage-C' });
-    const ruleD = rule({ rule_id: 'rule-D', view_type: 1, display_name: ambiguous, vaccine_group: 'HBV รวมเข็ม', metric_key: 'lineage-D' });
-    const summary = calcGroupSummary([record()], evalV1For([ambiguous]), evalV2For([], []), 2569, [ruleC, ruleD]);
+    const ruleC = rule({
+      rule_id: 'rule-C',
+      view_type: 1,
+      display_name: ambiguous,
+      vaccine_group: 'HBV',
+      metric_key: 'lineage-C',
+    });
+    const ruleD = rule({
+      rule_id: 'rule-D',
+      view_type: 1,
+      display_name: ambiguous,
+      vaccine_group: 'HBV รวมเข็ม',
+      metric_key: 'lineage-D',
+    });
+    const summary = calcGroupSummary([record()], evalV1For([ambiguous]), evalV2For([], []), 2569, [
+      ruleC,
+      ruleD,
+    ]);
 
-    const entries = summary.view1Breakdown.filter(e => e.name === ambiguous);
+    const entries = summary.view1Breakdown.filter((e) => e.name === ambiguous);
     expect(entries.length).toBe(1);
     const entry = entries[0];
     expect(entry.name).toBe(ambiguous);

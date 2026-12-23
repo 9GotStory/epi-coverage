@@ -24,26 +24,54 @@ import type { VaccineRule } from './vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
 
 const rotaRule: VaccineRule = {
-  rule_id: 'rota-full', fiscal_year: 2569, age_group: '1yr', view_type: 1, vaccine_group: 'Rota',
-  display_name: 'Rota (ครบ)', hdc_code: 'R12/R23',
-  required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
-  logic_type: 'BRANCH', is_required_for_v2: true, is_active: true, target_age_months: 6,
+  rule_id: 'rota-full',
+  fiscal_year: 2569,
+  age_group: '1yr',
+  view_type: 1,
+  vaccine_group: 'Rota',
+  display_name: 'Rota (ครบ)',
+  hdc_code: 'R12/R23',
+  required_fields: ['rv21_date', 'rv22_date'],
+  branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+  logic_type: 'BRANCH',
+  is_required_for_v2: true,
+  is_active: true,
+  target_age_months: 6,
 };
 const rules = markSourceAware([rotaRule]);
 
 /** Synthetic child; identifier-shaped fields are fake. */
 const child = (id: string, extra: Partial<EpiRecord>): EpiRecord => ({
-  hoscode: '00000', hosname: 'สถานบริการจำลอง', pid: `P-${id}`, cid: '0000000000000',
-  name: id, lname: 'ทดสอบ', birth: '2022-01-01', ...extra,
+  hoscode: '00000',
+  hosname: 'สถานบริการจำลอง',
+  pid: `P-${id}`,
+  cid: '0000000000000',
+  name: id,
+  lname: 'ทดสอบ',
+  birth: '2022-01-01',
+  ...extra,
 });
 
 /** V2 is out of scope for #78 — a deterministic non-pending stub keeps the partition simple. */
 const evalV2 = (): VaccineStatus => ({
-  isFullyImmunized: false, status: 'FAIL', missingVaccines: ['BCG'], pendingVaccines: [], passedVaccines: [],
+  isFullyImmunized: false,
+  status: 'FAIL',
+  missingVaccines: ['BCG'],
+  pendingVaccines: [],
+  passedVaccines: [],
 });
 
 const partialFileColumns = { source_columns: JSON.stringify(['birth', 'rv21_date', 'rv22_date']) };
-const fullFileColumns = { source_columns: JSON.stringify(['birth', 'rv21_date', 'rv22_date', 'rv31_date', 'rv32_date', 'rv33_date']) };
+const fullFileColumns = {
+  source_columns: JSON.stringify([
+    'birth',
+    'rv21_date',
+    'rv22_date',
+    'rv31_date',
+    'rv32_date',
+    'rv33_date',
+  ]),
+};
 
 describe('Issue #78 — View 1 BRANCH denominator with a partial-column file', () => {
   const cohort = (columns: Partial<EpiRecord>): EpiRecord[] => [
@@ -54,8 +82,12 @@ describe('Issue #78 — View 1 BRANCH denominator with a partial-column file', (
   ];
 
   it('reports the vaccine as not evaluable (total 0) instead of a pass-only 100% denominator', () => {
-    const s = calcGroupSummary(cohort(partialFileColumns), r => evaluateDynamicV1(r, rules), evalV2);
-    const rota = s.view1Breakdown.find(item => item.name === 'Rota (ครบ)');
+    const s = calcGroupSummary(
+      cohort(partialFileColumns),
+      (r) => evaluateDynamicV1(r, rules),
+      evalV2,
+    );
+    const rota = s.view1Breakdown.find((item) => item.name === 'Rota (ครบ)');
 
     // ตัวหาร 0 → UI แสดง "ยังประเมินไม่ได้" (AgeGroupExpandedView) — ไม่ใช่ 100.0%
     expect(rota).toBeDefined();
@@ -69,8 +101,8 @@ describe('Issue #78 — View 1 BRANCH denominator with a partial-column file', (
   });
 
   it('keeps non-passers in the denominator when the file confirms both branches', () => {
-    const s = calcGroupSummary(cohort(fullFileColumns), r => evaluateDynamicV1(r, rules), evalV2);
-    const rota = s.view1Breakdown.find(item => item.name === 'Rota (ครบ)');
+    const s = calcGroupSummary(cohort(fullFileColumns), (r) => evaluateDynamicV1(r, rules), evalV2);
+    const rota = s.view1Breakdown.find((item) => item.name === 'Rota (ครบ)');
 
     // 1 ผ่านจาก 3 ในเกณฑ์ = 33.3% (ปัดเศษที่ตำแหน่งที่สอง) — ไม่ใช่ 100%
     expect(rota).toBeDefined();

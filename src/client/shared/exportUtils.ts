@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import autoTable, { type Styles } from 'jspdf-autotable';
 import { SARABUN_REGULAR_B64 } from './SarabunFont';
 
 import { toast } from 'sonner';
@@ -11,7 +11,11 @@ import { toast } from 'sonner';
  * @param filename Name of the file without extension (e.g. 'report')
  * @param sheetName Name of the sheet inside excel
  */
-export function exportToExcel(data: any[], filename: string, sheetName: string = 'Sheet1') {
+export function exportToExcel(
+  data: Record<string, unknown>[],
+  filename: string,
+  sheetName: string = 'Sheet1',
+) {
   if (data.length === 0) {
     toast.warning('ไม่มีข้อมูลสำหรับ Export');
     return;
@@ -19,13 +23,13 @@ export function exportToExcel(data: any[], filename: string, sheetName: string =
 
   // Create a new workbook
   const wb = XLSX.utils.book_new();
-  
+
   // Convert JSON to worksheet
   const ws = XLSX.utils.json_to_sheet(data);
-  
+
   // Auto-fit column widths based on header names
   const headers = Object.keys(data[0]);
-  const colWidths = headers.map(header => {
+  const colWidths = headers.map((header) => {
     if (header === 'สถานบริการ') return { wch: 25 }; // Increased width
     if (header === 'CID') return { wch: 18 };
     if (header === 'ชื่อ' || header === 'นามสกุล' || header.includes('ชื่อ-สกุล')) return { wch: 25 };
@@ -34,10 +38,10 @@ export function exportToExcel(data: any[], filename: string, sheetName: string =
     return { wch: 20 };
   });
   ws['!cols'] = colWidths;
-  
+
   // Add worksheet to workbook
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  
+
   // Save the file
   XLSX.writeFileXLSX(wb, `${filename}.xlsx`);
 }
@@ -48,7 +52,7 @@ export function exportToExcel(data: any[], filename: string, sheetName: string =
  * @param filename Name of the file without extension
  * @param title Title of the document to appear at the top
  */
-export function exportToPdf(data: any[], filename: string, title: string) {
+export function exportToPdf(data: Record<string, unknown>[], filename: string, title: string) {
   if (data.length === 0) {
     toast.warning('ไม่มีข้อมูลสำหรับ Export');
     return;
@@ -70,9 +74,9 @@ export function exportToPdf(data: any[], filename: string, title: string) {
 
   // Extract headers from the first object
   const headers = Object.keys(data[0]);
-  
+
   // Create dynamic column styles based on header name
-  const columnStyles: { [key: number]: any } = {};
+  const columnStyles: { [key: number]: Partial<Styles> } = {};
   headers.forEach((header, index) => {
     if (header === 'วันเกิด') {
       columnStyles[index] = { cellWidth: 35 }; // Wider width to fit the age string neatly
@@ -86,9 +90,9 @@ export function exportToPdf(data: any[], filename: string, title: string) {
       columnStyles[index] = { cellWidth: 'auto' }; // Let the evaluation result take up the rest of the space
     }
   });
-  
+
   // Extract rows
-  const rows = data.map(item => headers.map(header => item[header] || ''));
+  const rows = data.map((item) => headers.map((header) => item[header] || ''));
 
   // Generate Table
   autoTable(doc, {
@@ -108,7 +112,7 @@ export function exportToPdf(data: any[], filename: string, title: string) {
     },
     alternateRowStyles: {
       fillColor: [245, 247, 250], // light zinc
-    }
+    },
   });
 
   // Save PDF

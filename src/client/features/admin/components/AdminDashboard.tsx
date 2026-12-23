@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { DataTable } from './data-table';
 import { columns, type UserRow, type UserRowChange } from './columns';
@@ -16,14 +17,16 @@ import { toast } from 'sonner';
 export function AdminDashboard() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [facilities, setFacilities] = useState<{hoscode: string, hosname: string, is_active: boolean}[]>([]);
+  const [facilities, setFacilities] = useState<
+    { hoscode: string; hosname: string; is_active: boolean }[]
+  >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("users");
+  const [activeTab, setActiveTab] = useState('users');
   const [isRuleManagerDirty, setIsRuleManagerDirty] = useState(false);
   const [pendingTab, setPendingTab] = useState<string | null>(null);
-  
+
   const queryClient = useQueryClient();
 
   const handleUpdateStatus = async (googleId: string, change: UserRowChange) => {
@@ -36,8 +39,8 @@ export function AdminDashboard() {
       } else {
         toast.error(res.data?.error || 'ไม่สามารถอัปเดตผู้ใช้งานได้');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการอัปเดต');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการอัปเดต'));
     } finally {
       setIsUpdating(null);
     }
@@ -49,17 +52,17 @@ export function AdminDashboard() {
     try {
       const [usersRes, facRes] = await Promise.all([
         fetchApi('getAllUsers', {}),
-        fetchApi('getFacilities', {})
+        fetchApi('getFacilities', {}),
       ]);
-      
+
       if (usersRes.data) {
         setUsers(usersRes.data);
       }
       if (facRes.data) {
         setFacilities(facRes.data);
       }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load users');
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to load users'));
     } finally {
       setIsLoading(false);
     }
@@ -79,8 +82,8 @@ export function AdminDashboard() {
       } else {
         toast.error(res.data?.error || 'ไม่สามารถย้ายสังกัดผู้ใช้งานได้');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการย้ายสังกัด');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการย้ายสังกัด'));
     } finally {
       setIsUpdating(null);
     }
@@ -89,18 +92,17 @@ export function AdminDashboard() {
   return (
     <>
       <SubNav title="ระบบตั้งค่าและควบคุม (Admin Control Panel)" />
-      
+
       <main className="max-w-[1440px] mx-auto w-full px-4 md:px-8 py-8">
-        
-        <Tabs 
-          value={activeTab} 
+        <Tabs
+          value={activeTab}
           onValueChange={(val) => {
             if (isRuleManagerDirty) {
               setPendingTab(val);
               return;
             }
             setActiveTab(val);
-          }} 
+          }}
           className="space-y-6"
         >
           <TabsList className="bg-white border border-slate-200">
@@ -108,15 +110,24 @@ export function AdminDashboard() {
               <Users className="w-4 h-4 mr-2" />
               จัดการผู้ใช้งาน
             </TabsTrigger>
-            <TabsTrigger value="facilities" className="data-[state=active]:bg-slate-100 font-medium">
+            <TabsTrigger
+              value="facilities"
+              className="data-[state=active]:bg-slate-100 font-medium"
+            >
               <Building2 className="w-4 h-4 mr-2" />
               สถานบริการ
             </TabsTrigger>
-            <TabsTrigger value="audit-logs" className="data-[state=active]:bg-slate-100 font-medium">
+            <TabsTrigger
+              value="audit-logs"
+              className="data-[state=active]:bg-slate-100 font-medium"
+            >
               <ScrollText className="w-4 h-4 mr-2" />
               ประวัติการใช้งาน
             </TabsTrigger>
-            <TabsTrigger value="vaccine-rules" className="data-[state=active]:bg-slate-100 font-medium">
+            <TabsTrigger
+              value="vaccine-rules"
+              className="data-[state=active]:bg-slate-100 font-medium"
+            >
               <ShieldAlert className="w-4 h-4 mr-2" />
               จัดการเกณฑ์วัคซีน
             </TabsTrigger>
@@ -129,7 +140,9 @@ export function AdminDashboard() {
                   <Users className="w-5 h-5 text-slate-400" />
                   รายชื่อผู้ใช้งานในระบบ
                 </h2>
-                <p className="text-sm text-slate-500 mt-1">อนุมัติและจัดการสิทธิ์การเข้าถึงข้อมูลของเจ้าหน้าที่แต่ละ รพ.สต.</p>
+                <p className="text-sm text-slate-500 mt-1">
+                  อนุมัติและจัดการสิทธิ์การเข้าถึงข้อมูลของเจ้าหน้าที่แต่ละ รพ.สต.
+                </p>
               </div>
             </div>
 
@@ -140,10 +153,10 @@ export function AdminDashboard() {
             )}
 
             <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-              <DataTable 
+              <DataTable
                 columns={columns}
-                data={users} 
-                isLoading={isLoading} 
+                data={users}
+                isLoading={isLoading}
                 searchKey="name"
                 searchPlaceholder="ค้นหาชื่อผู้ใช้งาน..."
                 meta={{
@@ -157,7 +170,7 @@ export function AdminDashboard() {
               />
             </div>
           </TabsContent>
-          
+
           <TabsContent value="facilities" className="mt-6">
             <FacilitiesTab />
           </TabsContent>
@@ -170,7 +183,7 @@ export function AdminDashboard() {
             <VaccineRuleManager onDirtyChange={setIsRuleManagerDirty} />
           </TabsContent>
         </Tabs>
-        
+
         {/* Custom Confirmation Modal for Tab Switching */}
         {pendingTab && (
           <div className="fixed inset-0 z-[9999] bg-black/60 flex items-center justify-center p-4 backdrop-blur-sm">
@@ -180,26 +193,35 @@ export function AdminDashboard() {
                 <h3 className="text-xl font-bold">ยังไม่ได้บันทึกข้อมูล!</h3>
               </div>
               <p className="text-slate-600 mb-6 text-base">
-                คุณมีการเปลี่ยนแปลงฉบับร่างในแถบ <strong>จัดการเกณฑ์วัคซีน</strong> ที่ยังไม่ได้บันทึก<br/>
+                คุณมีการเปลี่ยนแปลงฉบับร่างในแถบ <strong>จัดการเกณฑ์วัคซีน</strong> ที่ยังไม่ได้บันทึก
+                <br />
                 หากเปลี่ยนแท็บตอนนี้ข้อมูลที่แก้ไว้จะหายไปทั้งหมด ต้องการดำเนินการต่อหรือไม่?
               </p>
               <div className="flex justify-end gap-3 mt-2">
-                <Button variant="outline" size="lg" onClick={() => setPendingTab(null)} className="font-medium">
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => setPendingTab(null)}
+                  className="font-medium"
+                >
                   ยกเลิก (อยู่หน้านี้ต่อ)
                 </Button>
-                <Button size="lg" className="bg-red-600 hover:bg-red-700 text-white font-medium" onClick={() => {
-                  queryClient.resetQueries({ queryKey: ['vaccineRules'] }); // Clear the optimistic cache
-                  setIsRuleManagerDirty(false); // Reset the dirty flag
-                  setActiveTab(pendingTab);     // Switch to the pending tab
-                  setPendingTab(null);          // Close the modal
-                }}>
+                <Button
+                  size="lg"
+                  className="bg-red-600 hover:bg-red-700 text-white font-medium"
+                  onClick={() => {
+                    queryClient.resetQueries({ queryKey: ['vaccineRules'] }); // Clear the optimistic cache
+                    setIsRuleManagerDirty(false); // Reset the dirty flag
+                    setActiveTab(pendingTab); // Switch to the pending tab
+                    setPendingTab(null); // Close the modal
+                  }}
+                >
                   ยืนยันที่จะทิ้งการเปลี่ยนแปลง
                 </Button>
               </div>
             </div>
           </div>
         )}
-
       </main>
     </>
   );

@@ -1,4 +1,4 @@
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, TableMeta } from '@tanstack/react-table';
 import { Badge } from '../../../shared/components/ui/badge';
 import { Switch } from '../../../shared/components/ui/switch';
 import { useState } from 'react';
@@ -32,7 +32,9 @@ export const facilityColumns: ColumnDef<Facility>[] = [
   {
     accessorKey: 'hosname',
     header: 'ชื่อสถานบริการ',
-    cell: ({ row }) => <span className="font-medium text-slate-900">{row.getValue('hosname')}</span>,
+    cell: ({ row }) => (
+      <span className="font-medium text-slate-900">{row.getValue('hosname')}</span>
+    ),
   },
   {
     accessorKey: 'is_active',
@@ -40,7 +42,9 @@ export const facilityColumns: ColumnDef<Facility>[] = [
     cell: ({ row }) => {
       const isActive = String(row.getValue('is_active')).toUpperCase() === 'TRUE';
       return isActive ? (
-        <Badge className="bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border-0">เปิดใช้งาน</Badge>
+        <Badge className="bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border-0">
+          เปิดใช้งาน
+        </Badge>
       ) : (
         <Badge className="bg-slate-100 text-slate-600 hover:bg-slate-200 border-0">ปิดชั่วคราว</Badge>
       );
@@ -52,12 +56,12 @@ export const facilityColumns: ColumnDef<Facility>[] = [
     cell: ({ row, table }) => {
       const fac = row.original;
       const meta = table.options.meta;
-      return <FacilityCellActions fac={fac} meta={meta as any} />;
+      return <FacilityCellActions fac={fac} meta={meta} />;
     },
   },
 ];
 
-const FacilityCellActions = ({ fac, meta }: { fac: Facility; meta: any }) => {
+const FacilityCellActions = ({ fac, meta }: { fac: Facility; meta?: TableMeta<Facility> }) => {
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const isActive = String(fac.is_active).toUpperCase() === 'TRUE';
 
@@ -72,24 +76,27 @@ const FacilityCellActions = ({ fac, meta }: { fac: Facility; meta: any }) => {
 
   return (
     <div className="flex justify-end pr-2">
-      <Switch 
-        checked={isActive}
-        onCheckedChange={handleToggleAttempt}
-      />
+      <Switch checked={isActive} onCheckedChange={handleToggleAttempt} />
 
       <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>ยืนยันการเปลี่ยนแปลงสถานะ</AlertDialogTitle>
             <AlertDialogDescription>
-              คุณแน่ใจหรือไม่ที่จะ {isActive ? 'ปิดการใช้งาน' : 'เปิดการใช้งาน'} <strong>{fac.hosname}</strong>?
+              คุณแน่ใจหรือไม่ที่จะ {isActive ? 'ปิดการใช้งาน' : 'เปิดการใช้งาน'}{' '}
+              <strong>{fac.hosname}</strong>?
               {!isActive && ' ข้อมูลของ รพ.สต. นี้จะถูกนำกลับมาคำนวณในภาพรวมของอำเภออีกครั้ง'}
               {isActive && ' ข้อมูลของ รพ.สต. นี้จะไม่ถูกนำมาคำนวณในผลงานภาพรวมอำเภอชั่วคราว'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirm} className={isActive ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'}>
+            <AlertDialogAction
+              onClick={handleConfirm}
+              className={
+                isActive ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
+              }
+            >
               ยืนยันการ{isActive ? 'ปิด' : 'เปิด'}
             </AlertDialogAction>
           </AlertDialogFooter>

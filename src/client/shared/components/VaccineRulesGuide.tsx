@@ -21,7 +21,9 @@ function describeLogic(rule: VaccineRule): string {
  * (กรองด้วย view_type + is_active) ไม่มีรายการ hardcode
  */
 export function VaccineRulesGuide({ rules, viewType, isLoading, error }: VaccineRulesGuideProps) {
-  const activeRules = sortRulesForDisplay(rules.filter(rule => rule.view_type === viewType && rule.is_active));
+  const activeRules = sortRulesForDisplay(
+    rules.filter((rule) => rule.view_type === viewType && rule.is_active),
+  );
 
   return (
     <details className="border rounded-lg p-3">
@@ -29,19 +31,27 @@ export function VaccineRulesGuide({ rules, viewType, isLoading, error }: Vaccine
       {isLoading ? (
         <p className="text-sm text-muted-foreground mt-3">กำลังโหลดเกณฑ์...</p>
       ) : error ? (
-        <p role="alert" className="text-sm text-destructive mt-3">โหลดเกณฑ์ไม่สำเร็จ: {error}</p>
+        <p role="alert" className="text-sm text-destructive mt-3">
+          โหลดเกณฑ์ไม่สำเร็จ: {error}
+        </p>
       ) : activeRules.length === 0 ? (
         <p className="text-sm text-muted-foreground mt-3">ไม่มีเกณฑ์วัคซีนที่เปิดใช้งานสำหรับปีและกลุ่มอายุนี้</p>
       ) : (
         <ul className="mt-3 space-y-1.5">
-          {activeRules.map(rule => (
+          {activeRules.map((rule) => (
             <li key={rule.rule_id} className="text-sm">
               <span className="font-medium">{rule.display_name}</span>
-              {isOutPlanRule(rule) && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">นอกแผน — ไม่นับในความครบถ้วน</span>}
+              {isOutPlanRule(rule) && (
+                <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">
+                  นอกแผน — ไม่นับในความครบถ้วน
+                </span>
+              )}
               <span className="text-muted-foreground">
-                {' '}{rule.vaccine_group && `· กลุ่ม ${rule.vaccine_group} `}· HDC: {rule.hdc_code || '-'}
-                {typeof rule.target_age_months === 'number' && ` · อายุเป้าหมาย ${rule.target_age_months} เดือน`}
-                {' '}{describeLogic(rule)}
+                {' '}
+                {rule.vaccine_group && `· กลุ่ม ${rule.vaccine_group} `}· HDC: {rule.hdc_code || '-'}
+                {typeof rule.target_age_months === 'number' &&
+                  ` · อายุเป้าหมาย ${rule.target_age_months} เดือน`}{' '}
+                {describeLogic(rule)}
                 {rule.note && ` · ${rule.note}`}
               </span>
             </li>
@@ -49,7 +59,9 @@ export function VaccineRulesGuide({ rules, viewType, isLoading, error }: Vaccine
         </ul>
       )}
       {viewType === 1 && (
-        <p className="text-sm text-muted-foreground mt-3">ไม่มีคอลัมน์ต้นทางจะแสดง "ข้อมูลไม่พอประเมิน" และไม่นับเป็นขาดวัคซีน ส่วนเซลล์ว่างแสดงว่าไม่มีวันที่ในข้อมูลที่นำเข้า</p>
+        <p className="text-sm text-muted-foreground mt-3">
+          ไม่มีคอลัมน์ต้นทางจะแสดง "ข้อมูลไม่พอประเมิน" และไม่นับเป็นขาดวัคซีน ส่วนเซลล์ว่างแสดงว่าไม่มีวันที่ในข้อมูลที่นำเข้า
+        </p>
       )}
     </details>
   );

@@ -17,15 +17,28 @@ import type { User } from '../types';
 
 vi.mock('../lib/api', () => ({ fetchApi: vi.fn(async () => ({ data: { success: true } })) }));
 
-const user = { id: 'u1', google_id: 'g1', email: 'staff@example.test', name: 'Staff', hoscode: '00001', role: 'user', status: 'approved', created_at: '2026-01-01' } as User;
+const user = {
+  id: 'u1',
+  google_id: 'g1',
+  email: 'staff@example.test',
+  name: 'Staff',
+  hoscode: '00001',
+  role: 'user',
+  status: 'approved',
+  created_at: '2026-01-01',
+} as User;
 const SUMMARY_KEY = ['dashboardSummaries', 2569, 'all'];
 
 function Controls() {
   const { login, logout } = useAuth();
   return (
     <>
-      <button type="button" onClick={() => login(user, 'synthetic-token-0200')}>sign in</button>
-      <button type="button" onClick={() => logout()}>sign out</button>
+      <button type="button" onClick={() => login(user, 'synthetic-token-0200')}>
+        sign in
+      </button>
+      <button type="button" onClick={() => logout()}>
+        sign out
+      </button>
     </>
   );
 }
@@ -34,7 +47,9 @@ function renderProvider() {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <AuthProvider><Controls /></AuthProvider>
+      <AuthProvider>
+        <Controls />
+      </AuthProvider>
     </QueryClientProvider>,
   );
   client.setQueryData(SUMMARY_KEY, [{ id: 'Epi_1_Year_2569_all' }]);
@@ -46,13 +61,22 @@ function memoryStorage() {
   const items = new Map<string, string>();
   return {
     getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
-    removeItem: (key: string) => { items.delete(key); },
+    setItem: (key: string, value: string) => {
+      items.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
   };
 }
 
-beforeEach(() => { vi.stubGlobal('localStorage', memoryStorage()); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => {
+  vi.stubGlobal('localStorage', memoryStorage());
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('Issue #200 — cached API reads do not survive a change of signed-in state', () => {
   it('clears the cache on sign-in', () => {
@@ -73,7 +97,9 @@ describe('Issue #200 — cached API reads do not survive a change of signed-in s
     localStorage.setItem('user', JSON.stringify(user));
     localStorage.setItem('token', 'synthetic-token-0200');
     const client = renderProvider();
-    act(() => { window.dispatchEvent(new Event('auth:unauthorized')); });
+    act(() => {
+      window.dispatchEvent(new Event('auth:unauthorized'));
+    });
     expect(client.getQueryData(SUMMARY_KEY)).toBeUndefined();
   });
 });

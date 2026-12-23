@@ -15,7 +15,9 @@ export const auditColumns: ColumnDef<AuditLog>[] = [
   {
     accessorKey: 'email',
     header: 'ผู้ดำเนินการ',
-    cell: ({ row }) => <span className="font-medium text-slate-900 text-sm">{row.getValue('email')}</span>,
+    cell: ({ row }) => (
+      <span className="font-medium text-slate-900 text-sm">{row.getValue('email')}</span>
+    ),
   },
   {
     accessorKey: 'action',

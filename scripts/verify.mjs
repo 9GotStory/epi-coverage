@@ -41,14 +41,14 @@ export function assertToolchainVersions({
   const actualNodeMajor = parseMajorVersion(nodeVersion);
   if (actualNodeMajor !== expectedNodeMajor) {
     throw new Error(
-      `Unsupported Node.js version (${nodeVersion || 'unknown'}). Expected Node.js ${expectedNodeMajor}.x Active LTS (see .nvmrc).`
+      `Unsupported Node.js version (${nodeVersion || 'unknown'}). Expected Node.js ${expectedNodeMajor}.x Active LTS (see .nvmrc).`,
     );
   }
 
   const actualPnpmMajor = parseMajorVersion(pnpmVersion);
   if (actualPnpmMajor !== expectedPnpmMajor) {
     throw new Error(
-      `Unsupported pnpm version (${pnpmVersion || 'unknown'}). Expected pnpm ${expectedPnpmMajor}.x (see package.json engines).`
+      `Unsupported pnpm version (${pnpmVersion || 'unknown'}). Expected pnpm ${expectedPnpmMajor}.x (see package.json engines).`,
     );
   }
 }
@@ -75,9 +75,9 @@ export function createVerifySteps({ pnpmCommand = getPnpmCommand() } = {}) {
     },
     {
       id: 'lint',
-      label: 'Oxlint',
+      label: 'ESLint and Prettier check',
       command: pnpmCommand,
-      args: ['run', 'lint'],
+      args: ['run', 'check:style'],
     },
     {
       id: 'worker-test',
@@ -129,7 +129,7 @@ function defaultGetPnpmVersion({ pnpmCommand, env, cwd }) {
   }
   if (result.status !== 0) {
     throw new Error(
-      `${pnpmCommand} --version exited with status ${result.status}: ${(result.stderr || '').trim()}`
+      `${pnpmCommand} --version exited with status ${result.status}: ${(result.stderr || '').trim()}`,
     );
   }
   return (result.stdout || '').trim();
@@ -167,7 +167,9 @@ export function runVerify({
   const resolvedSteps = steps ?? createVerifySteps({ pnpmCommand });
   const total = resolvedSteps.length + 1;
 
-  log(`[verify] 1/${total} Checking toolchain (expected Node.js ${expectedNodeMajor}.x, pnpm ${expectedPnpmMajor}.x)...`);
+  log(
+    `[verify] 1/${total} Checking toolchain (expected Node.js ${expectedNodeMajor}.x, pnpm ${expectedPnpmMajor}.x)...`,
+  );
   assertToolchainVersions({
     nodeVersion,
     pnpmVersion,
@@ -192,8 +194,7 @@ export function runVerify({
   log(`\n[verify] All ${total} offline verification steps passed.`);
 }
 
-const isDirectRun =
-  process.argv[1] && path.resolve(process.argv[1]) === __filename;
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 if (isDirectRun) {
   try {

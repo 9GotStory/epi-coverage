@@ -2,9 +2,21 @@ import { getRuleDateChecks } from '../../../shared/utils/vaccine/dateWarnings';
 import { buildDoseLabeler } from '../../../shared/utils/vaccine/rulePresentation';
 import { describeBirthWindow, hasBirthWindow } from '../../../shared/utils/vaccine/birthWindow';
 import { useState, useEffect, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../../shared/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '../../../shared/components/ui/card';
 import { Button } from '../../../shared/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../shared/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../../shared/components/ui/select';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,9 +28,19 @@ import {
 import { useVaccineRules } from '../../../shared/hooks/useVaccineRules';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { toast } from 'sonner';
 import { RuleEditModal } from './RuleEditModal';
-import { Pencil, ArrowRight, Wand2, ChevronDown, SlidersHorizontal, Plus, Trash2, Undo2 } from 'lucide-react';
+import {
+  Pencil,
+  ArrowRight,
+  Wand2,
+  ChevronDown,
+  SlidersHorizontal,
+  Plus,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import type { VaccineRule } from '../../../shared/utils/vaccine/ruleEngine';
 import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
 import { useAvailableYears } from '../../../shared/hooks/useAvailableYears';
@@ -41,8 +63,8 @@ function describeDateChecks(rule: VaccineRule, rules: VaccineRule[]) {
   return [
     `ตรวจฉีดก่อนวันเกิด: ${checks.before_birth ? 'เปิด' : 'ปิด'}`,
     `ฉีดตรงวันเกิด: ${checks.allow_on_birth ? 'อนุญาต' : 'ไม่อนุญาต'}`,
-    `ห้ามวันซ้ำ: ${checks.same_day_pairs.map(p => `${name(p.field)} กับ ${name(p.other_field)}`).join(', ') || 'ไม่มี'}`,
-    `ลำดับวันที่: ${checks.ordered_pairs.map(p => `${name(p.field)} ต้องไม่หลัง ${name(p.other_field)}`).join(', ') || 'ไม่มี'}`,
+    `ห้ามวันซ้ำ: ${checks.same_day_pairs.map((p) => `${name(p.field)} กับ ${name(p.other_field)}`).join(', ') || 'ไม่มี'}`,
+    `ลำดับวันที่: ${checks.ordered_pairs.map((p) => `${name(p.field)} ต้องไม่หลัง ${name(p.other_field)}`).join(', ') || 'ไม่มี'}`,
   ].join('; ');
 }
 
@@ -73,24 +95,31 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
   const queryClient = useQueryClient();
   const { rules, isLoading, error } = useVaccineRules(fiscalYear, ageGroup);
-  
+
   const displayRules = draftRules || rules;
-  
-  const modifiedRuleDiffs = draftRules ? draftRules.filter(draft => {
-    const original = rules.find(r => r.rule_id === draft.rule_id);
-    if (!original || deletedRuleIds.includes(draft.rule_id)) return false;
-    return JSON.stringify(original) !== JSON.stringify(draft);
-  }) : [];
+
+  const modifiedRuleDiffs = draftRules
+    ? draftRules.filter((draft) => {
+        const original = rules.find((r) => r.rule_id === draft.rule_id);
+        if (!original || deletedRuleIds.includes(draft.rule_id)) return false;
+        return JSON.stringify(original) !== JSON.stringify(draft);
+      })
+    : [];
   // Issue #148: a draft rule with no stored original is an addition (unless it is marked for deletion)
-  const isStored = (ruleId: string) => rules.some(r => r.rule_id === ruleId);
-  const addedRules = displayRules.filter(draft => !isStored(draft.rule_id) && !deletedRuleIds.includes(draft.rule_id));
-  const deletedRules = rules.filter(r => deletedRuleIds.includes(r.rule_id));
+  const isStored = (ruleId: string) => rules.some((r) => r.rule_id === ruleId);
+  const addedRules = displayRules.filter(
+    (draft) => !isStored(draft.rule_id) && !deletedRuleIds.includes(draft.rule_id),
+  );
+  const deletedRules = rules.filter((r) => deletedRuleIds.includes(r.rule_id));
   // The rule set as it will be saved; memoized so the open rule form is not reset on every render
-  const remainingRules = useMemo(() => displayRules.filter(r => !deletedRuleIds.includes(r.rule_id)), [displayRules, deletedRuleIds]);
+  const remainingRules = useMemo(
+    () => displayRules.filter((r) => !deletedRuleIds.includes(r.rule_id)),
+    [displayRules, deletedRuleIds],
+  );
   const remainingRuleCount = remainingRules.length;
   const hasReviewChanges = modifiedRuleDiffs.length + addedRules.length + deletedRules.length > 0;
-  
-  const modifiedRuleNames = modifiedRuleDiffs.map(r => r.display_name);
+
+  const modifiedRuleNames = modifiedRuleDiffs.map((r) => r.display_name);
 
   // Prevent closing tab/window if there are unsaved changes
   useEffect(() => {
@@ -109,7 +138,12 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
   const handleYearChange = (v: string) => {
     if (hasUnsavedChanges) {
-      if (!window.confirm('คุณมีการเปลี่ยนแปลงที่ยังไม่ได้กด Batch Save หากเปลี่ยนปีงบประมาณตอนนี้ข้อมูลที่แก้ไว้จะหายไป ต้องการเปลี่ยนปีงบประมาณหรือไม่?')) return;
+      if (
+        !window.confirm(
+          'คุณมีการเปลี่ยนแปลงที่ยังไม่ได้กด Batch Save หากเปลี่ยนปีงบประมาณตอนนี้ข้อมูลที่แก้ไว้จะหายไป ต้องการเปลี่ยนปีงบประมาณหรือไม่?',
+        )
+      )
+        return;
     }
     setHasUnsavedChanges(false);
     setDraftRules(null);
@@ -119,7 +153,12 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
   const handleAgeGroupChange = (v: string) => {
     if (hasUnsavedChanges) {
-      if (!window.confirm('คุณมีการเปลี่ยนแปลงที่ยังไม่ได้กด Batch Save หากเปลี่ยนกลุ่มอายุตอนนี้ข้อมูลที่แก้ไว้จะหายไป ต้องการเปลี่ยนกลุ่มอายุหรือไม่?')) return;
+      if (
+        !window.confirm(
+          'คุณมีการเปลี่ยนแปลงที่ยังไม่ได้กด Batch Save หากเปลี่ยนกลุ่มอายุตอนนี้ข้อมูลที่แก้ไว้จะหายไป ต้องการเปลี่ยนกลุ่มอายุหรือไม่?',
+        )
+      )
+        return;
     }
     setHasUnsavedChanges(false);
     setDraftRules(null);
@@ -137,15 +176,20 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการสร้างกฎ');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการสร้างกฎ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการสร้างกฎ'));
     } finally {
       setIsProcessing(false);
     }
   };
 
   const handleRestoreDefaults = async () => {
-    if (!window.confirm(`คุณแน่ใจหรือไม่ที่จะลบเกณฑ์วัคซีนทั้งหมดของปี ${fiscalYear} และคืนค่าเริ่มต้น? การกระทำนี้ไม่สามารถยกเลิกได้`)) return;
+    if (
+      !window.confirm(
+        `คุณแน่ใจหรือไม่ที่จะลบเกณฑ์วัคซีนทั้งหมดของปี ${fiscalYear} และคืนค่าเริ่มต้น? การกระทำนี้ไม่สามารถยกเลิกได้`,
+      )
+    )
+      return;
     try {
       setIsProcessing(true);
       const res = await fetchApi('seedVaccineRules', { fiscalYear, force: true });
@@ -158,8 +202,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น'));
     } finally {
       setIsProcessing(false);
     }
@@ -175,8 +219,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการคัดลอกกฎ');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการคัดลอกกฎ');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการคัดลอกกฎ'));
     } finally {
       setIsProcessing(false);
     }
@@ -184,8 +228,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
   const handleSaveModal = (updatedRule: VaccineRule) => {
     const currentRules = draftRules || rules;
-    const newRules = currentRules.some(r => r.rule_id === updatedRule.rule_id)
-      ? currentRules.map(r => r.rule_id === updatedRule.rule_id ? updatedRule : r)
+    const newRules = currentRules.some((r) => r.rule_id === updatedRule.rule_id)
+      ? currentRules.map((r) => (r.rule_id === updatedRule.rule_id ? updatedRule : r))
       : [...currentRules, updatedRule];
     setDraftRules(newRules);
     setHasUnsavedChanges(true);
@@ -196,7 +240,9 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
   // Issue #148: deleting only marks the rule, undoable until Batch Save. A marked unsaved addition is
   // simply not sent; only stored rules go to the server as deleted_rule_ids.
   const handleToggleDelete = (rule: VaccineRule) => {
-    setDeletedRuleIds(ids => ids.includes(rule.rule_id) ? ids.filter(id => id !== rule.rule_id) : [...ids, rule.rule_id]);
+    setDeletedRuleIds((ids) =>
+      ids.includes(rule.rule_id) ? ids.filter((id) => id !== rule.rule_id) : [...ids, rule.rule_id],
+    );
     setHasUnsavedChanges(true);
   };
 
@@ -208,11 +254,12 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       setIsProcessing(true);
       // ขอค่าเริ่มต้นจาก Backend (แหล่งเดียว: TARGET_AGE_MONTHS_BY_FIELD ใน VaccineRules.js)
       const res = await fetchApi('suggestRuleTargetAges', { rules: currentRules });
-      const suggestions: { rule_id: string; target_age_months: number | null }[] = res.data?.suggestions || [];
+      const suggestions: { rule_id: string; target_age_months: number | null }[] =
+        res.data?.suggestions || [];
 
-      const byId = new Map(suggestions.map(s => [s.rule_id, s.target_age_months]));
+      const byId = new Map(suggestions.map((s) => [s.rule_id, s.target_age_months]));
       let hasChanges = false;
-      const newRules = currentRules.map(rule => {
+      const newRules = currentRules.map((rule) => {
         const suggested = byId.get(rule.rule_id);
         // ไม่มีค่าเริ่มต้น (null) → ไม่แตะ ให้ Admin ตั้งค่าเองผ่านหน้าแก้ไข
         if (suggested === null || suggested === undefined) return rule;
@@ -230,9 +277,9 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.info('อายุเป้าหมายทุกเกณฑ์ถูกตั้งค่าไว้ตรงกับค่าเริ่มต้นอยู่แล้ว');
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      toast.error('ดึงค่าเริ่มต้นอายุเป้าหมายไม่สำเร็จ: ' + (err.message || 'Unknown error'));
+      toast.error('ดึงค่าเริ่มต้นอายุเป้าหมายไม่สำเร็จ: ' + errorMessage(err, 'Unknown error'));
     } finally {
       setIsProcessing(false);
     }
@@ -246,9 +293,14 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       setIsProcessing(true);
       // ขอคู่เข็มที่ถูกต้องจาก backend — ตรรกะเดียวกับตอน seed (แหล่งเดียว TARGET_AGE_MONTHS_BY_FIELD)
       const res = await fetchApi('suggestRuleDateChecks', { rules: currentRules });
-      const suggestions: { rule_id: string; date_checks: NonNullable<VaccineRule['date_checks']> }[] = res.data?.suggestions || [];
+      const suggestions: {
+        rule_id: string;
+        date_checks: NonNullable<VaccineRule['date_checks']>;
+      }[] = res.data?.suggestions || [];
       const byId = new Map<string, NonNullable<VaccineRule['date_checks']>>(
-        suggestions.map(s => [s.rule_id, s.date_checks] as [string, NonNullable<VaccineRule['date_checks']>]),
+        suggestions.map(
+          (s) => [s.rule_id, s.date_checks] as [string, NonNullable<VaccineRule['date_checks']>],
+        ),
       );
 
       let hasChanges = false;
@@ -267,8 +319,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.info('คู่เข็มตรวจวันที่ทุกเกณฑ์ตรงกับค่าเริ่มต้นอยู่แล้ว');
       }
-    } catch (err: any) {
-      toast.error('แนะนำคู่เข็มไม่สำเร็จ: ' + (err.message || 'Unknown error'));
+    } catch (err) {
+      toast.error('แนะนำคู่เข็มไม่สำเร็จ: ' + errorMessage(err, 'Unknown error'));
     } finally {
       setIsProcessing(false);
     }
@@ -281,11 +333,11 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
   const executeBatchSave = async () => {
     try {
       setIsProcessing(true);
-      const res = await fetchApi('batchSaveRules', { 
-        fiscalYear, 
-        ageGroup, 
+      const res = await fetchApi('batchSaveRules', {
+        fiscalYear,
+        ageGroup,
         rules: remainingRules,
-        deleted_rule_ids: deletedRules.map(r => r.rule_id),
+        deleted_rule_ids: deletedRules.map((r) => r.rule_id),
       });
       if (res.data?.success) {
         toast.success('บันทึกเกณฑ์วัคซีนทั้งหมดลงฐานข้อมูลสำเร็จ!');
@@ -299,8 +351,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       } else {
         toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการบันทึก');
       }
-    } catch (err: any) {
-      toast.error(err.message || 'เกิดข้อผิดพลาดในการบันทึก');
+    } catch (err) {
+      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการบันทึก'));
     } finally {
       setIsProcessing(false);
     }
@@ -316,9 +368,9 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
           </CardDescription>
         </div>
         {displayRules.length > 0 && (
-          <Button 
-            onClick={handleBatchSaveClick} 
-            disabled={isProcessing || !hasUnsavedChanges} 
+          <Button
+            onClick={handleBatchSaveClick}
+            disabled={isProcessing || !hasUnsavedChanges}
             className={`transition-all ${hasUnsavedChanges ? 'bg-blue-600 hover:bg-blue-700 text-white ring-2 ring-blue-300 ring-offset-2 animate-pulse' : 'bg-slate-200 text-slate-500 hover:bg-slate-300'}`}
           >
             บันทึกการแก้ไขทั้งหมด (Batch Save)
@@ -331,22 +383,32 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
             <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="w-full">
               <h4 className="font-semibold text-amber-800">มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก (Draft)</h4>
-              <p className="text-sm text-amber-700 mt-1">ตารางด้านล่างแสดงผลฉบับร่าง กรุณากดปุ่ม <strong>"บันทึกการแก้ไขทั้งหมด"</strong> ด้านบนขวา เพื่อบันทึกลงฐานข้อมูลจริง</p>
-              
-              {([
+              <p className="text-sm text-amber-700 mt-1">
+                ตารางด้านล่างแสดงผลฉบับร่าง กรุณากดปุ่ม <strong>"บันทึกการแก้ไขทั้งหมด"</strong> ด้านบนขวา
+                เพื่อบันทึกลงฐานข้อมูลจริง
+              </p>
+
+              {[
                 { title: 'รายการเกณฑ์วัคซีนที่ถูกแก้ไข:', names: modifiedRuleNames },
-                { title: 'เกณฑ์ที่เพิ่มใหม่:', names: addedRules.map(r => r.display_name) },
-                { title: 'เกณฑ์ที่จะถูกลบ:', names: deletedRules.map(r => r.display_name) },
-              ]).filter(group => group.names.length > 0).map(group => (
-                <div key={group.title} className="mt-3 p-3 bg-white/60 rounded border border-amber-100">
-                  <span className="text-xs font-semibold text-amber-800 mb-1 block">{group.title}</span>
-                  <ul className="list-disc list-inside text-sm text-amber-700 space-y-0.5">
-                    {group.names.map((name, i) => (
-                      <li key={i}>{name}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+                { title: 'เกณฑ์ที่เพิ่มใหม่:', names: addedRules.map((r) => r.display_name) },
+                { title: 'เกณฑ์ที่จะถูกลบ:', names: deletedRules.map((r) => r.display_name) },
+              ]
+                .filter((group) => group.names.length > 0)
+                .map((group) => (
+                  <div
+                    key={group.title}
+                    className="mt-3 p-3 bg-white/60 rounded border border-amber-100"
+                  >
+                    <span className="text-xs font-semibold text-amber-800 mb-1 block">
+                      {group.title}
+                    </span>
+                    <ul className="list-disc list-inside text-sm text-amber-700 space-y-0.5">
+                      {group.names.map((name, i) => (
+                        <li key={i}>{name}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
             </div>
           </div>
         )}
@@ -357,7 +419,9 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <h4 className="font-semibold text-emerald-800">บันทึกข้อมูลกฎสำเร็จแล้ว!</h4>
-                <p className="text-sm text-emerald-700 mt-1">เพื่อให้ Dashboard แสดงผลตัวเลขใหม่ล่าสุดตามกฎที่คุณเพิ่งแก้ คุณต้องสั่งประมวลผลข้อมูลใหม่</p>
+                <p className="text-sm text-emerald-700 mt-1">
+                  เพื่อให้ Dashboard แสดงผลตัวเลขใหม่ล่าสุดตามกฎที่คุณเพิ่งแก้ คุณต้องสั่งประมวลผลข้อมูลใหม่
+                </p>
               </div>
             </div>
             <Link to="/upload">
@@ -377,7 +441,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {availableYears.map(year => (
+                {availableYears.map((year) => (
                   <SelectItem key={year} value={String(year)}>
                     {year}
                   </SelectItem>
@@ -399,11 +463,16 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
               </SelectContent>
             </Select>
           </div>
-          
+
           {isAdmin && displayRules.length > 0 && (
             <div className="flex items-end gap-2 mb-1">
               {/* Issue #148: only beside existing rules — an empty fiscal year starts from seed or clone */}
-              <Button variant="outline" className="bg-white" onClick={() => setIsAddingRule(true)} disabled={isProcessing}>
+              <Button
+                variant="outline"
+                className="bg-white"
+                onClick={() => setIsAddingRule(true)}
+                disabled={isProcessing}
+              >
                 <Plus className="w-4 h-4 mr-2" />
                 เพิ่มเกณฑ์
               </Button>
@@ -421,7 +490,9 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
                     <Wand2 className="w-4 h-4 mr-2 text-purple-600 shrink-0" />
                     <div className="flex flex-col">
                       <span>อัปเดตอายุเป้าหมาย (Auto)</span>
-                      <span className="text-xs text-slate-500">ดึงอายุเป้าหมายทุกเกณฑ์จากตารางมาตรฐาน</span>
+                      <span className="text-xs text-slate-500">
+                        ดึงอายุเป้าหมายทุกเกณฑ์จากตารางมาตรฐาน
+                      </span>
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={handleAutoSetDateChecks} disabled={isProcessing}>
@@ -432,11 +503,17 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleRestoreDefaults} disabled={isProcessing} className="text-red-600 focus:text-red-700 focus:bg-red-50">
+                  <DropdownMenuItem
+                    onClick={handleRestoreDefaults}
+                    disabled={isProcessing}
+                    className="text-red-600 focus:text-red-700 focus:bg-red-50"
+                  >
                     <RotateCcw className="w-4 h-4 mr-2 shrink-0" />
                     <div className="flex flex-col">
                       <span>คืนค่าเริ่มต้น (Restore)</span>
-                      <span className="text-xs text-red-400">ล้างกฎของปีนี้ทั้งหมดแล้ว seed ใหม่ — การแก้ไขทั้งหมดจะหาย</span>
+                      <span className="text-xs text-red-400">
+                        ล้างกฎของปีนี้ทั้งหมดแล้ว seed ใหม่ — การแก้ไขทั้งหมดจะหาย
+                      </span>
                     </div>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -451,15 +528,23 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
           <div className="py-8 text-center text-red-500">{error}</div>
         ) : displayRules.length === 0 ? (
           <div className="py-12 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">
-            <h3 className="text-lg font-medium text-slate-700 mb-2">ยังไม่มีเกณฑ์วัคซีนสำหรับปี {fiscalYear}</h3>
+            <h3 className="text-lg font-medium text-slate-700 mb-2">
+              ยังไม่มีเกณฑ์วัคซีนสำหรับปี {fiscalYear}
+            </h3>
             {isAdmin ? (
               <>
-                <p className="text-slate-500 mb-6">คุณสามารถสร้างเกณฑ์เริ่มต้น (Default) หรือคัดลอกเกณฑ์จากปีที่ผ่านมา</p>
+                <p className="text-slate-500 mb-6">
+                  คุณสามารถสร้างเกณฑ์เริ่มต้น (Default) หรือคัดลอกเกณฑ์จากปีที่ผ่านมา
+                </p>
                 <div className="flex justify-center gap-4">
                   <Button onClick={handleSeedRules} disabled={isProcessing}>
                     สร้างเกณฑ์เริ่มต้น (Default Rules)
                   </Button>
-                  <Button variant="outline" onClick={() => handleCloneRules(fiscalYear - 1)} disabled={isProcessing}>
+                  <Button
+                    variant="outline"
+                    onClick={() => handleCloneRules(fiscalYear - 1)}
+                    disabled={isProcessing}
+                  >
                     คัดลอกเกณฑ์จากปี {fiscalYear - 1}
                   </Button>
                 </div>
@@ -482,72 +567,115 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {displayRules.map(rule => {
+                {displayRules.map((rule) => {
                   const isDeleted = deletedRuleIds.includes(rule.rule_id);
                   const isLastRemaining = !isDeleted && remainingRuleCount <= 1;
                   return (
-                  <tr key={rule.rule_id} className={isDeleted ? 'bg-rose-50/60' : 'hover:bg-slate-50/50'}>
-                    <td className="py-3 px-4">
-                      <div className={`font-medium flex items-center gap-2 ${isDeleted ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
-                        {rule.display_name}
-                        {isDeleted && <span className="no-underline px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] font-bold rounded-full">จะถูกลบ</span>}
-                        {addedRules.includes(rule) && <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-full">เพิ่มใหม่</span>}
-                      </div>
-                      <div className="text-xs text-slate-500">{rule.vaccine_group} • HDC: {rule.hdc_code || '-'}</div>
-                      {hasBirthWindow(rule) && <div className="text-xs text-slate-600">{describeBirthWindow(rule)}</div>}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-1 rounded text-xs ${rule.view_type === 1 ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'}`}>
-                        View {rule.view_type}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="font-mono text-xs bg-slate-100 px-2 py-1 rounded">{rule.logic_type}</span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="text-xs max-w-[200px] truncate" title={rule.required_fields.join(', ')}>
-                        {rule.required_fields.join(', ')}
-                      </div>
-                      {rule.logic_type === 'BRANCH' && rule.branch_alt_fields && rule.branch_alt_fields.length > 0 && (
-                        <div className="text-xs text-slate-500 truncate" title={rule.branch_alt_fields.join(', ')}>
-                          OR: {rule.branch_alt_fields.join(', ')}
+                    <tr
+                      key={rule.rule_id}
+                      className={isDeleted ? 'bg-rose-50/60' : 'hover:bg-slate-50/50'}
+                    >
+                      <td className="py-3 px-4">
+                        <div
+                          className={`font-medium flex items-center gap-2 ${isDeleted ? 'text-slate-400 line-through' : 'text-slate-800'}`}
+                        >
+                          {rule.display_name}
+                          {isDeleted && (
+                            <span className="no-underline px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] font-bold rounded-full">
+                              จะถูกลบ
+                            </span>
+                          )}
+                          {addedRules.includes(rule) && (
+                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-full">
+                              เพิ่มใหม่
+                            </span>
+                          )}
                         </div>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      {rule.is_active ? (
-                        <span className="text-green-600 font-medium">Active</span>
-                      ) : (
-                        <span className="text-slate-400">Inactive</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      {isDeleted ? (
-                        <Button variant="ghost" size="sm" aria-label={`ยกเลิกการลบ ${rule.display_name}`} onClick={() => handleToggleDelete(rule)}>
-                          <Undo2 className="w-4 h-4 mr-1 text-slate-500" />
-                          ยกเลิกการลบ
-                        </Button>
-                      ) : (
-                        <>
-                          <Button variant="ghost" size="icon" aria-label={`แก้ไขเกณฑ์ ${rule.display_name}`} onClick={() => setEditingRule(rule)}>
-                            <Pencil className="w-4 h-4 text-slate-500" />
+                        <div className="text-xs text-slate-500">
+                          {rule.vaccine_group} • HDC: {rule.hdc_code || '-'}
+                        </div>
+                        {hasBirthWindow(rule) && (
+                          <div className="text-xs text-slate-600">{describeBirthWindow(rule)}</div>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`px-2 py-1 rounded text-xs ${rule.view_type === 1 ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'}`}
+                        >
+                          View {rule.view_type}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="font-mono text-xs bg-slate-100 px-2 py-1 rounded">
+                          {rule.logic_type}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div
+                          className="text-xs max-w-[200px] truncate"
+                          title={rule.required_fields.join(', ')}
+                        >
+                          {rule.required_fields.join(', ')}
+                        </div>
+                        {rule.logic_type === 'BRANCH' &&
+                          rule.branch_alt_fields &&
+                          rule.branch_alt_fields.length > 0 && (
+                            <div
+                              className="text-xs text-slate-500 truncate"
+                              title={rule.branch_alt_fields.join(', ')}
+                            >
+                              OR: {rule.branch_alt_fields.join(', ')}
+                            </div>
+                          )}
+                      </td>
+                      <td className="py-3 px-4">
+                        {rule.is_active ? (
+                          <span className="text-green-600 font-medium">Active</span>
+                        ) : (
+                          <span className="text-slate-400">Inactive</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        {isDeleted ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`ยกเลิกการลบ ${rule.display_name}`}
+                            onClick={() => handleToggleDelete(rule)}
+                          >
+                            <Undo2 className="w-4 h-4 mr-1 text-slate-500" />
+                            ยกเลิกการลบ
                           </Button>
-                          {isAdmin && (
+                        ) : (
+                          <>
                             <Button
                               variant="ghost"
                               size="icon"
-                              aria-label={`ลบเกณฑ์ ${rule.display_name}`}
-                              title={isLastRemaining ? 'ลบไม่ได้: กลุ่มอายุต้องเหลือเกณฑ์อย่างน้อย 1 รายการ — ใช้ปิดใช้งานแทน' : 'ลบเกณฑ์ (ยกเลิกได้ก่อน Batch Save)'}
-                              disabled={isLastRemaining}
-                              onClick={() => handleToggleDelete(rule)}
+                              aria-label={`แก้ไขเกณฑ์ ${rule.display_name}`}
+                              onClick={() => setEditingRule(rule)}
                             >
-                              <Trash2 className="w-4 h-4 text-rose-500" />
+                              <Pencil className="w-4 h-4 text-slate-500" />
                             </Button>
-                          )}
-                        </>
-                      )}
-                    </td>
-                  </tr>
+                            {isAdmin && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`ลบเกณฑ์ ${rule.display_name}`}
+                                title={
+                                  isLastRemaining
+                                    ? 'ลบไม่ได้: กลุ่มอายุต้องเหลือเกณฑ์อย่างน้อย 1 รายการ — ใช้ปิดใช้งานแทน'
+                                    : 'ลบเกณฑ์ (ยกเลิกได้ก่อน Batch Save)'
+                                }
+                                disabled={isLastRemaining}
+                                onClick={() => handleToggleDelete(rule)}
+                              >
+                                <Trash2 className="w-4 h-4 text-rose-500" />
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </td>
+                    </tr>
                   );
                 })}
               </tbody>
@@ -562,7 +690,10 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
           rule={editingRule}
           isNewRule={!editingRule || !isStored(editingRule.rule_id)}
           isOpen={!!editingRule || isAddingRule}
-          onClose={() => { setEditingRule(null); setIsAddingRule(false); }}
+          onClose={() => {
+            setEditingRule(null);
+            setIsAddingRule(false);
+          }}
           onSave={handleSaveModal}
           fiscalYear={fiscalYear}
           ageGroup={ageGroup}
@@ -578,17 +709,27 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
               <h3 className="text-xl font-bold">ยังไม่ได้บันทึกข้อมูล!</h3>
             </div>
             <p className="text-slate-600 mb-6 text-base">
-              คุณมีการเปลี่ยนแปลงฉบับร่างที่ยังไม่ได้กด <strong>"Batch Save"</strong><br/>
+              คุณมีการเปลี่ยนแปลงฉบับร่างที่ยังไม่ได้กด <strong>"Batch Save"</strong>
+              <br />
               หากเปลี่ยนหน้าตอนนี้ข้อมูลที่แก้ไว้จะหายไปทั้งหมด ต้องการดำเนินการต่อหรือไม่?
             </p>
             <div className="flex justify-end gap-3 mt-2">
-              <Button variant="outline" size="lg" onClick={() => blocker.reset?.()} className="font-medium">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => blocker.reset?.()}
+                className="font-medium"
+              >
                 ยกเลิก (อยู่หน้านี้ต่อ)
               </Button>
-              <Button size="lg" className="bg-red-600 hover:bg-red-700 text-white font-medium" onClick={() => {
-                queryClient.resetQueries({ queryKey: ['vaccineRules'] }); // Clear optimistic cache
-                blocker.proceed?.();
-              }}>
+              <Button
+                size="lg"
+                className="bg-red-600 hover:bg-red-700 text-white font-medium"
+                onClick={() => {
+                  queryClient.resetQueries({ queryKey: ['vaccineRules'] }); // Clear optimistic cache
+                  blocker.proceed?.();
+                }}
+              >
                 ยืนยันที่จะทิ้งการเปลี่ยนแปลง
               </Button>
             </div>
@@ -607,7 +748,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
             <p className="text-slate-600 mb-4 text-sm shrink-0">
               กรุณาตรวจสอบการเปลี่ยนแปลงด้านล่างนี้ก่อนทำการบันทึกลงฐานข้อมูล
             </p>
-            
+
             <div className="overflow-y-auto pr-2 flex-1 min-h-[100px]">
               {!hasReviewChanges ? (
                 <div className="text-center py-12 bg-slate-50 rounded-lg border border-dashed border-slate-200">
@@ -616,91 +757,215 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
               ) : (
                 <div className="space-y-6">
                   {modifiedRuleDiffs.length > 0 && (
-                  <section className="space-y-4">
-                    <h4 className="font-semibold text-slate-700">แก้ไข <span className="text-slate-400 font-normal">({modifiedRuleDiffs.length})</span></h4>
-                  {modifiedRuleDiffs.map(draft => {
-                    const original = rules.find(r => r.rule_id === draft.rule_id)!;
-                    const hasNameChange = original.display_name !== draft.display_name;
-                    
-                    const renderStringDiff = (label: string, oldVal: string, newVal: string) => (
-                      <div className="grid grid-cols-[120px_1fr] gap-4 items-center p-3 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
-                        <span className="text-slate-500 font-medium text-sm">{label}:</span>
-                        <div className="flex items-center gap-3">
-                          <div className="flex-1 px-3 py-2 bg-rose-50/50 border border-rose-100 rounded-md text-rose-700 line-through decoration-rose-300 opacity-75 text-sm truncate" title={oldVal}>
-                            {oldVal}
-                          </div>
-                          <div className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 shadow-sm border border-slate-200">
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-                          </div>
-                          <div className="flex-1 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-md text-emerald-800 font-medium text-sm shadow-sm truncate" title={newVal}>
-                            {newVal}
-                          </div>
-                        </div>
-                      </div>
-                    );
+                    <section className="space-y-4">
+                      <h4 className="font-semibold text-slate-700">
+                        แก้ไข{' '}
+                        <span className="text-slate-400 font-normal">
+                          ({modifiedRuleDiffs.length})
+                        </span>
+                      </h4>
+                      {modifiedRuleDiffs.map((draft) => {
+                        const original = rules.find((r) => r.rule_id === draft.rule_id)!;
+                        const hasNameChange = original.display_name !== draft.display_name;
 
-                    const renderArrayDiff = (label: string, oldArr: string[], newArr: string[]) => (
-                      <div className="grid grid-cols-[120px_1fr] gap-4 items-start p-3 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
-                        <span className="text-slate-500 font-medium text-sm pt-2">{label}:</span>
-                        <div className="flex items-start gap-3">
-                          <div className="flex-1 flex flex-wrap gap-1.5 p-2 bg-rose-50/50 border border-rose-100 rounded-md min-h-[40px] items-center">
-                            {oldArr.length === 0 ? <span className="text-rose-400 text-xs italic px-1">ไม่มีข้อมูล</span> : oldArr.map((val, i) => (
-                              <span key={i} className="px-2 py-0.5 bg-rose-100/80 text-rose-700 text-xs rounded-full line-through decoration-rose-400 opacity-80">{val}</span>
-                            ))}
+                        const renderStringDiff = (
+                          label: string,
+                          oldVal: string,
+                          newVal: string,
+                        ) => (
+                          <div className="grid grid-cols-[120px_1fr] gap-4 items-center p-3 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
+                            <span className="text-slate-500 font-medium text-sm">{label}:</span>
+                            <div className="flex items-center gap-3">
+                              <div
+                                className="flex-1 px-3 py-2 bg-rose-50/50 border border-rose-100 rounded-md text-rose-700 line-through decoration-rose-300 opacity-75 text-sm truncate"
+                                title={oldVal}
+                              >
+                                {oldVal}
+                              </div>
+                              <div className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 shadow-sm border border-slate-200">
+                                <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+                              </div>
+                              <div
+                                className="flex-1 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-md text-emerald-800 font-medium text-sm shadow-sm truncate"
+                                title={newVal}
+                              >
+                                {newVal}
+                              </div>
+                            </div>
                           </div>
-                          <div className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 shadow-sm border border-slate-200 mt-1.5">
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-                          </div>
-                          <div className="flex-1 flex flex-wrap gap-1.5 p-2 bg-emerald-50 border border-emerald-200 rounded-md min-h-[40px] items-center shadow-sm">
-                            {newArr.length === 0 ? <span className="text-emerald-500 text-xs italic px-1">ไม่มีข้อมูล</span> : newArr.map((val, i) => (
-                              <span key={i} className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs rounded-full font-medium shadow-sm border border-emerald-200">{val}</span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    );
+                        );
 
-                    return (
-                      <div key={draft.rule_id} className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden transition-all hover:shadow-md">
-                        <div className="bg-slate-50 px-4 py-3 border-b border-slate-100 flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-                            <Pencil className="w-4 h-4 text-blue-600" />
+                        const renderArrayDiff = (
+                          label: string,
+                          oldArr: string[],
+                          newArr: string[],
+                        ) => (
+                          <div className="grid grid-cols-[120px_1fr] gap-4 items-start p-3 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
+                            <span className="text-slate-500 font-medium text-sm pt-2">
+                              {label}:
+                            </span>
+                            <div className="flex items-start gap-3">
+                              <div className="flex-1 flex flex-wrap gap-1.5 p-2 bg-rose-50/50 border border-rose-100 rounded-md min-h-[40px] items-center">
+                                {oldArr.length === 0 ? (
+                                  <span className="text-rose-400 text-xs italic px-1">ไม่มีข้อมูล</span>
+                                ) : (
+                                  oldArr.map((val, i) => (
+                                    <span
+                                      key={i}
+                                      className="px-2 py-0.5 bg-rose-100/80 text-rose-700 text-xs rounded-full line-through decoration-rose-400 opacity-80"
+                                    >
+                                      {val}
+                                    </span>
+                                  ))
+                                )}
+                              </div>
+                              <div className="shrink-0 flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 shadow-sm border border-slate-200 mt-1.5">
+                                <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+                              </div>
+                              <div className="flex-1 flex flex-wrap gap-1.5 p-2 bg-emerald-50 border border-emerald-200 rounded-md min-h-[40px] items-center shadow-sm">
+                                {newArr.length === 0 ? (
+                                  <span className="text-emerald-500 text-xs italic px-1">
+                                    ไม่มีข้อมูล
+                                  </span>
+                                ) : (
+                                  newArr.map((val, i) => (
+                                    <span
+                                      key={i}
+                                      className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-xs rounded-full font-medium shadow-sm border border-emerald-200"
+                                    >
+                                      {val}
+                                    </span>
+                                  ))
+                                )}
+                              </div>
+                            </div>
                           </div>
-                          <div>
-                            <h4 className="font-bold text-slate-800 flex items-center gap-2">
-                              {original.display_name}
-                              {hasNameChange && <span className="px-2 py-0.5 bg-amber-100 text-amber-700 text-[10px] uppercase font-bold rounded-full tracking-wider">Renamed</span>}
-                            </h4>
-                            <div className="text-xs text-slate-500 mt-0.5">รหัส: <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">{draft.rule_id}</code></div>
+                        );
+
+                        return (
+                          <div
+                            key={draft.rule_id}
+                            className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden transition-all hover:shadow-md"
+                          >
+                            <div className="bg-slate-50 px-4 py-3 border-b border-slate-100 flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
+                                <Pencil className="w-4 h-4 text-blue-600" />
+                              </div>
+                              <div>
+                                <h4 className="font-bold text-slate-800 flex items-center gap-2">
+                                  {original.display_name}
+                                  {hasNameChange && (
+                                    <span className="px-2 py-0.5 bg-amber-100 text-amber-700 text-[10px] uppercase font-bold rounded-full tracking-wider">
+                                      Renamed
+                                    </span>
+                                  )}
+                                </h4>
+                                <div className="text-xs text-slate-500 mt-0.5">
+                                  รหัส:{' '}
+                                  <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">
+                                    {draft.rule_id}
+                                  </code>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="p-2 space-y-1 divide-y divide-slate-50">
+                              {hasNameChange &&
+                                renderStringDiff(
+                                  'ชื่อเกณฑ์',
+                                  original.display_name,
+                                  draft.display_name,
+                                )}
+                              {original.vaccine_group !== draft.vaccine_group &&
+                                renderStringDiff(
+                                  'กลุ่มวัคซีน',
+                                  original.vaccine_group || '-',
+                                  draft.vaccine_group || '-',
+                                )}
+                              {original.hdc_code !== draft.hdc_code &&
+                                renderStringDiff(
+                                  'รหัส HDC',
+                                  original.hdc_code || '-',
+                                  draft.hdc_code || '-',
+                                )}
+                              {original.target_age_months !== draft.target_age_months &&
+                                renderStringDiff(
+                                  'อายุเป้าหมาย (เดือน)',
+                                  original.target_age_months?.toString() || 'ค่าตั้งต้น',
+                                  draft.target_age_months?.toString() || 'ค่าตั้งต้น',
+                                )}
+                              {original.logic_type !== draft.logic_type &&
+                                renderStringDiff(
+                                  'เงื่อนไข (Logic)',
+                                  original.logic_type,
+                                  draft.logic_type,
+                                )}
+                              {original.view_type !== draft.view_type &&
+                                renderStringDiff(
+                                  'มุมมอง (View)',
+                                  `View ${original.view_type}`,
+                                  `View ${draft.view_type}`,
+                                )}
+                              {original.is_active !== draft.is_active &&
+                                renderStringDiff(
+                                  'สถานะ',
+                                  original.is_active ? 'Active' : 'Inactive',
+                                  draft.is_active ? 'Active' : 'Inactive',
+                                )}
+                              {original.is_required_for_v2 !== draft.is_required_for_v2 &&
+                                renderStringDiff(
+                                  'บังคับใช้ View 2',
+                                  original.is_required_for_v2 ? 'ใช่' : 'ไม่ใช่',
+                                  draft.is_required_for_v2 ? 'ใช่' : 'ไม่ใช่',
+                                )}
+                              {JSON.stringify(original.required_fields) !==
+                                JSON.stringify(draft.required_fields) &&
+                                renderArrayDiff(
+                                  'ฟิลด์ที่ต้องการ',
+                                  original.required_fields,
+                                  draft.required_fields,
+                                )}
+                              {JSON.stringify(original.branch_alt_fields || []) !==
+                                JSON.stringify(draft.branch_alt_fields || []) &&
+                                renderArrayDiff(
+                                  'ฟิลด์ทางเลือก',
+                                  original.branch_alt_fields || [],
+                                  draft.branch_alt_fields || [],
+                                )}
+                              {JSON.stringify(original.date_checks) !==
+                                JSON.stringify(draft.date_checks) &&
+                                renderStringDiff(
+                                  'ตรวจสอบข้อมูลวันที่',
+                                  describeDateChecks(original, rules),
+                                  describeDateChecks(draft, displayRules),
+                                )}
+                              {original.note !== draft.note &&
+                                renderStringDiff(
+                                  'หมายเหตุ',
+                                  original.note || '-',
+                                  draft.note || '-',
+                                )}
+                              {describeBirthWindow(original) !== describeBirthWindow(draft) &&
+                                renderStringDiff(
+                                  'ช่วงวันเกิด (Birth Window)',
+                                  describeBirthWindow(original) || 'ไม่จำกัด',
+                                  describeBirthWindow(draft) || 'ไม่จำกัด',
+                                )}
+                            </div>
                           </div>
-                        </div>
-                        
-                        <div className="p-2 space-y-1 divide-y divide-slate-50">
-                          {hasNameChange && renderStringDiff("ชื่อเกณฑ์", original.display_name, draft.display_name)}
-                          {original.vaccine_group !== draft.vaccine_group && renderStringDiff("กลุ่มวัคซีน", original.vaccine_group || '-', draft.vaccine_group || '-')}
-                          {original.hdc_code !== draft.hdc_code && renderStringDiff("รหัส HDC", original.hdc_code || '-', draft.hdc_code || '-')}
-                          {original.target_age_months !== draft.target_age_months && renderStringDiff("อายุเป้าหมาย (เดือน)", original.target_age_months?.toString() || 'ค่าตั้งต้น', draft.target_age_months?.toString() || 'ค่าตั้งต้น')}
-                          {original.logic_type !== draft.logic_type && renderStringDiff("เงื่อนไข (Logic)", original.logic_type, draft.logic_type)}
-                          {original.view_type !== draft.view_type && renderStringDiff("มุมมอง (View)", `View ${original.view_type}`, `View ${draft.view_type}`)}
-                          {original.is_active !== draft.is_active && renderStringDiff("สถานะ", original.is_active ? 'Active' : 'Inactive', draft.is_active ? 'Active' : 'Inactive')}
-                          {original.is_required_for_v2 !== draft.is_required_for_v2 && renderStringDiff("บังคับใช้ View 2", original.is_required_for_v2 ? 'ใช่' : 'ไม่ใช่', draft.is_required_for_v2 ? 'ใช่' : 'ไม่ใช่')}
-                          {JSON.stringify(original.required_fields) !== JSON.stringify(draft.required_fields) && renderArrayDiff("ฟิลด์ที่ต้องการ", original.required_fields, draft.required_fields)}
-                          {JSON.stringify(original.branch_alt_fields || []) !== JSON.stringify(draft.branch_alt_fields || []) && renderArrayDiff("ฟิลด์ทางเลือก", original.branch_alt_fields || [], draft.branch_alt_fields || [])}
-                          {JSON.stringify(original.date_checks) !== JSON.stringify(draft.date_checks) && renderStringDiff("ตรวจสอบข้อมูลวันที่", describeDateChecks(original, rules), describeDateChecks(draft, displayRules))}
-                          {original.note !== draft.note && renderStringDiff("หมายเหตุ", original.note || '-', draft.note || '-')}
-                          {describeBirthWindow(original) !== describeBirthWindow(draft) && renderStringDiff("ช่วงวันเกิด (Birth Window)", describeBirthWindow(original) || 'ไม่จำกัด', describeBirthWindow(draft) || 'ไม่จำกัด')}
-                        </div>
-                      </div>
-                    );
-                  })}
-                  </section>
+                        );
+                      })}
+                    </section>
                   )}
 
                   {/* Issue #148: a new rule is shown with every field, since it has no original to diff */}
                   {addedRules.length > 0 && (
                     <section className="space-y-4">
-                      <h4 className="font-semibold text-emerald-700">เพิ่มใหม่ <span className="text-emerald-500 font-normal">({addedRules.length})</span></h4>
-                      {addedRules.map(added => {
+                      <h4 className="font-semibold text-emerald-700">
+                        เพิ่มใหม่{' '}
+                        <span className="text-emerald-500 font-normal">({addedRules.length})</span>
+                      </h4>
+                      {addedRules.map((added) => {
                         const fields: [string, string | string[]][] = [
                           ['ชื่อเกณฑ์', added.display_name],
                           ['กลุ่มวัคซีน', added.vaccine_group],
@@ -708,7 +973,9 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
                           ['มุมมอง (View)', `View ${added.view_type}`],
                           ['เงื่อนไข (Logic)', added.logic_type],
                           ['ฟิลด์ที่ต้องการ', added.required_fields],
-                          ...(added.logic_type === 'BRANCH' ? [['ฟิลด์ทางเลือก', added.branch_alt_fields || []] as [string, string[]]] : []),
+                          ...(added.logic_type === 'BRANCH'
+                            ? [['ฟิลด์ทางเลือก', added.branch_alt_fields || []] as [string, string[]]]
+                            : []),
                           ['อายุเป้าหมาย (เดือน)', String(added.target_age_months ?? '-')],
                           ['สถานะ', added.is_active ? 'Active' : 'Inactive'],
                           ['บังคับใช้ View 2', added.is_required_for_v2 ? 'ใช่' : 'ไม่ใช่'],
@@ -717,21 +984,41 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
                           ['ช่วงวันเกิด (Birth Window)', describeBirthWindow(added) || 'ไม่จำกัด'],
                         ];
                         return (
-                          <div key={added.rule_id} className="bg-white border border-emerald-200 rounded-xl shadow-sm overflow-hidden">
+                          <div
+                            key={added.rule_id}
+                            className="bg-white border border-emerald-200 rounded-xl shadow-sm overflow-hidden"
+                          >
                             <div className="bg-emerald-50 px-4 py-3 border-b border-emerald-100 flex items-center gap-3">
                               <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
                                 <Plus className="w-4 h-4 text-emerald-600" />
                               </div>
-                              <div className="text-xs text-slate-500">รหัส: <code className="bg-white px-1 py-0.5 rounded text-slate-700 font-mono">{added.rule_id}</code></div>
+                              <div className="text-xs text-slate-500">
+                                รหัส:{' '}
+                                <code className="bg-white px-1 py-0.5 rounded text-slate-700 font-mono">
+                                  {added.rule_id}
+                                </code>
+                              </div>
                             </div>
                             <dl className="p-3 divide-y divide-slate-50">
                               {fields.map(([label, value]) => (
-                                <div key={label} className="grid grid-cols-[160px_1fr] gap-4 py-2 text-sm">
+                                <div
+                                  key={label}
+                                  className="grid grid-cols-[160px_1fr] gap-4 py-2 text-sm"
+                                >
                                   <dt className="text-slate-500 font-medium">{label}:</dt>
                                   <dd className="text-slate-800 flex flex-wrap gap-1.5">
-                                    {Array.isArray(value)
-                                      ? value.map(field => <span key={field} className="px-2 py-0.5 bg-emerald-50 text-emerald-800 text-xs rounded-full border border-emerald-200">{field}</span>)
-                                      : <span>{value}</span>}
+                                    {Array.isArray(value) ? (
+                                      value.map((field) => (
+                                        <span
+                                          key={field}
+                                          className="px-2 py-0.5 bg-emerald-50 text-emerald-800 text-xs rounded-full border border-emerald-200"
+                                        >
+                                          {field}
+                                        </span>
+                                      ))
+                                    ) : (
+                                      <span>{value}</span>
+                                    )}
                                   </dd>
                                 </div>
                               ))}
@@ -744,18 +1031,37 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
                   {deletedRules.length > 0 && (
                     <section className="space-y-3">
-                      <h4 className="font-semibold text-rose-700">ลบ <span className="text-rose-400 font-normal">({deletedRules.length})</span></h4>
+                      <h4 className="font-semibold text-rose-700">
+                        ลบ{' '}
+                        <span className="text-rose-400 font-normal">({deletedRules.length})</span>
+                      </h4>
                       <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-800 space-y-1">
-                        <p>การลบทำให้ความต่อเนื่องข้ามปีของตัวชี้วัดนี้สิ้นสุดที่ปีงบประมาณนี้ในหน้าเปรียบเทียบ เกณฑ์ชื่อเดียวกันที่เพิ่มภายหลังจะเป็นตัวชี้วัดใหม่ ส่วนผลสรุป Dashboard ที่บันทึกไว้แล้วไม่เปลี่ยน</p>
-                        <p>ถ้าต้องการหยุดใช้เกณฑ์ชั่วคราว ให้ปิดใช้งาน (Inactive) แทนการลบ เกณฑ์ที่ปิดใช้งานยังอยู่ในการตั้งค่าและถูกคัดลอกไปปีถัดไป</p>
+                        <p>
+                          การลบทำให้ความต่อเนื่องข้ามปีของตัวชี้วัดนี้สิ้นสุดที่ปีงบประมาณนี้ในหน้าเปรียบเทียบ
+                          เกณฑ์ชื่อเดียวกันที่เพิ่มภายหลังจะเป็นตัวชี้วัดใหม่ ส่วนผลสรุป Dashboard ที่บันทึกไว้แล้วไม่เปลี่ยน
+                        </p>
+                        <p>
+                          ถ้าต้องการหยุดใช้เกณฑ์ชั่วคราว ให้ปิดใช้งาน (Inactive) แทนการลบ
+                          เกณฑ์ที่ปิดใช้งานยังอยู่ในการตั้งค่าและถูกคัดลอกไปปีถัดไป
+                        </p>
                       </div>
                       <ul className="space-y-2">
-                        {deletedRules.map(deleted => (
-                          <li key={deleted.rule_id} className="flex items-center gap-3 px-4 py-3 bg-white border border-rose-200 rounded-xl">
+                        {deletedRules.map((deleted) => (
+                          <li
+                            key={deleted.rule_id}
+                            className="flex items-center gap-3 px-4 py-3 bg-white border border-rose-200 rounded-xl"
+                          >
                             <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
                             <div>
-                              <div className="font-medium text-slate-800">{deleted.display_name}</div>
-                              <div className="text-xs text-slate-500">รหัส: <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">{deleted.rule_id}</code></div>
+                              <div className="font-medium text-slate-800">
+                                {deleted.display_name}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                รหัส:{' '}
+                                <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">
+                                  {deleted.rule_id}
+                                </code>
+                              </div>
                             </div>
                           </li>
                         ))}
@@ -767,10 +1073,21 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
             </div>
 
             <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-slate-100 shrink-0">
-              <Button variant="outline" size="lg" onClick={() => setShowConfirmModal(false)} className="font-medium" disabled={isProcessing}>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => setShowConfirmModal(false)}
+                className="font-medium"
+                disabled={isProcessing}
+              >
                 ยกเลิก
               </Button>
-              <Button size="lg" className="bg-blue-600 hover:bg-blue-700 text-white font-medium" onClick={executeBatchSave} disabled={isProcessing || !hasReviewChanges}>
+              <Button
+                size="lg"
+                className="bg-blue-600 hover:bg-blue-700 text-white font-medium"
+                onClick={executeBatchSave}
+                disabled={isProcessing || !hasReviewChanges}
+              >
                 {isProcessing ? 'กำลังบันทึก...' : 'ยืนยันการบันทึก'}
               </Button>
             </div>

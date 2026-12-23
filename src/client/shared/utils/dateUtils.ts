@@ -6,22 +6,25 @@ export function getCurrentFiscalYear(): number {
   return date.getFullYear() + 543 + (date.getMonth() >= 9 ? 1 : 0);
 }
 
-export function formatAgeStr(birthDate: Date | string | null | undefined, referenceDate?: Date | string | null): string {
+export function formatAgeStr(
+  birthDate: Date | string | null | undefined,
+  referenceDate?: Date | string | null,
+): string {
   if (!birthDate) return '-';
   const start = new Date(birthDate);
   const end = referenceDate ? new Date(referenceDate) : new Date();
-  
+
   if (!isValid(start) || !isValid(end)) return '-';
   if (start > end) return '0 เดือน';
-  
+
   const duration = intervalToDuration({ start, end });
   const years = duration.years || 0;
   const months = duration.months || 0;
-  
+
   if (years === 0) {
     return `${months} เดือน`;
   }
-  
+
   return `${years} ปี ${months > 0 ? `${months} ด.` : ''}`.trim();
 }
 
@@ -32,7 +35,7 @@ export function formatDateStr(dateStr: Date | string | null | undefined): string
   return date.toLocaleDateString('th-TH', {
     year: 'numeric',
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
   });
 }
 
@@ -40,13 +43,15 @@ export function formatDateTimeStr(dateStr: Date | string | null | undefined): st
   if (!dateStr) return '-';
   const date = new Date(dateStr);
   if (!isValid(date)) return '-';
-  return date.toLocaleString('th-TH', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  }) + ' น.';
+  return (
+    date.toLocaleString('th-TH', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }) + ' น.'
+  );
 }
 
 /**
@@ -56,10 +61,14 @@ export function formatDateTimeStr(dateStr: Date | string | null | undefined): st
  * @param targetAge อายุเด็ก (ค่าเริ่มต้นคือ 1 ปี)
  * @returns { start: Date, end: Date }
  */
-export function getBirthDateRangeForQuarter(fiscalYear: number, quarter: number | 'all', targetAge: number = 1): { start: Date; end: Date } {
+export function getBirthDateRangeForQuarter(
+  fiscalYear: number,
+  quarter: number | 'all',
+  targetAge: number = 1,
+): { start: Date; end: Date } {
   // ปีงบประมาณ 2567 = ตุลาคม 2566 ถึง กันยายน 2567
   // เด็ก 1 ปี คือเด็กที่เกิดเมื่อ 1 ปีที่แล้ว, เด็ก 2 ปี เกิดเมื่อ 2 ปีที่แล้ว
-  
+
   const calYearForQuarter1 = fiscalYear - 1 - 543; // ปีปฏิทินของไตรมาส 1 (ต.ค. - ธ.ค. ปีก่อนหน้า)
   const calYearForOtherQuarters = fiscalYear - 543; // ปีปฏิทินของไตรมาส 2,3,4 (ม.ค. - ก.ย. ปีปัจจุบัน)
 
@@ -90,6 +99,6 @@ export function getBirthDateRangeForQuarter(fiscalYear: number, quarter: number 
 
   return {
     start: new Date(startStr),
-    end: new Date(`${endStr}T23:59:59.999Z`)
+    end: new Date(`${endStr}T23:59:59.999Z`),
   };
 }

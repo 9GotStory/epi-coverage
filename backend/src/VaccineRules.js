@@ -11,17 +11,34 @@ const VACCINE_RULES_SHEET = 'vaccine_rules';
 // Validate relationships before any sheet mutation.
 function validateDateChecks_(checks, rule, knownFields) {
   if (checks === undefined) return;
-  if (!checks || typeof checks !== 'object' || Array.isArray(checks) ||
-      typeof checks.before_birth !== 'boolean' || typeof checks.allow_on_birth !== 'boolean') throw new Error('Invalid date_checks settings');
+  if (
+    !checks ||
+    typeof checks !== 'object' ||
+    Array.isArray(checks) ||
+    typeof checks.before_birth !== 'boolean' ||
+    typeof checks.allow_on_birth !== 'boolean'
+  )
+    throw new Error('Invalid date_checks settings');
   const own = [...(rule.required_fields || []), ...(rule.branch_alt_fields || [])];
   for (const key of ['same_day_pairs', 'ordered_pairs']) {
-    if (!Array.isArray(checks[key]) || checks[key].length > 500) throw new Error('Invalid date pair list');
+    if (!Array.isArray(checks[key]) || checks[key].length > 500)
+      throw new Error('Invalid date pair list');
     const seen = new Set();
     for (const pair of checks[key]) {
-      if (!pair || typeof pair.field !== 'string' || typeof pair.other_field !== 'string' ||
-          pair.field === pair.other_field || !knownFields.has(pair.field) || !knownFields.has(pair.other_field) ||
-          (!own.includes(pair.field) && !own.includes(pair.other_field))) throw new Error('Invalid vaccine date pair');
-      const id = key === 'same_day_pairs' ? [pair.field, pair.other_field].sort().join('|') : pair.field + '|' + pair.other_field;
+      if (
+        !pair ||
+        typeof pair.field !== 'string' ||
+        typeof pair.other_field !== 'string' ||
+        pair.field === pair.other_field ||
+        !knownFields.has(pair.field) ||
+        !knownFields.has(pair.other_field) ||
+        (!own.includes(pair.field) && !own.includes(pair.other_field))
+      )
+        throw new Error('Invalid vaccine date pair');
+      const id =
+        key === 'same_day_pairs'
+          ? [pair.field, pair.other_field].sort().join('|')
+          : pair.field + '|' + pair.other_field;
       if (seen.has(id)) throw new Error('Duplicate vaccine date pair');
       seen.add(id);
     }
@@ -29,7 +46,8 @@ function validateDateChecks_(checks, rule, knownFields) {
 }
 function ensureDateChecksColumn_(sheet) {
   const headers = sheet.getDataRange().getValues()[0];
-  if (!headers.includes('date_checks')) sheet.getRange(1, headers.length + 1, 1, 1).setValues([['date_checks']]);
+  if (!headers.includes('date_checks'))
+    sheet.getRange(1, headers.length + 1, 1, 1).setValues([['date_checks']]);
 }
 function parseDateChecks_(value) {
   if (value === '' || value === undefined || value === null) return undefined;
@@ -45,9 +63,13 @@ const BIRTH_WINDOW_COLUMNS_ = ['born_on_or_after', 'born_before'];
 function isIsoCalendarDate_(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
-  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const year = Number(match[1]),
+    month = Number(match[2]),
+    day = Number(match[3]);
   const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 }
 // Fail closed: a side is empty or a real calendar date, and a two-sided window must be non-empty.
 // `undefined` (older client omitted the field) is allowed here; the caller keeps the stored value.
@@ -59,20 +81,26 @@ function validateBirthWindow_(window) {
       throw new Error(`Invalid Birth Window: ${side} must be a calendar date yyyy-MM-dd`);
     }
   }
-  if (window.born_on_or_after && window.born_before && window.born_on_or_after >= window.born_before) {
+  if (
+    window.born_on_or_after &&
+    window.born_before &&
+    window.born_on_or_after >= window.born_before
+  ) {
     throw new Error('Invalid Birth Window: born_on_or_after must be earlier than born_before');
   }
 }
 function ensureBirthWindowColumns_(sheet) {
   const headers = sheet.getDataRange().getValues()[0];
-  const missing = BIRTH_WINDOW_COLUMNS_.filter(name => !headers.includes(name));
-  if (missing.length > 0) sheet.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]);
+  const missing = BIRTH_WINDOW_COLUMNS_.filter((name) => !headers.includes(name));
+  if (missing.length > 0)
+    sheet.getRange(1, headers.length + 1, 1, missing.length).setValues([missing]);
 }
 // Sheets may coerce an ISO text cell into a Date: read it back as its calendar day in the
 // spreadsheet time zone (Data.js convention), never through a UTC conversion.
 function normalizeBirthWindowCell_(value, timeZoneOf) {
   if (value === undefined || value === null || value === '') return '';
-  if (Object.prototype.toString.call(value) === '[object Date]') return Utilities.formatDate(value, timeZoneOf(), 'yyyy-MM-dd');
+  if (Object.prototype.toString.call(value) === '[object Date]')
+    return Utilities.formatDate(value, timeZoneOf(), 'yyyy-MM-dd');
   return String(value).trim();
 }
 function spreadsheetTimeZoneOnce_() {
@@ -84,9 +112,10 @@ function spreadsheetTimeZoneOnce_() {
 function resolveBirthWindowForSave_(rule, storedRow, headers, timeZoneOf) {
   const window = {};
   for (const side of BIRTH_WINDOW_COLUMNS_) {
-    window[side] = rule[side] === undefined
-      ? normalizeBirthWindowCell_(storedRow[headers.indexOf(side)], timeZoneOf)
-      : rule[side] || '';
+    window[side] =
+      rule[side] === undefined
+        ? normalizeBirthWindowCell_(storedRow[headers.indexOf(side)], timeZoneOf)
+        : rule[side] || '';
   }
   validateBirthWindow_(window);
   return window;
@@ -116,7 +145,9 @@ function resolveMetricKeyForSave_(rule, storedKey) {
   // No established lineage yet: a genuinely new/legacy rule starts from its own rule_id.
   // A caller may not graft another lineage onto it by supplying a different key.
   if (supplied && supplied !== rule.rule_id) {
-    return { error: 'metric_key cannot be set to another lineage on a rule without an established key' };
+    return {
+      error: 'metric_key cannot be set to another lineage on a rule without an established key',
+    };
   }
   return { key: rule.rule_id };
 }
@@ -136,21 +167,38 @@ function resolveMetricKeyForSave_(rule, storedKey) {
  */
 var TARGET_AGE_MONTHS_BY_FIELD = {
   // แรกเกิด (0 เดือน)
-  bcg_date: 0, hbv1_date: 0,
+  bcg_date: 0,
+  hbv1_date: 0,
   // 2 เดือน
   // หมายเหตุ OPV: ตั้งแต่ 1 ก.ค. 2566 ให้ IPV ที่ 2, 4 เดือน และ OPV เข็มแรกที่ 6 เดือน (สูตร 2 IPV + 3 OPV)
   // opv1/opv2 เป็นของสูตรเดิม (หยอด 2/4/6 เดือน) — OPV 6 เดือนยืนยันแล้วว่ารหัส HDC 083 → opv3_date
   // (docs/research/hdc-je-indicators-and-epi-schedule-2569.md §3.1)
-  hbv2_date: 2, dtp1_date: 2, opv1_date: 2, ipv1_date: 2, hib1_date: 2,
-  rv21_date: 2, rv31_date: 2, pcv1_date: 2,
+  hbv2_date: 2,
+  dtp1_date: 2,
+  opv1_date: 2,
+  ipv1_date: 2,
+  hib1_date: 2,
+  rv21_date: 2,
+  rv31_date: 2,
+  pcv1_date: 2,
   // 4 เดือน
   // หมายเหตุ HBV: โครงสร้าง HOSxP สลับชื่อคอลัมน์ — hbv4_date เก็บเข็มที่ 4 เดือน (โดส 3)
   // และ hbv3_date เก็บเข็มที่ 6 เดือน (โดส 4) — ยืนยันโดยเจ้าของข้อมูล (10 ก.ย. 2569)
-  hbv4_date: 4, dtp2_date: 4, opv2_date: 4, ipv2_date: 4, hib2_date: 4,
-  rv22_date: 4, rv32_date: 4, pcv2_date: 4,
+  hbv4_date: 4,
+  dtp2_date: 4,
+  opv2_date: 4,
+  ipv2_date: 4,
+  hib2_date: 4,
+  rv22_date: 4,
+  rv32_date: 4,
+  pcv2_date: 4,
   // 6 เดือน
-  hbv3_date: 6, dtp3_date: 6, opv3_date: 6, hib3_date: 6,
-  rv33_date: 6, pcv3_date: 6,
+  hbv3_date: 6,
+  dtp3_date: 6,
+  opv3_date: 6,
+  hib3_date: 6,
+  rv33_date: 6,
+  pcv3_date: 6,
   // 9 เดือน
   mmr1_date: 9,
   // 1 ปี (12 เดือน) — LAJE1 ตามกำหนดการ 2569 (docs/research/hdc-je-indicators-and-epi-schedule-2569.md §3)
@@ -158,13 +206,18 @@ var TARGET_AGE_MONTHS_BY_FIELD = {
   // JE เชื้อตาย: ยังไม่ยืนยันอายุรายเข็ม — กำหนดการ 2569 ไม่มี JE เชื้อตาย และแหล่งปฐมภูมิระบุเพียงว่า
   // 051+052 อยู่ใต้ "LAJE/JE 1 ปี" โดย 052 ห่างจาก 051 อย่างน้อย 7 วัน (research §3, §4 ข้อ 2)
   // 13 เดือนของ je2 เป็นค่าตั้งต้นของ repo เพื่อเรียง je1 ก่อน je2 ใน date_checks
-  je1_date: 12, je2_date: 13,
+  je1_date: 12,
+  je2_date: 13,
   // 1 ปีครึ่ง (18 เดือน)
-  dtp4_date: 18, opv4_date: 18, mmr2_date: 18,
+  dtp4_date: 18,
+  opv4_date: 18,
+  mmr2_date: 18,
   // 2 ปีครึ่ง (30 เดือน)
-  je3_date: 30, j12_date: 30,
+  je3_date: 30,
+  j12_date: 30,
   // 4 ปี (48 เดือน)
-  dtp5_date: 48, opv5_date: 48,
+  dtp5_date: 48,
+  opv5_date: 48,
 };
 
 /**
@@ -176,7 +229,8 @@ function computeTargetAgeMonths(rule) {
   let max = null;
   for (const f of fields) {
     if (TARGET_AGE_MONTHS_BY_FIELD[f] !== undefined) {
-      max = max === null ? TARGET_AGE_MONTHS_BY_FIELD[f] : Math.max(max, TARGET_AGE_MONTHS_BY_FIELD[f]);
+      max =
+        max === null ? TARGET_AGE_MONTHS_BY_FIELD[f] : Math.max(max, TARGET_AGE_MONTHS_BY_FIELD[f]);
     }
   }
   return max;
@@ -239,9 +293,9 @@ function suggestRuleTargetAges(rules) {
   if (!rules || !Array.isArray(rules)) {
     return { suggestions: [] };
   }
-  const suggestions = rules.map(rule => ({
+  const suggestions = rules.map((rule) => ({
     rule_id: rule.rule_id,
-    target_age_months: computeTargetAgeMonths(rule)
+    target_age_months: computeTargetAgeMonths(rule),
   }));
   return { suggestions };
 }
@@ -258,9 +312,12 @@ function suggestRuleDateChecks(rules) {
   if (!rules || !Array.isArray(rules)) {
     return { suggestions: [] };
   }
-  const suggestions = rules.map(rule => ({
+  const suggestions = rules.map((rule) => ({
     rule_id: rule.rule_id,
-    date_checks: buildSeedDateChecks_(rule, rules.filter(r => r.age_group === rule.age_group))
+    date_checks: buildSeedDateChecks_(
+      rule,
+      rules.filter((r) => r.age_group === rule.age_group),
+    ),
   }));
   return { suggestions };
 }
@@ -286,7 +343,11 @@ function withRulesLock_(work) {
   try {
     lock.waitLock(RULES_WRITE_LOCK_TIMEOUT_MS);
   } catch (e) {
-    return { success: false, status: 'rules_busy', error: 'vaccine_rules lock busy; no changes were made.' };
+    return {
+      success: false,
+      status: 'rules_busy',
+      error: 'vaccine_rules lock busy; no changes were made.',
+    };
   }
   try {
     return work();
@@ -305,8 +366,10 @@ function withRulesLock_(work) {
  * ส่วน harness sheet เก็บรูป escape ตรง ๆ ยอมรับเฉพาะสองสถานะนี้ ไม่ยอมอื่น
  */
 function ruleCellParity_(intended, observed) {
-  if (typeof intended === 'string') return observed === intended || observed === unescapeSheetText(intended);
-  if (intended instanceof Date) return observed instanceof Date && observed.getTime() === intended.getTime();
+  if (typeof intended === 'string')
+    return observed === intended || observed === unescapeSheetText(intended);
+  if (intended instanceof Date)
+    return observed instanceof Date && observed.getTime() === intended.getTime();
   if (typeof intended === 'number' && Number.isFinite(intended)) {
     return observed === intended || observed === String(intended);
   }
@@ -327,7 +390,7 @@ function commitRulesRectangle_(sheet, headers, rows, previousDataRowCount) {
   while (matrix.length < height) matrix.push(Array(width).fill(''));
   // Issue #77: escape formula triggers (=, +, -, @) ในสตริงทุกค่าที่จะ persist —
   // ทั้งข้อความที่ admin ส่งมาและแถวเดิมที่ถูกเขียนซ้ำผ่าน rectangle
-  const safeMatrix = matrix.map(row => row.map(sanitizeSheetText));
+  const safeMatrix = matrix.map((row) => row.map(sanitizeSheetText));
   let writeAttempted = false;
   try {
     const hdcCodeColIndex = headers.indexOf('hdc_code');
@@ -344,8 +407,12 @@ function commitRulesRectangle_(sheet, headers, rows, previousDataRowCount) {
     target.setValues(safeMatrix);
     SpreadsheetApp.flush();
     const readBack = target.getValues();
-    const verified = readBack.length === height && readBack.every((row, i) =>
-      row.length === width && row.every((cell, j) => ruleCellParity_(safeMatrix[i][j], cell)));
+    const verified =
+      readBack.length === height &&
+      readBack.every(
+        (row, i) =>
+          row.length === width && row.every((cell, j) => ruleCellParity_(safeMatrix[i][j], cell)),
+      );
     return verified ? { verified: true } : { verified: false, commitState: 'commit_uncertain' };
   } catch (e) {
     // writeAttempted เป็นตัวกำกับความจริงเท่านั้น: format-throw = ค่ายังไม่ถูกเขียน (commit_failure);
@@ -363,18 +430,24 @@ function getVaccineRules(fiscalYear, ageGroup) {
   const headers = data[0];
   const timeZoneOf = spreadsheetTimeZoneOnce_();
 
-  return data.slice(1)
-    .map(row => arrayToObj(headers, row))
-    .filter(r =>
-      String(r.fiscal_year) === String(fiscalYear) &&
-      r.age_group === ageGroup
-    )
-    .map(r => {
+  return data
+    .slice(1)
+    .map((row) => arrayToObj(headers, row))
+    .filter((r) => String(r.fiscal_year) === String(fiscalYear) && r.age_group === ageGroup)
+    .map((r) => {
       // Parse JSON fields
       let requiredFields = [];
       let branchAltFields = [];
-      try { requiredFields = JSON.parse(r.required_fields || '[]'); } catch (e) { /* ignore */ }
-      try { branchAltFields = JSON.parse(r.branch_alt_fields || '[]'); } catch (e) { /* ignore */ }
+      try {
+        requiredFields = JSON.parse(r.required_fields || '[]');
+      } catch (e) {
+        /* ignore */
+      }
+      try {
+        branchAltFields = JSON.parse(r.branch_alt_fields || '[]');
+      } catch (e) {
+        /* ignore */
+      }
       // Issue #80: projection สำหรับการอ่านสาธารณะ — ตัด updated_by (อีเมล admin)
       // ออกจาก payload เพราะ endpoint นี้เรียกได้โดยไม่ต้อง authenticate
       const { updated_by, ...publicRule } = {
@@ -392,7 +465,10 @@ function getVaccineRules(fiscalYear, ageGroup) {
         born_on_or_after: normalizeBirthWindowCell_(r.born_on_or_after, timeZoneOf),
         born_before: normalizeBirthWindowCell_(r.born_before, timeZoneOf),
         is_active: r.is_active === true || r.is_active === 'TRUE' || r.is_active === 'true',
-        is_required_for_v2: r.is_required_for_v2 === true || r.is_required_for_v2 === 'TRUE' || r.is_required_for_v2 === 'true'
+        is_required_for_v2:
+          r.is_required_for_v2 === true ||
+          r.is_required_for_v2 === 'TRUE' ||
+          r.is_required_for_v2 === 'true',
       };
       return publicRule;
     });
@@ -435,22 +511,42 @@ function hasTargetAge_(value) {
  * @throws {Error} ข้อความระบุ rule ที่ผิด
  */
 function validateRuleStructure_(rule) {
-  const fail = message => { throw new Error(`rule ${rule && rule.rule_id}: ${message}`); };
-  if (!rule || typeof rule !== 'object' || typeof rule.rule_id !== 'string' || rule.rule_id.trim() === '') fail('rule_id is required');
-  if (typeof rule.display_name !== 'string' || rule.display_name.trim() === '') fail('display_name is required');
-  if (typeof rule.vaccine_group !== 'string' || rule.vaccine_group.trim() === '') fail('vaccine_group is required');
+  const fail = (message) => {
+    throw new Error(`rule ${rule && rule.rule_id}: ${message}`);
+  };
+  if (
+    !rule ||
+    typeof rule !== 'object' ||
+    typeof rule.rule_id !== 'string' ||
+    rule.rule_id.trim() === ''
+  )
+    fail('rule_id is required');
+  if (typeof rule.display_name !== 'string' || rule.display_name.trim() === '')
+    fail('display_name is required');
+  if (typeof rule.vaccine_group !== 'string' || rule.vaccine_group.trim() === '')
+    fail('vaccine_group is required');
   if (rule.view_type !== 1 && rule.view_type !== 2) fail('view_type must be 1 or 2');
-  if (!RULE_LOGIC_TYPES_.includes(rule.logic_type)) fail(`logic_type must be one of: ${RULE_LOGIC_TYPES_.join(', ')}`);
+  if (!RULE_LOGIC_TYPES_.includes(rule.logic_type))
+    fail(`logic_type must be one of: ${RULE_LOGIC_TYPES_.join(', ')}`);
   const validatedColumns = (value, name) => {
     if (value !== undefined && !Array.isArray(value)) fail(`${name} must be an array`);
     for (const field of value || []) {
-      if (typeof field !== 'string' || !RULE_FIELD_NAME_RE_.test(field)) fail(`${name} entry "${field}" must match ${RULE_FIELD_NAME_RE_.source}`);
+      if (typeof field !== 'string' || !RULE_FIELD_NAME_RE_.test(field))
+        fail(`${name} entry "${field}" must match ${RULE_FIELD_NAME_RE_.source}`);
     }
     return value || [];
   };
-  if (validatedColumns(rule.required_fields, 'required_fields').length === 0) fail('required_fields needs at least one column');
-  if (validatedColumns(rule.branch_alt_fields, 'branch_alt_fields').length === 0 && rule.logic_type === 'BRANCH') fail('a BRANCH rule needs at least one branch_alt_fields column');
-  if (hasTargetAge_(rule.target_age_months) && !(Number.isInteger(rule.target_age_months) && rule.target_age_months >= 0)) {
+  if (validatedColumns(rule.required_fields, 'required_fields').length === 0)
+    fail('required_fields needs at least one column');
+  if (
+    validatedColumns(rule.branch_alt_fields, 'branch_alt_fields').length === 0 &&
+    rule.logic_type === 'BRANCH'
+  )
+    fail('a BRANCH rule needs at least one branch_alt_fields column');
+  if (
+    hasTargetAge_(rule.target_age_months) &&
+    !(Number.isInteger(rule.target_age_months) && rule.target_age_months >= 0)
+  ) {
     fail('target_age_months must be a non-negative whole number');
   }
 }
@@ -466,7 +562,9 @@ function saveVaccineRule(rule, adminEmail) {
   }
   try {
     validateRuleStructure_(rule);
-  } catch (error) { return { success: false, error: error.message }; }
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
 
   const ss = getSpreadsheet();
   const sheet = ss.getSheetByName(VACCINE_RULES_SHEET);
@@ -476,12 +574,16 @@ function saveVaccineRule(rule, adminEmail) {
     const incoming = [rule];
     const known = new Set(Object.keys(TARGET_AGE_MONTHS_BY_FIELD));
     const peers = getVaccineRules(rule.fiscal_year, rule.age_group);
-    [...incoming, ...peers].forEach(r => [...(r.required_fields || []), ...(r.branch_alt_fields || [])].forEach(f => {
-      if (typeof f === 'string' && RULE_FIELD_NAME_RE_.test(f)) known.add(f);
-    }));
-    incoming.forEach(r => validateDateChecks_(r.date_checks, r, known));
+    [...incoming, ...peers].forEach((r) =>
+      [...(r.required_fields || []), ...(r.branch_alt_fields || [])].forEach((f) => {
+        if (typeof f === 'string' && RULE_FIELD_NAME_RE_.test(f)) known.add(f);
+      }),
+    );
+    incoming.forEach((r) => validateDateChecks_(r.date_checks, r, known));
     incoming.forEach(validateBirthWindow_);
-  } catch (error) { return { success: false, error: error.message }; }
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
   ensureDateChecksColumn_(sheet);
 
   // Issue #76: อ่าน-ตัดสิน-เขียนทั้งลำดับเกิดภายใต้ lock เดียว (release เสมอใน finally)
@@ -495,13 +597,19 @@ function saveVaccineRule(rule, adminEmail) {
     // (เทียบกับ peers ที่ตัดตัว rule เองออก เพื่อให้แก้ชื่อ/บันทึกซ้ำที่เดิมผ่านได้)
     const duplicateName = findDuplicateActiveDisplayName_([
       rule,
-      ...getVaccineRules(rule.fiscal_year, rule.age_group).filter(p => p.rule_id !== rule.rule_id),
+      ...getVaccineRules(rule.fiscal_year, rule.age_group).filter(
+        (p) => p.rule_id !== rule.rule_id,
+      ),
     ]);
     if (duplicateName) return { success: false, error: duplicateName };
 
     // Serialize JSON fields
-    const requiredFieldsJson = JSON.stringify(Array.isArray(rule.required_fields) ? rule.required_fields : []);
-    const branchAltFieldsJson = JSON.stringify(Array.isArray(rule.branch_alt_fields) ? rule.branch_alt_fields : []);
+    const requiredFieldsJson = JSON.stringify(
+      Array.isArray(rule.required_fields) ? rule.required_fields : [],
+    );
+    const branchAltFieldsJson = JSON.stringify(
+      Array.isArray(rule.branch_alt_fields) ? rule.branch_alt_fields : [],
+    );
 
     const now = new Date();
 
@@ -517,9 +625,10 @@ function saveVaccineRule(rule, adminEmail) {
     // Issue #26 (Decision E): resolve the forward identity BEFORE any sheet mutation —
     // an unauthorized lineage change fails closed leaving the row fully untouched.
     const metricKeyCol = headers.indexOf('metric_key');
-    const storedKey = existingRowIndex > 0 && metricKeyCol !== -1
-      ? data[existingRowIndex - 1][metricKeyCol]
-      : undefined;
+    const storedKey =
+      existingRowIndex > 0 && metricKeyCol !== -1
+        ? data[existingRowIndex - 1][metricKeyCol]
+        : undefined;
     const metricKeyResolution = resolveMetricKeyForSave_(rule, storedKey);
     if (metricKeyResolution.error) {
       return { success: false, error: metricKeyResolution.error };
@@ -529,8 +638,15 @@ function saveVaccineRule(rule, adminEmail) {
     // window as it will be stored, still before any row write
     let birthWindow;
     try {
-      birthWindow = resolveBirthWindowForSave_(rule, existingRowIndex > 0 ? data[existingRowIndex - 1] : [], headers, spreadsheetTimeZoneOnce_());
-    } catch (error) { return { success: false, error: error.message }; }
+      birthWindow = resolveBirthWindowForSave_(
+        rule,
+        existingRowIndex > 0 ? data[existingRowIndex - 1] : [],
+        headers,
+        spreadsheetTimeZoneOnce_(),
+      );
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
     // every rejection above leaves the sheet untouched; only now append the missing columns
     // (existing column indices are unchanged, so the snapshot rows still line up)
     ensureBirthWindowColumns_(sheet);
@@ -546,29 +662,53 @@ function saveVaccineRule(rule, adminEmail) {
       sheet.getRange(targetRow, headers.indexOf(side) + 1).setNumberFormat('@');
     }
 
-    const rowData = headers.map(header => {
+    const rowData = headers.map((header) => {
       switch (header) {
-        case 'rule_id': return rule.rule_id;
-        case 'fiscal_year': return rule.fiscal_year;
-        case 'age_group': return rule.age_group;
-        case 'view_type': return rule.view_type;
-        case 'vaccine_group': return rule.vaccine_group || '';
-        case 'display_name': return rule.display_name || '';
-        case 'hdc_code': return rule.hdc_code || '';
-        case 'required_fields': return requiredFieldsJson;
-        case 'logic_type': return rule.logic_type;
-        case 'branch_alt_fields': return branchAltFieldsJson;
-        case 'is_required_for_v2': return rule.is_required_for_v2 !== false;
-        case 'is_active': return rule.is_active !== false;
-        case 'target_age_months': return hasTargetAge_(rule.target_age_months) ? rule.target_age_months : '';
-        case 'date_checks': return rule.date_checks === undefined ? (existingRowIndex > 0 ? data[existingRowIndex - 1][headers.indexOf('date_checks')] || '' : '') : JSON.stringify(rule.date_checks);
-        case 'note': return rule.note || '';
+        case 'rule_id':
+          return rule.rule_id;
+        case 'fiscal_year':
+          return rule.fiscal_year;
+        case 'age_group':
+          return rule.age_group;
+        case 'view_type':
+          return rule.view_type;
+        case 'vaccine_group':
+          return rule.vaccine_group || '';
+        case 'display_name':
+          return rule.display_name || '';
+        case 'hdc_code':
+          return rule.hdc_code || '';
+        case 'required_fields':
+          return requiredFieldsJson;
+        case 'logic_type':
+          return rule.logic_type;
+        case 'branch_alt_fields':
+          return branchAltFieldsJson;
+        case 'is_required_for_v2':
+          return rule.is_required_for_v2 !== false;
+        case 'is_active':
+          return rule.is_active !== false;
+        case 'target_age_months':
+          return hasTargetAge_(rule.target_age_months) ? rule.target_age_months : '';
+        case 'date_checks':
+          return rule.date_checks === undefined
+            ? existingRowIndex > 0
+              ? data[existingRowIndex - 1][headers.indexOf('date_checks')] || ''
+              : ''
+            : JSON.stringify(rule.date_checks);
+        case 'note':
+          return rule.note || '';
         case 'born_on_or_after':
-        case 'born_before': return birthWindow[header];
-        case 'metric_key': return metricKeyResolution.key;
-        case 'updated_at': return now;
-        case 'updated_by': return adminEmail || '';
-        default: return '';
+        case 'born_before':
+          return birthWindow[header];
+        case 'metric_key':
+          return metricKeyResolution.key;
+        case 'updated_at':
+          return now;
+        case 'updated_by':
+          return adminEmail || '';
+        default:
+          return '';
       }
     });
 
@@ -581,10 +721,18 @@ function saveVaccineRule(rule, adminEmail) {
       sheet.getRange(nextRow, 1, 1, headers.length).setValues([safeRowData]);
     }
 
-    logAction('SYSTEM', adminEmail, 'save_vaccine_rule',
-      `Saved rule ${rule.rule_id} for fiscal_year=${rule.fiscal_year}, age_group=${rule.age_group}`);
+    logAction(
+      'SYSTEM',
+      adminEmail,
+      'save_vaccine_rule',
+      `Saved rule ${rule.rule_id} for fiscal_year=${rule.fiscal_year}, age_group=${rule.age_group}`,
+    );
 
-    return { success: true, rule_id: rule.rule_id, action: existingRowIndex > 0 ? 'updated' : 'inserted' };
+    return {
+      success: true,
+      rule_id: rule.rule_id,
+      action: existingRowIndex > 0 ? 'updated' : 'inserted',
+    };
   });
 }
 
@@ -600,7 +748,7 @@ function batchSaveRules(fiscalYear, ageGroup, rules, adminEmail, deletedRuleIds)
     return { success: false, error: 'fiscalYear, ageGroup, and rules array are required' };
   }
   const deletedIds = deletedRuleIds === undefined || deletedRuleIds === null ? [] : deletedRuleIds;
-  if (!Array.isArray(deletedIds) || deletedIds.some(id => typeof id !== 'string' || id === '')) {
+  if (!Array.isArray(deletedIds) || deletedIds.some((id) => typeof id !== 'string' || id === '')) {
     return { success: false, error: 'deleted_rule_ids must be an array of rule ids' };
   }
 
@@ -616,21 +764,32 @@ function batchSaveRules(fiscalYear, ageGroup, rules, adminEmail, deletedRuleIds)
       incoming.forEach(validateRuleStructure_);
       const seenIds = new Set();
       for (const rule of incoming) {
-        if (seenIds.has(rule.rule_id)) return { success: false, error: `rule ${rule.rule_id}: appears more than once in the request` };
+        if (seenIds.has(rule.rule_id))
+          return {
+            success: false,
+            error: `rule ${rule.rule_id}: appears more than once in the request`,
+          };
         seenIds.add(rule.rule_id);
       }
       const known = new Set(Object.keys(TARGET_AGE_MONTHS_BY_FIELD));
-      const peers = getVaccineRules(incoming[0]?.fiscal_year || fiscalYear, incoming[0]?.age_group || ageGroup);
-      [...incoming, ...peers].forEach(r => [...(r.required_fields || []), ...(r.branch_alt_fields || [])].forEach(f => {
-        if (typeof f === 'string' && RULE_FIELD_NAME_RE_.test(f)) known.add(f);
-      }));
-      incoming.forEach(r => validateDateChecks_(r.date_checks, r, known));
+      const peers = getVaccineRules(
+        incoming[0]?.fiscal_year || fiscalYear,
+        incoming[0]?.age_group || ageGroup,
+      );
+      [...incoming, ...peers].forEach((r) =>
+        [...(r.required_fields || []), ...(r.branch_alt_fields || [])].forEach((f) => {
+          if (typeof f === 'string' && RULE_FIELD_NAME_RE_.test(f)) known.add(f);
+        }),
+      );
+      incoming.forEach((r) => validateDateChecks_(r.date_checks, r, known));
       incoming.forEach(validateBirthWindow_);
       // Issue #80: batch แทนที่ rules ของ (fiscal_year, age_group) ทั้งชุด —
       // ตรวจชื่อ active ซ้ำภายในชุดใหม่เอง (ชุดเดิมจะถูกแทนที่ทั้งหมด)
       const duplicateName = findDuplicateActiveDisplayName_(incoming);
       if (duplicateName) return { success: false, error: duplicateName };
-    } catch (error) { return { success: false, error: error.message }; }
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
     ensureDateChecksColumn_(sheet);
 
     const snapshot = sheet.getDataRange().getValues();
@@ -647,24 +806,38 @@ function batchSaveRules(fiscalYear, ageGroup, rules, adminEmail, deletedRuleIds)
     for (let i = 1; i < snapshot.length; i++) {
       const stored = arrayToObj(snapshotHeaders, snapshot[i]);
       if (String(stored.fiscal_year) === String(fiscalYear) && stored.age_group === ageGroup) {
-        storedKeyByRuleId.set(snapshot[i][idColIndex], metricKeyColIndex !== -1 ? snapshot[i][metricKeyColIndex] : undefined);
+        storedKeyByRuleId.set(
+          snapshot[i][idColIndex],
+          metricKeyColIndex !== -1 ? snapshot[i][metricKeyColIndex] : undefined,
+        );
         storedNameByRuleId.set(snapshot[i][idColIndex], stored.display_name);
       }
     }
 
     // Issue #148: every deletion is named, against the same snapshot that is written
-    const incomingIds = new Set(rules.map(rule => rule.rule_id));
+    const incomingIds = new Set(rules.map((rule) => rule.rule_id));
     for (const id of deletedIds) {
-      if (!storedKeyByRuleId.has(id)) return { success: false, error: `deleted rule ${id} is not a stored rule of fiscal_year=${fiscalYear}, age_group=${ageGroup}` };
-      if (incomingIds.has(id)) return { success: false, error: `rule ${id} is both saved and deleted in one request` };
+      if (!storedKeyByRuleId.has(id))
+        return {
+          success: false,
+          error: `deleted rule ${id} is not a stored rule of fiscal_year=${fiscalYear}, age_group=${ageGroup}`,
+        };
+      if (incomingIds.has(id))
+        return { success: false, error: `rule ${id} is both saved and deleted in one request` };
     }
     for (const id of storedKeyByRuleId.keys()) {
       if (!incomingIds.has(id) && !deletedIds.includes(id)) {
-        return { success: false, error: `stored rule ${id} is missing from the request and not listed in deleted_rule_ids` };
+        return {
+          success: false,
+          error: `stored rule ${id} is missing from the request and not listed in deleted_rule_ids`,
+        };
       }
     }
     if (rules.length === 0) {
-      return { success: false, error: `the save would leave fiscal_year=${fiscalYear}, age_group=${ageGroup} with no rules; deactivate a rule instead` };
+      return {
+        success: false,
+        error: `the save would leave fiscal_year=${fiscalYear}, age_group=${ageGroup} with no rules; deactivate a rule instead`,
+      };
     }
 
     const resolvedMetricKeys = new Map();
@@ -681,10 +854,15 @@ function batchSaveRules(fiscalYear, ageGroup, rules, adminEmail, deletedRuleIds)
     const timeZoneOf = spreadsheetTimeZoneOnce_();
     const resolvedBirthWindows = new Map();
     for (const rule of rules) {
-      const storedRow = snapshot.slice(1).find(row => row[idColIndex] === rule.rule_id) || [];
+      const storedRow = snapshot.slice(1).find((row) => row[idColIndex] === rule.rule_id) || [];
       try {
-        resolvedBirthWindows.set(rule.rule_id, resolveBirthWindowForSave_(rule, storedRow, snapshotHeaders, timeZoneOf));
-      } catch (error) { return { success: false, error: `rule ${rule.rule_id}: ${error.message}` }; }
+        resolvedBirthWindows.set(
+          rule.rule_id,
+          resolveBirthWindowForSave_(rule, storedRow, snapshotHeaders, timeZoneOf),
+        );
+      } catch (error) {
+        return { success: false, error: `rule ${rule.rule_id}: ${error.message}` };
+      }
     }
 
     // every rejection above leaves the sheet untouched; only now append the missing Birth Window
@@ -706,30 +884,54 @@ function batchSaveRules(fiscalYear, ageGroup, rules, adminEmail, deletedRuleIds)
 
     // 2. แปลง new rules ให้เป็นรูปแบบ row
     const now = new Date();
-    const newRows = rules.map(rule => {
-      return headers.map(header => {
+    const newRows = rules.map((rule) => {
+      return headers.map((header) => {
         switch (header) {
-          case 'rule_id': return rule.rule_id;
-          case 'fiscal_year': return fiscalYear;
-          case 'age_group': return ageGroup;
-          case 'view_type': return rule.view_type;
-          case 'vaccine_group': return rule.vaccine_group || '';
-          case 'display_name': return rule.display_name || '';
-          case 'hdc_code': return rule.hdc_code || '';
-          case 'required_fields': return JSON.stringify(rule.required_fields || []);
-          case 'logic_type': return rule.logic_type;
-          case 'branch_alt_fields': return JSON.stringify(rule.branch_alt_fields || []);
-          case 'is_required_for_v2': return rule.is_required_for_v2 !== false;
-          case 'is_active': return rule.is_active !== false;
-          case 'target_age_months': return hasTargetAge_(rule.target_age_months) ? rule.target_age_months : '';
-          case 'date_checks': return rule.date_checks === undefined ? (data.slice(1).find(row => row[headers.indexOf('rule_id')] === rule.rule_id)?.[headers.indexOf('date_checks')] || '') : JSON.stringify(rule.date_checks);
-          case 'metric_key': return resolvedMetricKeys.get(rule.rule_id);
+          case 'rule_id':
+            return rule.rule_id;
+          case 'fiscal_year':
+            return fiscalYear;
+          case 'age_group':
+            return ageGroup;
+          case 'view_type':
+            return rule.view_type;
+          case 'vaccine_group':
+            return rule.vaccine_group || '';
+          case 'display_name':
+            return rule.display_name || '';
+          case 'hdc_code':
+            return rule.hdc_code || '';
+          case 'required_fields':
+            return JSON.stringify(rule.required_fields || []);
+          case 'logic_type':
+            return rule.logic_type;
+          case 'branch_alt_fields':
+            return JSON.stringify(rule.branch_alt_fields || []);
+          case 'is_required_for_v2':
+            return rule.is_required_for_v2 !== false;
+          case 'is_active':
+            return rule.is_active !== false;
+          case 'target_age_months':
+            return hasTargetAge_(rule.target_age_months) ? rule.target_age_months : '';
+          case 'date_checks':
+            return rule.date_checks === undefined
+              ? data.slice(1).find((row) => row[headers.indexOf('rule_id')] === rule.rule_id)?.[
+                  headers.indexOf('date_checks')
+                ] || ''
+              : JSON.stringify(rule.date_checks);
+          case 'metric_key':
+            return resolvedMetricKeys.get(rule.rule_id);
           case 'born_on_or_after':
-          case 'born_before': return resolvedBirthWindows.get(rule.rule_id)[header];
-          case 'note': return rule.note || '';
-          case 'updated_at': return now;
-          case 'updated_by': return adminEmail || '';
-          default: return '';
+          case 'born_before':
+            return resolvedBirthWindows.get(rule.rule_id)[header];
+          case 'note':
+            return rule.note || '';
+          case 'updated_at':
+            return now;
+          case 'updated_by':
+            return adminEmail || '';
+          default:
+            return '';
         }
       });
     });
@@ -737,25 +939,44 @@ function batchSaveRules(fiscalYear, ageGroup, rules, adminEmail, deletedRuleIds)
     // 3. Issue #76: single padded rectangular replacement — ไม่มี clear-before-write อีกต่อไป
     //    (ช่องว่าง clear→setValues เดิมทำให้พังชั่วขณะแล้วกฎหายทุกปีทั้งชีต) stale tail
     //    ถูกเติมให้ว่างในการเขียนครั้งเดียวกัน และ read-back ถูกตรวจก่อนอ้างความสำเร็จ
-    const commit = commitRulesRectangle_(sheet, headers, [...keptRows, ...newRows], data.length - 1);
+    const commit = commitRulesRectangle_(
+      sheet,
+      headers,
+      [...keptRows, ...newRows],
+      data.length - 1,
+    );
     if (!commit.verified) {
-      logAction('SYSTEM', adminEmail, 'batch_save_rules',
-        `Commit ${commit.commitState} for fiscal_year=${fiscalYear}, age_group=${ageGroup} — no success claimed`);
+      logAction(
+        'SYSTEM',
+        adminEmail,
+        'batch_save_rules',
+        `Commit ${commit.commitState} for fiscal_year=${fiscalYear}, age_group=${ageGroup} — no success claimed`,
+      );
       return {
-        success: false, status: commit.commitState,
-        error: commit.commitState === 'commit_failure'
-          ? 'vaccine_rules commit failed before any value write.'
-          : 'vaccine_rules commit could not be verified; the sheet may be partially applied — inspect before retrying.'
+        success: false,
+        status: commit.commitState,
+        error:
+          commit.commitState === 'commit_failure'
+            ? 'vaccine_rules commit failed before any value write.'
+            : 'vaccine_rules commit could not be verified; the sheet may be partially applied — inspect before retrying.',
       };
     }
 
     // Issue #148: configuration only (rule_id, display_name) — no individual-level data
-    const added = rules.filter(rule => !storedKeyByRuleId.has(rule.rule_id))
-      .map(rule => ({ rule_id: rule.rule_id, display_name: rule.display_name }));
-    const deleted = deletedIds.map(id => ({ rule_id: id, display_name: storedNameByRuleId.get(id) }));
-    logAction('SYSTEM', adminEmail, 'batch_save_rules',
+    const added = rules
+      .filter((rule) => !storedKeyByRuleId.has(rule.rule_id))
+      .map((rule) => ({ rule_id: rule.rule_id, display_name: rule.display_name }));
+    const deleted = deletedIds.map((id) => ({
+      rule_id: id,
+      display_name: storedNameByRuleId.get(id),
+    }));
+    logAction(
+      'SYSTEM',
+      adminEmail,
+      'batch_save_rules',
       `Batch saved ${newRows.length} rules for fiscal_year=${fiscalYear}, age_group=${ageGroup}; ` +
-      `added=${JSON.stringify(added)}; deleted=${JSON.stringify(deleted)}`);
+        `added=${JSON.stringify(added)}; deleted=${JSON.stringify(deleted)}`,
+    );
 
     return { success: true, saved_count: newRows.length };
   });
@@ -780,7 +1001,6 @@ function cloneRulesFromYear(fromYear, toYear, adminEmail) {
 }
 
 function cloneRulesFromYearLocked_(fromYear, toYear, adminEmail) {
-
   const ss = getSpreadsheet();
   const sheet = ss.getSheetByName(VACCINE_RULES_SHEET);
   if (!sheet) return { success: false, error: 'vaccine_rules sheet not found.' };
@@ -789,19 +1009,19 @@ function cloneRulesFromYearLocked_(fromYear, toYear, adminEmail) {
   const headers = data[0];
 
   // ตรวจสอบว่าปีปลายทางมี Rules อยู่แล้วหรือไม่
-  const existingInTarget = data.slice(1).filter(row => {
+  const existingInTarget = data.slice(1).filter((row) => {
     const obj = arrayToObj(headers, row);
     return String(obj.fiscal_year) === String(toYear);
   });
   if (existingInTarget.length > 0) {
     return {
       success: false,
-      error: `Target year ${toYear} already has ${existingInTarget.length} rules. Delete them first before cloning.`
+      error: `Target year ${toYear} already has ${existingInTarget.length} rules. Delete them first before cloning.`,
     };
   }
 
   // ดึง Rules ของปีต้นทาง
-  const sourceRules = data.slice(1).filter(row => {
+  const sourceRules = data.slice(1).filter((row) => {
     const obj = arrayToObj(headers, row);
     return String(obj.fiscal_year) === String(fromYear);
   });
@@ -813,40 +1033,56 @@ function cloneRulesFromYearLocked_(fromYear, toYear, adminEmail) {
   // สร้าง Row ใหม่สำหรับปีปลายทาง
   const now = new Date();
   const timeZoneOf = spreadsheetTimeZoneOnce_();
-  const newRows = sourceRules.map(row => {
+  const newRows = sourceRules.map((row) => {
     const obj = arrayToObj(headers, row);
     // Issue #26 (Decision E): the clone is a NEW rule instance but preserves the source
     // lineage — the stored key when established, otherwise the SOURCE rule_id (an empty
     // stored key must never propagate as an empty lineage).
     const sourceMetricKey = establishedMetricKey_(obj.metric_key) || obj.rule_id;
-    return headers.map(header => {
+    return headers.map((header) => {
       if (header === 'rule_id') return Utilities.getUuid();
       if (header === 'metric_key') return sourceMetricKey;
       if (header === 'fiscal_year') return toYear;
       if (header === 'updated_at') return now;
       if (header === 'updated_by') return adminEmail || '';
       // Issue #121: the window is copied unchanged, as ISO text even if Sheets coerced the cell
-      if (BIRTH_WINDOW_COLUMNS_.includes(header)) return normalizeBirthWindowCell_(obj[header], timeZoneOf);
+      if (BIRTH_WINDOW_COLUMNS_.includes(header))
+        return normalizeBirthWindowCell_(obj[header], timeZoneOf);
       return obj[header] !== undefined ? obj[header] : '';
     });
   });
 
   // Issue #76: commit ทั้งบริเวณข้อมูล (แถวเดิม + แถว clone) ด้วยสี่เหลี่ยมเดียวแบบตรวจ
   // read-back — แทนการ append ท้ายชีตแบบเดิมที่พังกลางทางแล้วปีปลายทางติดค้างบางส่วน
-  const commit = commitRulesRectangle_(sheet, headers, [...data.slice(1), ...newRows], data.length - 1);
+  const commit = commitRulesRectangle_(
+    sheet,
+    headers,
+    [...data.slice(1), ...newRows],
+    data.length - 1,
+  );
   if (!commit.verified) {
-    logAction('SYSTEM', adminEmail, 'clone_vaccine_rules',
-      `Commit ${commit.commitState} for ${fromYear} → ${toYear} — no success claimed`);
+    logAction(
+      'SYSTEM',
+      adminEmail,
+      'clone_vaccine_rules',
+      `Commit ${commit.commitState} for ${fromYear} → ${toYear} — no success claimed`,
+    );
     return {
-      success: false, status: commit.commitState,
-      error: commit.commitState === 'commit_failure'
-        ? 'vaccine_rules clone commit failed before any value write.'
-        : 'vaccine_rules clone commit could not be verified; the sheet may be partially applied — inspect before retrying.'
+      success: false,
+      status: commit.commitState,
+      error:
+        commit.commitState === 'commit_failure'
+          ? 'vaccine_rules clone commit failed before any value write.'
+          : 'vaccine_rules clone commit could not be verified; the sheet may be partially applied — inspect before retrying.',
     };
   }
 
-  logAction('SYSTEM', adminEmail, 'clone_vaccine_rules',
-    `Cloned ${newRows.length} rules from year ${fromYear} to ${toYear}`);
+  logAction(
+    'SYSTEM',
+    adminEmail,
+    'clone_vaccine_rules',
+    `Cloned ${newRows.length} rules from year ${fromYear} to ${toYear}`,
+  );
 
   return { success: true, cloned: newRows.length, fromYear, toYear };
 }
@@ -873,35 +1109,45 @@ function seedVaccineRules(fiscalYear, adminEmail, force = false) {
  */
 const POLIO_REGIMEN_CUT_OFF_ = '2023-05-01';
 function oldRegimenNote_(detail, removeFromFiscalYear) {
-  return `สูตรโปลิโอเดิม สำหรับเด็กเกิดก่อน 1 พ.ค. 2566 (${POLIO_REGIMEN_CUT_OFF_}): ${detail} — ` +
-    `ลบกฎนี้เมื่อกลุ่มอายุไม่มีเด็กเกิดก่อน 1 พ.ค. 2566 แล้ว (ตั้งแต่ปีงบ ${removeFromFiscalYear})`;
+  return (
+    `สูตรโปลิโอเดิม สำหรับเด็กเกิดก่อน 1 พ.ค. 2566 (${POLIO_REGIMEN_CUT_OFF_}): ${detail} — ` +
+    `ลบกฎนี้เมื่อกลุ่มอายุไม่มีเด็กเกิดก่อน 1 พ.ค. 2566 แล้ว (ตั้งแต่ปีงบ ${removeFromFiscalYear})`
+  );
 }
 function oldPolioRegimenNote_(removeFromFiscalYear) {
-  return oldRegimenNote_('opv1_date/opv2_date คือวัคซีนโปลิโอเข็มที่ 1/2 ชนิดใดก็ได้ (OPV หรือ IPV) ตามลำดับของ HDC', removeFromFiscalYear);
+  return oldRegimenNote_(
+    'opv1_date/opv2_date คือวัคซีนโปลิโอเข็มที่ 1/2 ชนิดใดก็ได้ (OPV หรือ IPV) ตามลำดับของ HDC',
+    removeFromFiscalYear,
+  );
 }
 /**
  * Issue #152: สูตรเดิมมี IPV 1 เข็มที่ 4 เดือน ซึ่ง HDC เก็บใน ipv2_date
  * (docs/research/hdc-je-indicators-and-epi-schedule-2569.md §2.5)
  */
 function oldPolioRegimenIpvNote_(removeFromFiscalYear) {
-  return oldRegimenNote_('IPV 1 เข็มที่ 4 เดือน อยู่ใน ipv2_date — HDC นับเฉพาะรหัส I12/D32/D42/D52 ไม่นับ IPV-P (401)', removeFromFiscalYear);
+  return oldRegimenNote_(
+    'IPV 1 เข็มที่ 4 เดือน อยู่ใน ipv2_date — HDC นับเฉพาะรหัส I12/D32/D42/D52 ไม่นับ IPV-P (401)',
+    removeFromFiscalYear,
+  );
 }
 
 function seedVaccineRulesLocked_(fiscalYear, adminEmail, force) {
-
   const ss = getSpreadsheet();
   const sheet = ss.getSheetByName(VACCINE_RULES_SHEET);
   if (!sheet) return { success: false, error: 'vaccine_rules sheet not found. Run setup first.' };
 
   // ตรวจสอบว่ามี Rules ของปีนั้นอยู่แล้วหรือไม่
   const snapshot = sheet.getDataRange().getValues();
-  const existing = snapshot.slice(1).filter(row => {
+  const existing = snapshot.slice(1).filter((row) => {
     const obj = arrayToObj(snapshot[0], row);
     return String(obj.fiscal_year) === String(fiscalYear);
   });
 
   if (existing.length > 0 && !force) {
-    return { success: false, error: `Year ${fiscalYear} already has ${existing.length} rules. Use cloneVaccineRules or delete existing rules first.` };
+    return {
+      success: false,
+      error: `Year ${fiscalYear} already has ${existing.length} rules. Use cloneVaccineRules or delete existing rules first.`,
+    };
   }
 
   // Issue #121: seed เขียน Birth Window ของกฎสูตรโปลิโอ — เพิ่มคอลัมน์ท้ายชีต (additive) หลังผ่านการตรวจ
@@ -911,7 +1157,7 @@ function seedVaccineRulesLocked_(fiscalYear, adminEmail, force) {
 
   // Issue #76: force ไม่ลบทีละแถวอีกต่อไป — แถวของปีอื่นถูกเก็บไว้แล้วเขียนทับทั้งบริเวณ
   // ด้วยสี่เหลี่ยมเดียว จึงไม่มีหน้าต่าง delete→append ที่พังครึ่งทางแล้วปีนั้นหายบางส่วน
-  const keptRows = data.slice(1).filter(row => {
+  const keptRows = data.slice(1).filter((row) => {
     const obj = arrayToObj(headers, row);
     return String(obj.fiscal_year) !== String(fiscalYear);
   });
@@ -921,255 +1167,1484 @@ function seedVaccineRulesLocked_(fiscalYear, adminEmail, force) {
   // ──────────────────────────────────────────────────────────
   const rules = [
     // ── 1yr — View 1 (วัคซีนรายชนิด/รายเข็ม) ──
-    { age_group: '1yr', view_type: 1, vaccine_group: 'BCG', display_name: 'BCG', hdc_code: '010', required_fields: ['bcg_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
-    
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'BCG',
+      display_name: 'BCG',
+      hdc_code: '010',
+      required_fields: ['bcg_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
+
     // ── HBV (เรียงตามอายุ แต่สลับฟิลด์ตามโครงสร้าง HOSxP) ──
     // hdc_code ตามตารางรหัส template HDC 2569 (docs/research/hdc-je-indicators-and-epi-schedule-2569.md §3)
-    { age_group: '1yr', view_type: 1, vaccine_group: 'HBV', display_name: 'HBV เข็ม 1 (0 เดือน)', hdc_code: '041', required_fields: ['hbv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'HBV', display_name: 'HBV เข็ม 2 (2 เดือน)', hdc_code: '042', required_fields: ['hbv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'HBV', display_name: 'HBV เข็ม 3 (4 เดือน)', hdc_code: '092/D22/D52', required_fields: ['hbv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'HBV', display_name: 'HBV เข็ม 4 (6 เดือน)', hdc_code: '043/093/D23/D53', required_fields: ['hbv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    
-    // ── DTP ──
-    { age_group: '1yr', view_type: 1, vaccine_group: 'DTP', display_name: 'DTP เข็ม 1', hdc_code: '031', required_fields: ['dtp1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'DTP', display_name: 'DTP เข็ม 2', hdc_code: '032', required_fields: ['dtp2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'DTP', display_name: 'DTP เข็ม 3', hdc_code: '033', required_fields: ['dtp3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    
-    // ── Hib ──
-    { age_group: '1yr', view_type: 1, vaccine_group: 'Hib', display_name: 'Hib เข็ม 1', hdc_code: 'D21', required_fields: ['hib1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'Hib', display_name: 'Hib เข็ม 2', hdc_code: 'D22', required_fields: ['hib2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'Hib', display_name: 'Hib เข็ม 3', hdc_code: 'D23', required_fields: ['hib3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    
-    // ── IPV ──
-    { age_group: '1yr', view_type: 1, vaccine_group: 'IPV', display_name: 'IPV เข็ม 1', hdc_code: 'I11', required_fields: ['ipv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'IPV', display_name: 'IPV เข็ม 2', hdc_code: 'I12', required_fields: ['ipv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    
-    // ── OPV ──
-    { age_group: '1yr', view_type: 1, vaccine_group: 'OPV', display_name: 'OPV เข็ม 3', hdc_code: '083', required_fields: ['opv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    
-    // ── MMR ──
-    { age_group: '1yr', view_type: 1, vaccine_group: 'MMR', display_name: 'MMR เข็ม 1', hdc_code: '061', required_fields: ['mmr1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 9 },
-    
-    // ── PCV (นอกแผน) ──
-    { age_group: '1yr', view_type: 1, vaccine_group: 'PCV', display_name: 'PCV เข็ม 1', hdc_code: 'P11', required_fields: ['pcv1_date'], logic_type: 'ALL', is_required_for_v2: false, target_age_months: 2 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'PCV', display_name: 'PCV เข็ม 2', hdc_code: 'P12', required_fields: ['pcv2_date'], logic_type: 'ALL', is_required_for_v2: false, target_age_months: 4 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'PCV', display_name: 'PCV เข็ม 3', hdc_code: 'P13', required_fields: ['pcv3_date'], logic_type: 'ALL', is_required_for_v2: false, target_age_months: 6 },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 1 (0 เดือน)',
+      hdc_code: '041',
+      required_fields: ['hbv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 2 (2 เดือน)',
+      hdc_code: '042',
+      required_fields: ['hbv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 3 (4 เดือน)',
+      hdc_code: '092/D22/D52',
+      required_fields: ['hbv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 4 (6 เดือน)',
+      hdc_code: '043/093/D23/D53',
+      required_fields: ['hbv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
-// ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
-    { age_group: '1yr', view_type: 1, vaccine_group: 'Rota', display_name: 'Rota เข็ม 1', hdc_code: 'R11/R21', required_fields: ['rv21_date'], branch_alt_fields: ['rv31_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 1, vaccine_group: 'Rota', display_name: 'Rota (ครบถ้วนตามเกณฑ์)', hdc_code: 'R12/R23', required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 6 },
+    // ── DTP ──
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 1',
+      hdc_code: '031',
+      required_fields: ['dtp1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 2',
+      hdc_code: '032',
+      required_fields: ['dtp2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 3',
+      hdc_code: '033',
+      required_fields: ['dtp3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+
+    // ── Hib ──
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 1',
+      hdc_code: 'D21',
+      required_fields: ['hib1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 2',
+      hdc_code: 'D22',
+      required_fields: ['hib2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 3',
+      hdc_code: 'D23',
+      required_fields: ['hib3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+
+    // ── IPV ──
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 1',
+      hdc_code: 'I11',
+      required_fields: ['ipv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 2',
+      hdc_code: 'I12',
+      required_fields: ['ipv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+
+    // ── OPV ──
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 3',
+      hdc_code: '083',
+      required_fields: ['opv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+
+    // ── MMR ──
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 1',
+      hdc_code: '061',
+      required_fields: ['mmr1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 9,
+    },
+
+    // ── PCV (นอกแผน) ──
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'PCV',
+      display_name: 'PCV เข็ม 1',
+      hdc_code: 'P11',
+      required_fields: ['pcv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: false,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'PCV',
+      display_name: 'PCV เข็ม 2',
+      hdc_code: 'P12',
+      required_fields: ['pcv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: false,
+      target_age_months: 4,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'PCV',
+      display_name: 'PCV เข็ม 3',
+      hdc_code: 'P13',
+      required_fields: ['pcv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: false,
+      target_age_months: 6,
+    },
+
+    // ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'Rota',
+      display_name: 'Rota เข็ม 1',
+      hdc_code: 'R11/R21',
+      required_fields: ['rv21_date'],
+      branch_alt_fields: ['rv31_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 1,
+      vaccine_group: 'Rota',
+      display_name: 'Rota (ครบถ้วนตามเกณฑ์)',
+      hdc_code: 'R12/R23',
+      required_fields: ['rv21_date', 'rv22_date'],
+      branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
     // ── 1yr — View 2 (Fully Immunized) ──
-    { age_group: '1yr', view_type: 2, vaccine_group: 'BCG', display_name: 'BCG 1 เข็ม', hdc_code: '010', required_fields: ['bcg_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'BCG',
+      display_name: 'BCG 1 เข็ม',
+      hdc_code: '010',
+      required_fields: ['bcg_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
     // ── HBV (เรียงตามอายุ แต่สลับฟิลด์ตามโครงสร้าง HOSxP) ──
-    { age_group: '1yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 1 (0 เดือน)', hdc_code: '041', required_fields: ['hbv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 2 (2 เดือน)', hdc_code: '042', required_fields: ['hbv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 3 (4 เดือน)', hdc_code: '092/D22/D52', required_fields: ['hbv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 4 (6 เดือน)', hdc_code: '043/093/D23/D53', required_fields: ['hbv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 1', hdc_code: '031', required_fields: ['dtp1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 2', hdc_code: '032', required_fields: ['dtp2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 3', hdc_code: '033', required_fields: ['dtp3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 1', hdc_code: 'D21', required_fields: ['hib1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 2', hdc_code: 'D22', required_fields: ['hib2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 3', hdc_code: 'D23', required_fields: ['hib3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV เข็ม 1', hdc_code: 'I11', required_fields: ['ipv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV เข็ม 2', hdc_code: 'I12', required_fields: ['ipv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'OPV', display_name: 'OPV เข็ม 3', hdc_code: '083', required_fields: ['opv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'MMR', display_name: 'MMR เข็ม 1', hdc_code: '061', required_fields: ['mmr1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 9 },
-    
-// ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
-    { age_group: '1yr', view_type: 2, vaccine_group: 'Rota', display_name: 'Rota เข็ม 1', hdc_code: 'R11/R21', required_fields: ['rv21_date'], branch_alt_fields: ['rv31_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '1yr', view_type: 2, vaccine_group: 'Rota', display_name: 'Rota (ครบถ้วนตามเกณฑ์)', hdc_code: 'R12/R23', required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 6 },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 1 (0 เดือน)',
+      hdc_code: '041',
+      required_fields: ['hbv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 2 (2 เดือน)',
+      hdc_code: '042',
+      required_fields: ['hbv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 3 (4 เดือน)',
+      hdc_code: '092/D22/D52',
+      required_fields: ['hbv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 4 (6 เดือน)',
+      hdc_code: '043/093/D23/D53',
+      required_fields: ['hbv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 1',
+      hdc_code: '031',
+      required_fields: ['dtp1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 2',
+      hdc_code: '032',
+      required_fields: ['dtp2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 3',
+      hdc_code: '033',
+      required_fields: ['dtp3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 1',
+      hdc_code: 'D21',
+      required_fields: ['hib1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 2',
+      hdc_code: 'D22',
+      required_fields: ['hib2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 3',
+      hdc_code: 'D23',
+      required_fields: ['hib3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 1',
+      hdc_code: 'I11',
+      required_fields: ['ipv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 2',
+      hdc_code: 'I12',
+      required_fields: ['ipv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 3',
+      hdc_code: '083',
+      required_fields: ['opv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 1',
+      hdc_code: '061',
+      required_fields: ['mmr1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 9,
+    },
+
+    // ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'Rota',
+      display_name: 'Rota เข็ม 1',
+      hdc_code: 'R11/R21',
+      required_fields: ['rv21_date'],
+      branch_alt_fields: ['rv31_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '1yr',
+      view_type: 2,
+      vaccine_group: 'Rota',
+      display_name: 'Rota (ครบถ้วนตามเกณฑ์)',
+      hdc_code: 'R12/R23',
+      required_fields: ['rv21_date', 'rv22_date'],
+      branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
     // ── 2yr — View 1 ──
-    { age_group: '2yr', view_type: 1, vaccine_group: 'MMR', display_name: 'MMR เข็ม 1', hdc_code: '061', required_fields: ['mmr1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 9 },
-    { age_group: '2yr', view_type: 1, vaccine_group: 'MMR', display_name: 'MMR เข็ม 2', hdc_code: '073', required_fields: ['mmr2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
+    {
+      age_group: '2yr',
+      view_type: 1,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 1',
+      hdc_code: '061',
+      required_fields: ['mmr1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 9,
+    },
+    {
+      age_group: '2yr',
+      view_type: 1,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 2',
+      hdc_code: '073',
+      required_fields: ['mmr2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
 
     // ── DTP & OPV (1 ปี 6 เดือน) ──
-    { age_group: '2yr', view_type: 1, vaccine_group: 'DTP', display_name: 'DTP เข็ม 4', hdc_code: '034', required_fields: ['dtp4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    { age_group: '2yr', view_type: 1, vaccine_group: 'OPV', display_name: 'OPV เข็ม 4', hdc_code: '084', required_fields: ['opv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
+    {
+      age_group: '2yr',
+      view_type: 1,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 4',
+      hdc_code: '034',
+      required_fields: ['dtp4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+    {
+      age_group: '2yr',
+      view_type: 1,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 4',
+      hdc_code: '084',
+      required_fields: ['opv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
 
     // ── JE / LAJE (แยกรายเข็ม Single Responsibility) ──
     // ── JE / LAJE (BRANCH: ได้ LAJE หรือครบ JE series ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
-    { age_group: '2yr', view_type: 1, vaccine_group: 'JE', display_name: 'LAJE/JE 1 ปี', hdc_code: 'J11/051', required_fields: ['j11_date'], branch_alt_fields: ['je1_date', 'je2_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 12 },
-    
+    {
+      age_group: '2yr',
+      view_type: 1,
+      vaccine_group: 'JE',
+      display_name: 'LAJE/JE 1 ปี',
+      hdc_code: 'J11/051',
+      required_fields: ['j11_date'],
+      branch_alt_fields: ['je1_date', 'je2_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 12,
+    },
+
     // ── 2yr — View 2 ──
     // ── BCG ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'BCG', display_name: 'BCG 1 เข็ม', hdc_code: '010', required_fields: ['bcg_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'BCG',
+      display_name: 'BCG 1 เข็ม',
+      hdc_code: '010',
+      required_fields: ['bcg_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
 
     // ── HBV (เรียงตามอายุ แต่สลับฟิลด์ตามโครงสร้าง HOSxP) ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 1 (0 เดือน)', hdc_code: '041', required_fields: ['hbv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 2 (2 เดือน)', hdc_code: '042', required_fields: ['hbv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 3 (4 เดือน)', hdc_code: '092/D22/D52', required_fields: ['hbv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 4 (6 เดือน)', hdc_code: '043/093/D23/D53', required_fields: ['hbv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 1 (0 เดือน)',
+      hdc_code: '041',
+      required_fields: ['hbv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 2 (2 เดือน)',
+      hdc_code: '042',
+      required_fields: ['hbv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 3 (4 เดือน)',
+      hdc_code: '092/D22/D52',
+      required_fields: ['hbv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 4 (6 เดือน)',
+      hdc_code: '043/093/D23/D53',
+      required_fields: ['hbv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
     // ── DTP (เช็ค 4 เข็ม: 2, 4, 6, 18 เดือน) ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 1', hdc_code: '031', required_fields: ['dtp1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 2', hdc_code: '032', required_fields: ['dtp2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 3', hdc_code: '033', required_fields: ['dtp3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 4', hdc_code: '034', required_fields: ['dtp4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 1',
+      hdc_code: '031',
+      required_fields: ['dtp1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 2',
+      hdc_code: '032',
+      required_fields: ['dtp2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 3',
+      hdc_code: '033',
+      required_fields: ['dtp3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 4',
+      hdc_code: '034',
+      required_fields: ['dtp4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+
     // ── Hib (เช็ค 3 เข็ม) ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 1', hdc_code: 'D21', required_fields: ['hib1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 2', hdc_code: 'D22', required_fields: ['hib2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 3', hdc_code: 'D23', required_fields: ['hib3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 1',
+      hdc_code: 'D21',
+      required_fields: ['hib1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 2',
+      hdc_code: 'D22',
+      required_fields: ['hib2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 3',
+      hdc_code: 'D23',
+      required_fields: ['hib3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+
     // ── IPV (เช็ค 2 เข็ม) ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV เข็ม 1', hdc_code: 'I11', required_fields: ['ipv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV เข็ม 2', hdc_code: 'I12', required_fields: ['ipv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 1',
+      hdc_code: 'I11',
+      required_fields: ['ipv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 2',
+      hdc_code: 'I12',
+      required_fields: ['ipv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+
     // ── OPV (เช็ค 4 เข็ม) ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'OPV', display_name: 'OPV เข็ม 3', hdc_code: '083', required_fields: ['opv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'OPV', display_name: 'OPV เข็ม 4', hdc_code: '084', required_fields: ['opv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 3',
+      hdc_code: '083',
+      required_fields: ['opv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 4',
+      hdc_code: '084',
+      required_fields: ['opv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+
     // ── MMR (เช็ค 2 เข็ม: 9 เดือน, 18 เดือน) ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'MMR', display_name: 'MMR เข็ม 1', hdc_code: '061', required_fields: ['mmr1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 9 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'MMR', display_name: 'MMR เข็ม 2', hdc_code: '073', required_fields: ['mmr2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    
-// ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'Rota', display_name: 'Rota เข็ม 1', hdc_code: 'R11/R21', required_fields: ['rv21_date'], branch_alt_fields: ['rv31_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '2yr', view_type: 2, vaccine_group: 'Rota', display_name: 'Rota (ครบถ้วนตามเกณฑ์)', hdc_code: 'R12/R23', required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 6 },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 1',
+      hdc_code: '061',
+      required_fields: ['mmr1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 9,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 2',
+      hdc_code: '073',
+      required_fields: ['mmr2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+
+    // ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'Rota',
+      display_name: 'Rota เข็ม 1',
+      hdc_code: 'R11/R21',
+      required_fields: ['rv21_date'],
+      branch_alt_fields: ['rv31_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'Rota',
+      display_name: 'Rota (ครบถ้วนตามเกณฑ์)',
+      hdc_code: 'R12/R23',
+      required_fields: ['rv21_date', 'rv22_date'],
+      branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
     // ── JE / LAJE (แยกรายเข็ม Single Responsibility) ──
     // ── JE / LAJE (BRANCH: ได้ LAJE หรือครบ JE series ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
-    { age_group: '2yr', view_type: 2, vaccine_group: 'JE', display_name: 'LAJE/JE 1 ปี', hdc_code: 'J11/051', required_fields: ['j11_date'], branch_alt_fields: ['je1_date', 'je2_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 12 },
+    {
+      age_group: '2yr',
+      view_type: 2,
+      vaccine_group: 'JE',
+      display_name: 'LAJE/JE 1 ปี',
+      hdc_code: 'J11/051',
+      required_fields: ['j11_date'],
+      branch_alt_fields: ['je1_date', 'je2_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 12,
+    },
 
     // ── 3yr — View 1 ──
     // LAJE-only — ไม่อ้าง je3_date (Issue #127, docs/features.md)
-    { age_group: '3yr', view_type: 1, vaccine_group: 'JE', display_name: 'LAJE เข็ม 2', hdc_code: 'J12', required_fields: ['j12_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 30 },
+    {
+      age_group: '3yr',
+      view_type: 1,
+      vaccine_group: 'JE',
+      display_name: 'LAJE เข็ม 2',
+      hdc_code: 'J12',
+      required_fields: ['j12_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 30,
+    },
 
     // ── 3yr — View 2: report template ข้อ 6 (Fully Immunized) ──
     // ── BCG ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'BCG', display_name: 'BCG 1 เข็ม', hdc_code: '010', required_fields: ['bcg_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'BCG',
+      display_name: 'BCG 1 เข็ม',
+      hdc_code: '010',
+      required_fields: ['bcg_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
 
     // ── HBV (เรียงตามอายุ แต่สลับฟิลด์ตามโครงสร้าง HOSxP) ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 1 (0 เดือน)', hdc_code: '041', required_fields: ['hbv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 2 (2 เดือน)', hdc_code: '042', required_fields: ['hbv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 3 (4 เดือน)', hdc_code: '092/D22/D52', required_fields: ['hbv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 4 (6 เดือน)', hdc_code: '043/093/D23/D53', required_fields: ['hbv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 1 (0 เดือน)',
+      hdc_code: '041',
+      required_fields: ['hbv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 2 (2 เดือน)',
+      hdc_code: '042',
+      required_fields: ['hbv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 3 (4 เดือน)',
+      hdc_code: '092/D22/D52',
+      required_fields: ['hbv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 4 (6 เดือน)',
+      hdc_code: '043/093/D23/D53',
+      required_fields: ['hbv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
     // ── DTP (เช็ค 4 เข็ม) ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 1', hdc_code: '031', required_fields: ['dtp1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 2', hdc_code: '032', required_fields: ['dtp2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 3', hdc_code: '033', required_fields: ['dtp3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 4', hdc_code: '034', required_fields: ['dtp4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 1',
+      hdc_code: '031',
+      required_fields: ['dtp1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 2',
+      hdc_code: '032',
+      required_fields: ['dtp2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 3',
+      hdc_code: '033',
+      required_fields: ['dtp3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 4',
+      hdc_code: '034',
+      required_fields: ['dtp4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+
     // ── Hib (เช็ค 3 เข็ม) ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 1', hdc_code: 'D21', required_fields: ['hib1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 2', hdc_code: 'D22', required_fields: ['hib2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 3', hdc_code: 'D23', required_fields: ['hib3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 1',
+      hdc_code: 'D21',
+      required_fields: ['hib1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 2',
+      hdc_code: 'D22',
+      required_fields: ['hib2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 3',
+      hdc_code: 'D23',
+      required_fields: ['hib3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+
     // ── IPV (เช็ค 2 เข็ม) ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV เข็ม 1', hdc_code: 'I11', required_fields: ['ipv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2, born_on_or_after: POLIO_REGIMEN_CUT_OFF_ },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV เข็ม 2', hdc_code: 'I12', required_fields: ['ipv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4, born_on_or_after: POLIO_REGIMEN_CUT_OFF_ },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV 4 เดือน (สูตรเดิม)', hdc_code: 'I12/D32/D42/D52', required_fields: ['ipv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4, born_before: POLIO_REGIMEN_CUT_OFF_, note: oldPolioRegimenIpvNote_('2570') },
-    
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 1',
+      hdc_code: 'I11',
+      required_fields: ['ipv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+      born_on_or_after: POLIO_REGIMEN_CUT_OFF_,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 2',
+      hdc_code: 'I12',
+      required_fields: ['ipv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+      born_on_or_after: POLIO_REGIMEN_CUT_OFF_,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV 4 เดือน (สูตรเดิม)',
+      hdc_code: 'I12/D32/D42/D52',
+      required_fields: ['ipv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+      born_before: POLIO_REGIMEN_CUT_OFF_,
+      note: oldPolioRegimenIpvNote_('2570'),
+    },
+
     // ── OPV (เช็ค 4 เข็ม) ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'OPV', display_name: 'โปลิโอ เข็ม 1 (สูตรเดิม)', hdc_code: '', required_fields: ['opv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2, born_before: POLIO_REGIMEN_CUT_OFF_, note: oldPolioRegimenNote_('2570') },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'OPV', display_name: 'โปลิโอ เข็ม 2 (สูตรเดิม)', hdc_code: '', required_fields: ['opv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4, born_before: POLIO_REGIMEN_CUT_OFF_, note: oldPolioRegimenNote_('2570') },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'OPV', display_name: 'OPV เข็ม 3', hdc_code: '083', required_fields: ['opv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'OPV', display_name: 'OPV เข็ม 4', hdc_code: '084', required_fields: ['opv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'โปลิโอ เข็ม 1 (สูตรเดิม)',
+      hdc_code: '',
+      required_fields: ['opv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+      born_before: POLIO_REGIMEN_CUT_OFF_,
+      note: oldPolioRegimenNote_('2570'),
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'โปลิโอ เข็ม 2 (สูตรเดิม)',
+      hdc_code: '',
+      required_fields: ['opv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+      born_before: POLIO_REGIMEN_CUT_OFF_,
+      note: oldPolioRegimenNote_('2570'),
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 3',
+      hdc_code: '083',
+      required_fields: ['opv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 4',
+      hdc_code: '084',
+      required_fields: ['opv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+
     // ── MMR (เช็ค 2 เข็ม) ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'MMR', display_name: 'MMR เข็ม 1', hdc_code: '061', required_fields: ['mmr1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 9 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'MMR', display_name: 'MMR เข็ม 2', hdc_code: '073', required_fields: ['mmr2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    
-// ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'Rota', display_name: 'Rota เข็ม 1', hdc_code: 'R11/R21', required_fields: ['rv21_date'], branch_alt_fields: ['rv31_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '3yr', view_type: 2, vaccine_group: 'Rota', display_name: 'Rota (ครบถ้วนตามเกณฑ์)', hdc_code: 'R12/R23', required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 6 },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 1',
+      hdc_code: '061',
+      required_fields: ['mmr1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 9,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 2',
+      hdc_code: '073',
+      required_fields: ['mmr2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+
+    // ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'Rota',
+      display_name: 'Rota เข็ม 1',
+      hdc_code: 'R11/R21',
+      required_fields: ['rv21_date'],
+      branch_alt_fields: ['rv31_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'Rota',
+      display_name: 'Rota (ครบถ้วนตามเกณฑ์)',
+      hdc_code: 'R12/R23',
+      required_fields: ['rv21_date', 'rv22_date'],
+      branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
     // ── JE / LAJE (ALL: ครบชุด LAJE 2 เข็ม — ไม่อ้าง je3_date, Issue #127) ──
-    { age_group: '3yr', view_type: 2, vaccine_group: 'JE', display_name: 'LAJE 2 เข็ม', hdc_code: 'J11/J12', required_fields: ['j11_date', 'j12_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 30 },
+    {
+      age_group: '3yr',
+      view_type: 2,
+      vaccine_group: 'JE',
+      display_name: 'LAJE 2 เข็ม',
+      hdc_code: 'J11/J12',
+      required_fields: ['j11_date', 'j12_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 30,
+    },
 
     // ── 5yr — View 1 ──
-    { age_group: '5yr', view_type: 1, vaccine_group: 'DTP', display_name: 'DTP เข็ม 5', hdc_code: '035', required_fields: ['dtp5_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 48},
-    { age_group: '5yr', view_type: 1, vaccine_group: 'OPV', display_name: 'OPV เข็ม 5', hdc_code: '085', required_fields: ['opv5_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 48 },
+    {
+      age_group: '5yr',
+      view_type: 1,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 5',
+      hdc_code: '035',
+      required_fields: ['dtp5_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 48,
+    },
+    {
+      age_group: '5yr',
+      view_type: 1,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 5',
+      hdc_code: '085',
+      required_fields: ['opv5_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 48,
+    },
 
     // ── 5yr — View 2 ──
     // ── BCG ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'BCG', display_name: 'BCG 1 เข็ม', hdc_code: '010', required_fields: ['bcg_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'BCG',
+      display_name: 'BCG 1 เข็ม',
+      hdc_code: '010',
+      required_fields: ['bcg_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
 
     // ── HBV (เรียงตามอายุ แต่สลับฟิลด์ตามโครงสร้าง HOSxP) ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 1 (0 เดือน)', hdc_code: '041', required_fields: ['hbv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 0 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 2 (2 เดือน)', hdc_code: '042', required_fields: ['hbv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 3 (4 เดือน)', hdc_code: '092/D22/D52', required_fields: ['hbv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'HBV', display_name: 'HBV เข็ม 4 (6 เดือน)', hdc_code: '043/093/D23/D53', required_fields: ['hbv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 1 (0 เดือน)',
+      hdc_code: '041',
+      required_fields: ['hbv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 0,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 2 (2 เดือน)',
+      hdc_code: '042',
+      required_fields: ['hbv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 3 (4 เดือน)',
+      hdc_code: '092/D22/D52',
+      required_fields: ['hbv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'HBV',
+      display_name: 'HBV เข็ม 4 (6 เดือน)',
+      hdc_code: '043/093/D23/D53',
+      required_fields: ['hbv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
     // ── DTP (เช็ค 5 เข็ม: 2, 4, 6, 18 เดือน, 4 ปี) ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 1', hdc_code: '031', required_fields: ['dtp1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 2', hdc_code: '032', required_fields: ['dtp2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 3', hdc_code: '033', required_fields: ['dtp3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 4', hdc_code: '034', required_fields: ['dtp4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'DTP', display_name: 'DTP เข็ม 5', hdc_code: '035', required_fields: ['dtp5_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 48 },
-    
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 1',
+      hdc_code: '031',
+      required_fields: ['dtp1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 2',
+      hdc_code: '032',
+      required_fields: ['dtp2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 3',
+      hdc_code: '033',
+      required_fields: ['dtp3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 4',
+      hdc_code: '034',
+      required_fields: ['dtp4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 5',
+      hdc_code: '035',
+      required_fields: ['dtp5_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 48,
+    },
+
     // ── Hib (เช็ค 3 เข็ม) ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 1', hdc_code: 'D21', required_fields: ['hib1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 2', hdc_code: 'D22', required_fields: ['hib2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'Hib', display_name: 'Hib เข็ม 3', hdc_code: 'D23', required_fields: ['hib3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 1',
+      hdc_code: 'D21',
+      required_fields: ['hib1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 2',
+      hdc_code: 'D22',
+      required_fields: ['hib2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 3',
+      hdc_code: 'D23',
+      required_fields: ['hib3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+
     // ── IPV (เช็ค 2 เข็ม) ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV เข็ม 1', hdc_code: 'I11', required_fields: ['ipv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2, born_on_or_after: POLIO_REGIMEN_CUT_OFF_ },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV เข็ม 2', hdc_code: 'I12', required_fields: ['ipv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4, born_on_or_after: POLIO_REGIMEN_CUT_OFF_ },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'IPV', display_name: 'IPV 4 เดือน (สูตรเดิม)', hdc_code: 'I12/D32/D42/D52', required_fields: ['ipv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4, born_before: POLIO_REGIMEN_CUT_OFF_, note: oldPolioRegimenIpvNote_('2572') },
-    
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 1',
+      hdc_code: 'I11',
+      required_fields: ['ipv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+      born_on_or_after: POLIO_REGIMEN_CUT_OFF_,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV เข็ม 2',
+      hdc_code: 'I12',
+      required_fields: ['ipv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+      born_on_or_after: POLIO_REGIMEN_CUT_OFF_,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'IPV',
+      display_name: 'IPV 4 เดือน (สูตรเดิม)',
+      hdc_code: 'I12/D32/D42/D52',
+      required_fields: ['ipv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+      born_before: POLIO_REGIMEN_CUT_OFF_,
+      note: oldPolioRegimenIpvNote_('2572'),
+    },
+
     // ── OPV (เช็ค 5 เข็ม: 2, 4, 6, 18 เดือน, 4 ปี) ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'OPV', display_name: 'โปลิโอ เข็ม 1 (สูตรเดิม)', hdc_code: '', required_fields: ['opv1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 2, born_before: POLIO_REGIMEN_CUT_OFF_, note: oldPolioRegimenNote_('2572') },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'OPV', display_name: 'โปลิโอ เข็ม 2 (สูตรเดิม)', hdc_code: '', required_fields: ['opv2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 4, born_before: POLIO_REGIMEN_CUT_OFF_, note: oldPolioRegimenNote_('2572') },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'OPV', display_name: 'OPV เข็ม 3', hdc_code: '083', required_fields: ['opv3_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 6 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'OPV', display_name: 'OPV เข็ม 4', hdc_code: '084', required_fields: ['opv4_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'OPV', display_name: 'OPV เข็ม 5', hdc_code: '085', required_fields: ['opv5_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 48 },
-    
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'โปลิโอ เข็ม 1 (สูตรเดิม)',
+      hdc_code: '',
+      required_fields: ['opv1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 2,
+      born_before: POLIO_REGIMEN_CUT_OFF_,
+      note: oldPolioRegimenNote_('2572'),
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'โปลิโอ เข็ม 2 (สูตรเดิม)',
+      hdc_code: '',
+      required_fields: ['opv2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 4,
+      born_before: POLIO_REGIMEN_CUT_OFF_,
+      note: oldPolioRegimenNote_('2572'),
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 3',
+      hdc_code: '083',
+      required_fields: ['opv3_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 4',
+      hdc_code: '084',
+      required_fields: ['opv4_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'OPV',
+      display_name: 'OPV เข็ม 5',
+      hdc_code: '085',
+      required_fields: ['opv5_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 48,
+    },
+
     // ── MMR (เช็ค 2 เข็ม) ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'MMR', display_name: 'MMR เข็ม 1', hdc_code: '061', required_fields: ['mmr1_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 9 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'MMR', display_name: 'MMR เข็ม 2', hdc_code: '073', required_fields: ['mmr2_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 18 },
-    
-// ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'Rota', display_name: 'Rota เข็ม 1', hdc_code: 'R11/R21', required_fields: ['rv21_date'], branch_alt_fields: ['rv31_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 2 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'Rota', display_name: 'Rota (ครบถ้วนตามเกณฑ์)', hdc_code: 'R12/R23', required_fields: ['rv21_date', 'rv22_date'], branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 6 },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 1',
+      hdc_code: '061',
+      required_fields: ['mmr1_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 9,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'MMR',
+      display_name: 'MMR เข็ม 2',
+      hdc_code: '073',
+      required_fields: ['mmr2_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 18,
+    },
+
+    // ── Rota (BRANCH: ได้ครบชุดชนิด 2 เข็ม หรือชุด 3 เข็ม ชนิดใดชนิดหนึ่งถือว่าผ่าน) ──
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'Rota',
+      display_name: 'Rota เข็ม 1',
+      hdc_code: 'R11/R21',
+      required_fields: ['rv21_date'],
+      branch_alt_fields: ['rv31_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 2,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'Rota',
+      display_name: 'Rota (ครบถ้วนตามเกณฑ์)',
+      hdc_code: 'R12/R23',
+      required_fields: ['rv21_date', 'rv22_date'],
+      branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 6,
+    },
 
     // ── JE / LAJE (แยกรายเข็ม Single Responsibility สำหรับเด็ก 5 ปี) ──
     // ── JE / LAJE (1 ปี BRANCH: ได้ชนิดใดชนิดหนึ่งถือว่าผ่าน; เข็ม 2 LAJE-only — ไม่อ้าง je3_date, Issue #127) ──
-    { age_group: '5yr', view_type: 2, vaccine_group: 'JE', display_name: 'LAJE/JE 1 ปี', hdc_code: 'J11/051', required_fields: ['j11_date'], branch_alt_fields: ['je1_date', 'je2_date'], logic_type: 'BRANCH', is_required_for_v2: true, target_age_months: 12 },
-    { age_group: '5yr', view_type: 2, vaccine_group: 'JE', display_name: 'LAJE เข็ม 2', hdc_code: 'J12', required_fields: ['j12_date'], logic_type: 'ALL', is_required_for_v2: true, target_age_months: 30 },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'JE',
+      display_name: 'LAJE/JE 1 ปี',
+      hdc_code: 'J11/051',
+      required_fields: ['j11_date'],
+      branch_alt_fields: ['je1_date', 'je2_date'],
+      logic_type: 'BRANCH',
+      is_required_for_v2: true,
+      target_age_months: 12,
+    },
+    {
+      age_group: '5yr',
+      view_type: 2,
+      vaccine_group: 'JE',
+      display_name: 'LAJE เข็ม 2',
+      hdc_code: 'J12',
+      required_fields: ['j12_date'],
+      logic_type: 'ALL',
+      is_required_for_v2: true,
+      target_age_months: 30,
+    },
   ];
 
   const now = new Date();
   // เติม date_checks เป็นค่าจริงทุก rule ตั้งแต่ seed — ไม่ต้องพึ่งการอนุมานฝั่ง frontend
   // (แหล่งที่มา: TARGET_AGE_MONTHS_BY_FIELD ผ่าน buildSeedDateChecks_)
-  const seeded = rules.map(r => r.date_checks === undefined
-    ? { ...r, date_checks: buildSeedDateChecks_(r, rules.filter(x => x.age_group === r.age_group)) }
-    : r);
+  const seeded = rules.map((r) =>
+    r.date_checks === undefined
+      ? {
+          ...r,
+          date_checks: buildSeedDateChecks_(
+            r,
+            rules.filter((x) => x.age_group === r.age_group),
+          ),
+        }
+      : r,
+  );
 
-  const rows = seeded.map(r => {
+  const rows = seeded.map((r) => {
     // Issue #104: the age written in the seed rule wins; compute only when it is absent
-    const targetAge = r.target_age_months !== undefined ? r.target_age_months : computeTargetAgeMonths(r);
+    const targetAge =
+      r.target_age_months !== undefined ? r.target_age_months : computeTargetAgeMonths(r);
     // Issue #26 (Decision E): every seeded rule starts a NEW logical lineage — its
     // metric_key is its own freshly generated rule_id. Independently seeded/reset years
     // never recover continuity (safe split preferred over a false merge).
     const newRuleId = Utilities.getUuid();
-    return headers.map(header => {
+    return headers.map((header) => {
       switch (header) {
-        case 'rule_id': return newRuleId;
-        case 'metric_key': return newRuleId;
-        case 'fiscal_year': return fiscalYear;
-        case 'age_group': return r.age_group;
-        case 'view_type': return r.view_type;
-        case 'vaccine_group': return r.vaccine_group || '';
-        case 'display_name': return r.display_name || '';
-        case 'hdc_code': return r.hdc_code || '';
-        case 'required_fields': return JSON.stringify(r.required_fields || []);
-        case 'logic_type': return r.logic_type;
-        case 'branch_alt_fields': return JSON.stringify(r.branch_alt_fields || []);
-        case 'is_required_for_v2': return r.is_required_for_v2 !== false;
-        case 'is_active': return r.is_active !== false;
-        case 'target_age_months': return targetAge !== null ? targetAge : '';
-        case 'date_checks': return r.date_checks === undefined ? '' : JSON.stringify(r.date_checks);
-        case 'note': return r.note || '';
-        case 'born_on_or_after': return r.born_on_or_after || '';
-        case 'born_before': return r.born_before || '';
-        case 'updated_at': return now;
-        case 'updated_by': return adminEmail || 'system';
-        default: return '';
+        case 'rule_id':
+          return newRuleId;
+        case 'metric_key':
+          return newRuleId;
+        case 'fiscal_year':
+          return fiscalYear;
+        case 'age_group':
+          return r.age_group;
+        case 'view_type':
+          return r.view_type;
+        case 'vaccine_group':
+          return r.vaccine_group || '';
+        case 'display_name':
+          return r.display_name || '';
+        case 'hdc_code':
+          return r.hdc_code || '';
+        case 'required_fields':
+          return JSON.stringify(r.required_fields || []);
+        case 'logic_type':
+          return r.logic_type;
+        case 'branch_alt_fields':
+          return JSON.stringify(r.branch_alt_fields || []);
+        case 'is_required_for_v2':
+          return r.is_required_for_v2 !== false;
+        case 'is_active':
+          return r.is_active !== false;
+        case 'target_age_months':
+          return targetAge !== null ? targetAge : '';
+        case 'date_checks':
+          return r.date_checks === undefined ? '' : JSON.stringify(r.date_checks);
+        case 'note':
+          return r.note || '';
+        case 'born_on_or_after':
+          return r.born_on_or_after || '';
+        case 'born_before':
+          return r.born_before || '';
+        case 'updated_at':
+          return now;
+        case 'updated_by':
+          return adminEmail || 'system';
+        default:
+          return '';
       }
     });
   });
@@ -1178,18 +2653,28 @@ function seedVaccineRulesLocked_(fiscalYear, adminEmail, force) {
   // รวมกับแถว seed ในครั้งเดียว (ยังจัด '@' ให้คอลัมน์ hdc_code ทั้งคอลัมน์เช่นเดิม)
   const commit = commitRulesRectangle_(sheet, headers, [...keptRows, ...rows], data.length - 1);
   if (!commit.verified) {
-    logAction('SYSTEM', adminEmail || 'system', 'seed_vaccine_rules',
-      `Commit ${commit.commitState} for fiscal_year=${fiscalYear} — no success claimed`);
+    logAction(
+      'SYSTEM',
+      adminEmail || 'system',
+      'seed_vaccine_rules',
+      `Commit ${commit.commitState} for fiscal_year=${fiscalYear} — no success claimed`,
+    );
     return {
-      success: false, status: commit.commitState,
-      error: commit.commitState === 'commit_failure'
-        ? 'vaccine_rules seed commit failed before any value write.'
-        : 'vaccine_rules seed commit could not be verified; the sheet may be partially applied — inspect before retrying.'
+      success: false,
+      status: commit.commitState,
+      error:
+        commit.commitState === 'commit_failure'
+          ? 'vaccine_rules seed commit failed before any value write.'
+          : 'vaccine_rules seed commit could not be verified; the sheet may be partially applied — inspect before retrying.',
     };
   }
 
-  logAction('SYSTEM', adminEmail || 'system', 'seed_vaccine_rules',
-    `Seeded ${rows.length} vaccine rules for fiscal_year=${fiscalYear}`);
+  logAction(
+    'SYSTEM',
+    adminEmail || 'system',
+    'seed_vaccine_rules',
+    `Seeded ${rows.length} vaccine rules for fiscal_year=${fiscalYear}`,
+  );
 
   return { success: true, seeded: rows.length, fiscalYear };
 }
@@ -1229,7 +2714,7 @@ function migrateVaccineMetricKeysLocked_(adminEmail) {
 
   // ── Prevalidation ทั้งหมดก่อน mutation แรก — ผิดข้อใดข้อหนึ่ง = fail closed โดยไม่เขียนอะไรเลย
   for (const required of METRIC_KEY_MIGRATION_REQUIRED_HEADERS_) {
-    const occurrences = headers.filter(header => header === required).length;
+    const occurrences = headers.filter((header) => header === required).length;
     if (occurrences === 0) {
       return { success: false, error: `vaccine_rules is missing required header "${required}"` };
     }
@@ -1237,7 +2722,7 @@ function migrateVaccineMetricKeysLocked_(adminEmail) {
       return { success: false, error: `vaccine_rules has duplicate required header "${required}"` };
     }
   }
-  if (headers.filter(header => header === 'metric_key').length > 1) {
+  if (headers.filter((header) => header === 'metric_key').length > 1) {
     return { success: false, error: 'vaccine_rules has duplicate metric_key header' };
   }
 
@@ -1252,7 +2737,7 @@ function migrateVaccineMetricKeysLocked_(adminEmail) {
   // แถว rule = แถวที่มีข้อมูลอย่างน้อยหนึ่งเซลล์ (แถว padding ว่างทั้งแถวไม่นับ)
   const ruleRows = [];
   for (let i = 1; i < data.length; i++) {
-    if (data[i].some(cell => cell !== '' && cell !== null && cell !== undefined)) {
+    if (data[i].some((cell) => cell !== '' && cell !== null && cell !== undefined)) {
       ruleRows.push(i);
     }
   }
@@ -1263,11 +2748,17 @@ function migrateVaccineMetricKeysLocked_(adminEmail) {
   for (const i of ruleRows) {
     const ruleId = data[i][idCol];
     if (ruleId === '' || ruleId === null || ruleId === undefined) {
-      return { success: false, error: `vaccine_rules row ${i + 1} is non-empty but has no rule_id` };
+      return {
+        success: false,
+        error: `vaccine_rules row ${i + 1} is non-empty but has no rule_id`,
+      };
     }
     const id = String(ruleId);
     if (seenRuleIds.has(id)) {
-      return { success: false, error: `duplicate rule_id "${id}" at rows ${seenRuleIds.get(id) + 1} and ${i + 1}` };
+      return {
+        success: false,
+        error: `duplicate rule_id "${id}" at rows ${seenRuleIds.get(id) + 1} and ${i + 1}`,
+      };
     }
     seenRuleIds.set(id, i);
     ruleIdByRow.set(i, id);
@@ -1280,7 +2771,10 @@ function migrateVaccineMetricKeysLocked_(adminEmail) {
   for (const i of ruleRows) {
     const stored = keyCol !== -1 ? data[i][keyCol] : undefined;
     if (stored !== '' && stored !== null && stored !== undefined && typeof stored !== 'string') {
-      return { success: false, error: `vaccine_rules row ${i + 1} has a non-string metric_key value` };
+      return {
+        success: false,
+        error: `vaccine_rules row ${i + 1} has a non-string metric_key value`,
+      };
     }
     const resolved = establishedMetricKey_(stored) || ruleIdByRow.get(i);
     resolvedKeyByRow.set(i, resolved);
@@ -1293,7 +2787,7 @@ function migrateVaccineMetricKeysLocked_(adminEmail) {
     if (owner !== undefined) {
       return {
         success: false,
-        error: `metric_key collision in fiscal_year=${String(data[i][fyCol])}, age_group=${String(data[i][ageCol])}, view_type=${String(Number(data[i][viewCol]))}: rows ${owner + 1} and ${i + 1} both resolve to "${resolved}"`
+        error: `metric_key collision in fiscal_year=${String(data[i][fyCol])}, age_group=${String(data[i][ageCol])}, view_type=${String(Number(data[i][viewCol]))}: rows ${owner + 1} and ${i + 1} both resolve to "${resolved}"`,
       };
     }
     keyOwnerByScope.set(scopedKey, i);
@@ -1308,22 +2802,46 @@ function migrateVaccineMetricKeysLocked_(adminEmail) {
     else pendingWrites.push({ row: i + 1, value: resolvedKeyByRow.get(i) });
   }
 
-  const commit = commitMetricKeyMigration_(sheet, data, targetCol, appendHeader, pendingWrites, resolvedKeyByRow, new Set(ruleRows));
+  const commit = commitMetricKeyMigration_(
+    sheet,
+    data,
+    targetCol,
+    appendHeader,
+    pendingWrites,
+    resolvedKeyByRow,
+    new Set(ruleRows),
+  );
   if (!commit.verified) {
-    logAction('SYSTEM', adminEmail, 'migrate_vaccine_metric_keys',
-      `Commit ${commit.commitState} — no success claimed`);
+    logAction(
+      'SYSTEM',
+      adminEmail,
+      'migrate_vaccine_metric_keys',
+      `Commit ${commit.commitState} — no success claimed`,
+    );
     return {
-      success: false, status: commit.commitState,
-      error: commit.commitState === 'commit_failure'
-        ? 'metric_key migration failed before any value write.'
-        : 'metric_key migration could not be verified; the sheet may be partially applied — inspect before retrying.'
+      success: false,
+      status: commit.commitState,
+      error:
+        commit.commitState === 'commit_failure'
+          ? 'metric_key migration failed before any value write.'
+          : 'metric_key migration could not be verified; the sheet may be partially applied — inspect before retrying.',
     };
   }
 
   const created = appendHeader ? 1 : 0;
-  logAction('SYSTEM', adminEmail, 'migrate_vaccine_metric_keys',
-    `metric_key migration: column_created=${created}, initialized=${pendingWrites.length}, preserved=${preserved}, total=${ruleRows.length}`);
-  return { success: true, created, initialized: pendingWrites.length, preserved, total: ruleRows.length };
+  logAction(
+    'SYSTEM',
+    adminEmail,
+    'migrate_vaccine_metric_keys',
+    `metric_key migration: column_created=${created}, initialized=${pendingWrites.length}, preserved=${preserved}, total=${ruleRows.length}`,
+  );
+  return {
+    success: true,
+    created,
+    initialized: pendingWrites.length,
+    preserved,
+    total: ruleRows.length,
+  };
 }
 
 /**
@@ -1334,7 +2852,15 @@ function migrateVaccineMetricKeysLocked_(adminEmail) {
  * snapshot ก่อนเขียนได้ทุกประการ — การเปลี่ยนแปลงใดนอกเหนือนั้นคือ commit_uncertain
  * format-throw ก่อน setValues แรก = commit_failure; throw หลังเริ่มเขียน = commit_uncertain
  */
-function commitMetricKeyMigration_(sheet, snapshot, targetColIndex, appendHeader, pendingWrites, resolvedKeyByRow, ruleRowSet) {
+function commitMetricKeyMigration_(
+  sheet,
+  snapshot,
+  targetColIndex,
+  appendHeader,
+  pendingWrites,
+  resolvedKeyByRow,
+  ruleRowSet,
+) {
   let valuesWriteAttempted = false;
   try {
     if (appendHeader) {
@@ -1354,8 +2880,9 @@ function commitMetricKeyMigration_(sheet, snapshot, targetColIndex, appendHeader
       let groupStart = -1;
       let groupValues = [];
       const flushGroup = () => {
-        sheet.getRange(groupStart, targetColIndex + 1, groupValues.length, 1)
-          .setValues(groupValues.map(value => [value]));
+        sheet
+          .getRange(groupStart, targetColIndex + 1, groupValues.length, 1)
+          .setValues(groupValues.map((value) => [value]));
       };
       let previousRow = -2;
       for (const write of pendingWrites) {
@@ -1390,7 +2917,9 @@ function commitMetricKeyMigration_(sheet, snapshot, targetColIndex, appendHeader
       // rule row อ่านกลับต้องได้ resolved key เป๊ะ ๆ และแถวที่ไม่ใช่ rule row ต้องว่าง
       if (appendHeader) {
         if (ruleRowSet.has(i)) {
-          if (!ruleCellParity_(sanitizeSheetText(resolvedKeyByRow.get(i)), after[i][targetColIndex])) {
+          if (
+            !ruleCellParity_(sanitizeSheetText(resolvedKeyByRow.get(i)), after[i][targetColIndex])
+          ) {
             return { verified: false, commitState: 'commit_uncertain' };
           }
         } else if (after[i][targetColIndex] !== '') {
@@ -1400,6 +2929,9 @@ function commitMetricKeyMigration_(sheet, snapshot, targetColIndex, appendHeader
     }
     return { verified: true };
   } catch (e) {
-    return { verified: false, commitState: valuesWriteAttempted ? 'commit_uncertain' : 'commit_failure' };
+    return {
+      verified: false,
+      commitState: valuesWriteAttempted ? 'commit_uncertain' : 'commit_failure',
+    };
   }
 }

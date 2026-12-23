@@ -102,7 +102,9 @@ export function parseDeployArgs(argv = []) {
     if (arg.startsWith('--description=') || arg.startsWith('--message=')) {
       const value = arg.slice(arg.indexOf('=') + 1);
       if (value.trim().length === 0 || value.trim().startsWith('-')) {
-        throw new Error(`Option ${arg.slice(0, arg.indexOf('='))} requires a non-empty deployment description that does not start with "-".`);
+        throw new Error(
+          `Option ${arg.slice(0, arg.indexOf('='))} requires a non-empty deployment description that does not start with "-".`,
+        );
       }
       if (message !== null) {
         throw new Error('Deployment description was provided more than once.');
@@ -113,7 +115,7 @@ export function parseDeployArgs(argv = []) {
 
     if (arg.startsWith('-')) {
       throw new Error(
-        `Unknown or unsupported option "${arg}". Bypass flags are strictly prohibited by the fail-closed GAS deployment policy.`
+        `Unknown or unsupported option "${arg}". Bypass flags are strictly prohibited by the fail-closed GAS deployment policy.`,
       );
     }
 
@@ -146,7 +148,7 @@ function parseShellAssignmentValue(rawValue, key, lineNumber) {
     const inner = trimmed.slice(1, -1);
     if (inner.includes('"') || /[$`\\]/.test(inner)) {
       throw new Error(
-        `Unsafe shell expansion or escape syntax in ${key} on line ${lineNumber}. Use a literal value.`
+        `Unsafe shell expansion or escape syntax in ${key} on line ${lineNumber}. Use a literal value.`,
       );
     }
     return inner;
@@ -173,7 +175,7 @@ function parseShellAssignmentValue(rawValue, key, lineNumber) {
 export function parseDeployConfigFile(configPath) {
   if (!existsSync(configPath)) {
     throw new Error(
-      `Missing ${configPath}. Copy backend/deploy.config.example to backend/deploy.config.sh and set DEPLOYMENT_ID and LAST_DEPLOYED_COMMIT.`
+      `Missing ${configPath}. Copy backend/deploy.config.example to backend/deploy.config.sh and set DEPLOYMENT_ID and LAST_DEPLOYED_COMMIT.`,
     );
   }
 
@@ -190,7 +192,7 @@ export function parseDeployConfigFile(configPath) {
     const match = /^(?:export\s+)?([A-Z_][A-Z0-9_]*)=(.*)$/.exec(trimmed);
     if (!match) {
       throw new Error(
-        `Invalid syntax in ${configPath} on line ${index + 1}. Only KEY=VALUE assignments are allowed.`
+        `Invalid syntax in ${configPath} on line ${index + 1}. Only KEY=VALUE assignments are allowed.`,
       );
     }
 
@@ -204,7 +206,7 @@ export function parseDeployConfigFile(configPath) {
 
   if (!DEPLOYMENT_ID_RE.test(values.DEPLOYMENT_ID)) {
     throw new Error(
-      `DEPLOYMENT_ID in ${configPath} does not look like a GAS deployment ID (expected AKfyc...).`
+      `DEPLOYMENT_ID in ${configPath} does not look like a GAS deployment ID (expected AKfyc...).`,
     );
   }
 
@@ -227,7 +229,11 @@ function defaultRunGit(args, { cwd, env }) {
   };
 }
 
-export function assertCleanWorkingTree({ repoRoot = REPO_ROOT, env = process.env, runGit = defaultRunGit }) {
+export function assertCleanWorkingTree({
+  repoRoot = REPO_ROOT,
+  env = process.env,
+  runGit = defaultRunGit,
+}) {
   const inside = runGit(['rev-parse', '--is-inside-work-tree'], { cwd: repoRoot, env });
   if (inside.status !== 0 || inside.stdout.trim() !== 'true') {
     throw new Error('Git repository check failed: not inside a valid Git working tree.');
@@ -244,7 +250,9 @@ export function assertCleanWorkingTree({ repoRoot = REPO_ROOT, env = process.env
     env,
   });
   if (status.status !== 0) {
-    throw new Error(`Git status check failed: ${status.stderr.trim() || `exit code ${status.status}`}`);
+    throw new Error(
+      `Git status check failed: ${status.stderr.trim() || `exit code ${status.status}`}`,
+    );
   }
 
   const dirtyLines = status.stdout
@@ -256,7 +264,7 @@ export function assertCleanWorkingTree({ repoRoot = REPO_ROOT, env = process.env
       `Git working tree is dirty (${dirtyLines.length} uncommitted or untracked entry/entries). Commit or clean changes before deploying:\n${dirtyLines
         .slice(0, 10)
         .map((line) => `  ${line}`)
-        .join('\n')}`
+        .join('\n')}`,
     );
   }
 
@@ -274,7 +282,8 @@ export function assertClaspJson(backendDir) {
     parsed = JSON.parse(readFileSync(claspPath, 'utf8'));
   } catch (error) {
     throw new Error(
-      `GAS upload manifest check failed: invalid JSON in ${claspPath}: ${error instanceof Error ? error.message : String(error)}`
+      `GAS upload manifest check failed: invalid JSON in ${claspPath}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 
@@ -284,13 +293,13 @@ export function assertClaspJson(backendDir) {
 
   if (typeof parsed.scriptId !== 'string' || !SCRIPT_ID_RE.test(parsed.scriptId.trim())) {
     throw new Error(
-      `GAS upload manifest check failed: invalid or missing scriptId in ${claspPath}.`
+      `GAS upload manifest check failed: invalid or missing scriptId in ${claspPath}.`,
     );
   }
 
   if (typeof parsed.rootDir !== 'string' || parsed.rootDir.trim().length === 0) {
     throw new Error(
-      `GAS upload manifest check failed: rootDir must be set to "src" in ${claspPath}.`
+      `GAS upload manifest check failed: rootDir must be set to "src" in ${claspPath}.`,
     );
   }
 
@@ -298,7 +307,7 @@ export function assertClaspJson(backendDir) {
   const resolvedRootDir = path.resolve(backendDir, parsed.rootDir.trim());
   if (resolvedRootDir !== expectedSrcDir) {
     throw new Error(
-      `GAS upload manifest check failed: rootDir "${parsed.rootDir}" in ${claspPath} must resolve strictly to backend/src (runtime source only).`
+      `GAS upload manifest check failed: rootDir "${parsed.rootDir}" in ${claspPath} must resolve strictly to backend/src (runtime source only).`,
     );
   }
 
@@ -316,7 +325,8 @@ export function assertAppsscriptManifest(srcDir) {
     manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   } catch (error) {
     throw new Error(
-      `GAS upload manifest check failed: invalid JSON in appsscript.json: ${error instanceof Error ? error.message : String(error)}`
+      `GAS upload manifest check failed: invalid JSON in appsscript.json: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 
@@ -325,12 +335,14 @@ export function assertAppsscriptManifest(srcDir) {
   }
 
   if (typeof manifest.timeZone !== 'string' || manifest.timeZone.trim().length === 0) {
-    throw new Error('GAS upload manifest check failed: appsscript.json must define a non-empty timeZone.');
+    throw new Error(
+      'GAS upload manifest check failed: appsscript.json must define a non-empty timeZone.',
+    );
   }
 
   if (manifest.runtimeVersion !== 'V8') {
     throw new Error(
-      `GAS upload manifest check failed: appsscript.json runtimeVersion must be "V8" (got ${JSON.stringify(manifest.runtimeVersion)}).`
+      `GAS upload manifest check failed: appsscript.json runtimeVersion must be "V8" (got ${JSON.stringify(manifest.runtimeVersion)}).`,
     );
   }
 
@@ -339,7 +351,7 @@ export function assertAppsscriptManifest(srcDir) {
     !['STACKDRIVER', 'NONE'].includes(manifest.exceptionLogging)
   ) {
     throw new Error(
-      'GAS upload manifest check failed: appsscript.json must define a valid exceptionLogging value.'
+      'GAS upload manifest check failed: appsscript.json must define a valid exceptionLogging value.',
     );
   }
 
@@ -352,7 +364,7 @@ export function assertAppsscriptManifest(srcDir) {
     manifest.webapp.executeAs.trim().length === 0
   ) {
     throw new Error(
-      'GAS upload manifest check failed: appsscript.json must define webapp.access and webapp.executeAs.'
+      'GAS upload manifest check failed: appsscript.json must define webapp.access and webapp.executeAs.',
     );
   }
 
@@ -360,11 +372,11 @@ export function assertAppsscriptManifest(srcDir) {
     !Array.isArray(manifest.oauthScopes) ||
     manifest.oauthScopes.length === 0 ||
     !manifest.oauthScopes.every(
-      (scope) => typeof scope === 'string' && scope.startsWith('https://')
+      (scope) => typeof scope === 'string' && scope.startsWith('https://'),
     )
   ) {
     throw new Error(
-      'GAS upload manifest check failed: appsscript.json must define a non-empty oauthScopes array of https:// scopes.'
+      'GAS upload manifest check failed: appsscript.json must define a non-empty oauthScopes array of https:// scopes.',
     );
   }
 
@@ -386,15 +398,22 @@ export function assertClaspIgnoreFile(backendDir) {
   const missing = REQUIRED_CLASPIGNORE_PATTERNS.filter((pattern) => !patternSet.has(pattern));
   if (missing.length > 0) {
     throw new Error(
-      `GAS upload manifest check failed: backend/.claspignore is missing required defensive exclusions: ${missing.join(', ')}.`
+      `GAS upload manifest check failed: backend/.claspignore is missing required defensive exclusions: ${missing.join(', ')}.`,
     );
   }
 
-  const dangerousPatterns = ['src/', 'src/**', '*.js', '**/*.js', 'appsscript.json', '**/appsscript.json'];
+  const dangerousPatterns = [
+    'src/',
+    'src/**',
+    '*.js',
+    '**/*.js',
+    'appsscript.json',
+    '**/appsscript.json',
+  ];
   const accidentallyIgnored = dangerousPatterns.filter((pattern) => patternSet.has(pattern));
   if (accidentallyIgnored.length > 0) {
     throw new Error(
-      `GAS upload manifest check failed: backend/.claspignore must not ignore runtime source patterns: ${accidentallyIgnored.join(', ')}.`
+      `GAS upload manifest check failed: backend/.claspignore must not ignore runtime source patterns: ${accidentallyIgnored.join(', ')}.`,
     );
   }
 
@@ -417,7 +436,9 @@ function isRuntimeSourceRelPath(relPosixPath) {
 
 export function scanEligibleRuntimeFiles(srcDir) {
   if (!existsSync(srcDir)) {
-    throw new Error(`GAS upload manifest check failed: runtime directory ${srcDir} does not exist.`);
+    throw new Error(
+      `GAS upload manifest check failed: runtime directory ${srcDir} does not exist.`,
+    );
   }
 
   const eligibleFiles = [];
@@ -431,7 +452,7 @@ export function scanEligibleRuntimeFiles(srcDir) {
 
       if (entry.isSymbolicLink()) {
         throw new Error(
-          `GAS upload manifest check failed: symlink "${relPosix}" is not allowed inside backend/src.`
+          `GAS upload manifest check failed: symlink "${relPosix}" is not allowed inside backend/src.`,
         );
       }
 
@@ -463,19 +484,23 @@ export function scanEligibleRuntimeFiles(srcDir) {
   if (forbiddenFiles.length > 0) {
     forbiddenFiles.sort();
     throw new Error(
-      `GAS upload manifest check failed: forbidden or non-runtime file(s) eligible for upload inside backend/src: ${forbiddenFiles.join(', ')}.`
+      `GAS upload manifest check failed: forbidden or non-runtime file(s) eligible for upload inside backend/src: ${forbiddenFiles.join(', ')}.`,
     );
   }
 
   eligibleFiles.sort();
 
   if (!eligibleFiles.includes('appsscript.json')) {
-    throw new Error('GAS upload manifest check failed: appsscript.json is missing from backend/src.');
+    throw new Error(
+      'GAS upload manifest check failed: appsscript.json is missing from backend/src.',
+    );
   }
 
   const codeFiles = eligibleFiles.filter((file) => /\.(js|gs)$/i.test(file));
   if (codeFiles.length === 0) {
-    throw new Error('GAS upload manifest check failed: no GAS runtime source files found in backend/src.');
+    throw new Error(
+      'GAS upload manifest check failed: no GAS runtime source files found in backend/src.',
+    );
   }
 
   return eligibleFiles;
@@ -500,7 +525,7 @@ export function assertGasUploadManifest({
     });
     if (tracked.status !== 0) {
       throw new Error(
-        `GAS upload manifest check failed: could not inspect tracked backend/src files at ${headCommit}.`
+        `GAS upload manifest check failed: could not inspect tracked backend/src files at ${headCommit}.`,
       );
     }
     const trackedRelSet = new Set(
@@ -508,12 +533,12 @@ export function assertGasUploadManifest({
         .split(/\r?\n/)
         .map((line) => line.trim())
         .filter((line) => line.startsWith('backend/src/'))
-        .map((line) => line.slice('backend/src/'.length))
+        .map((line) => line.slice('backend/src/'.length)),
     );
     const untrackedEligible = eligibleFiles.filter((file) => !trackedRelSet.has(file));
     if (untrackedEligible.length > 0) {
       throw new Error(
-        `GAS upload manifest check failed: uncommitted/untracked file(s) eligible for upload inside backend/src: ${untrackedEligible.join(', ')}.`
+        `GAS upload manifest check failed: uncommitted/untracked file(s) eligible for upload inside backend/src: ${untrackedEligible.join(', ')}.`,
       );
     }
   }
@@ -533,7 +558,7 @@ export function assertLastDeployedBaseline({
 
   if (configCommitRaw.length > 0 && !FULL_SHA_RE.test(configCommitRaw)) {
     throw new Error(
-      `Last Deployed Baseline check failed: LAST_DEPLOYED_COMMIT (${JSON.stringify(configCommitRaw)}) is malformed. Provide a full 40-character lowercase Git commit SHA.`
+      `Last Deployed Baseline check failed: LAST_DEPLOYED_COMMIT (${JSON.stringify(configCommitRaw)}) is malformed. Provide a full 40-character lowercase Git commit SHA.`,
     );
   }
 
@@ -548,20 +573,20 @@ export function assertLastDeployedBaseline({
     tagCommit = resolvedTag.stdout.trim();
     if (resolvedTag.status !== 0 || !FULL_SHA_RE.test(tagCommit)) {
       throw new Error(
-        `Last Deployed Baseline check failed: Git tag "${GAS_DEPLOYED_TAG}" does not resolve to a valid commit SHA.`
+        `Last Deployed Baseline check failed: Git tag "${GAS_DEPLOYED_TAG}" does not resolve to a valid commit SHA.`,
       );
     }
   }
 
   if (!configCommitRaw && !tagCommit) {
     throw new Error(
-      `Last Deployed Baseline check failed: baseline evidence is missing. Verify production GAS code against Git history and record LAST_DEPLOYED_COMMIT in backend/deploy.config.sh or create Git tag "${GAS_DEPLOYED_TAG}".`
+      `Last Deployed Baseline check failed: baseline evidence is missing. Verify production GAS code against Git history and record LAST_DEPLOYED_COMMIT in backend/deploy.config.sh or create Git tag "${GAS_DEPLOYED_TAG}".`,
     );
   }
 
   if (configCommitRaw && tagCommit && configCommitRaw !== tagCommit) {
     throw new Error(
-      `Last Deployed Baseline check failed: conflict between LAST_DEPLOYED_COMMIT (${configCommitRaw}) and Git tag "${GAS_DEPLOYED_TAG}" (${tagCommit}).`
+      `Last Deployed Baseline check failed: conflict between LAST_DEPLOYED_COMMIT (${configCommitRaw}) and Git tag "${GAS_DEPLOYED_TAG}" (${tagCommit}).`,
     );
   }
 
@@ -576,7 +601,7 @@ export function assertLastDeployedBaseline({
   const objectType = runGit(['cat-file', '-t', baselineCommit], { cwd: repoRoot, env });
   if (objectType.status !== 0 || objectType.stdout.trim() !== 'commit') {
     throw new Error(
-      `Last Deployed Baseline check failed: commit ${baselineCommit} does not exist as a Git commit in this repository.`
+      `Last Deployed Baseline check failed: commit ${baselineCommit} does not exist as a Git commit in this repository.`,
     );
   }
 
@@ -586,7 +611,7 @@ export function assertLastDeployedBaseline({
   });
   if (verifiedCommit.status !== 0 || verifiedCommit.stdout.trim() !== baselineCommit) {
     throw new Error(
-      `Last Deployed Baseline check failed: commit ${baselineCommit} is unverifiable in Git.`
+      `Last Deployed Baseline check failed: commit ${baselineCommit} is unverifiable in Git.`,
     );
   }
 
@@ -596,17 +621,17 @@ export function assertLastDeployedBaseline({
   });
   if (ancestor.status !== 0) {
     throw new Error(
-      `Last Deployed Baseline check failed: baseline commit ${baselineCommit} is not an ancestor of HEAD (${headCommit}).`
+      `Last Deployed Baseline check failed: baseline commit ${baselineCommit} is not an ancestor of HEAD (${headCommit}).`,
     );
   }
 
   const baselineManifest = runGit(
     ['rev-parse', '--verify', `${baselineCommit}:backend/src/appsscript.json`],
-    { cwd: repoRoot, env }
+    { cwd: repoRoot, env },
   );
   if (baselineManifest.status !== 0) {
     throw new Error(
-      `Last Deployed Baseline check failed: baseline commit ${baselineCommit} does not contain backend/src/appsscript.json.`
+      `Last Deployed Baseline check failed: baseline commit ${baselineCommit} does not contain backend/src/appsscript.json.`,
     );
   }
 
@@ -617,7 +642,7 @@ export function assertLastDeployedBaseline({
   if (expectedTreeRaw.length > 0) {
     if (!FULL_SHA_RE.test(expectedTreeRaw)) {
       throw new Error(
-        'Last Deployed Baseline check failed: LAST_DEPLOYED_BACKEND_TREE must be a 40-character Git tree SHA.'
+        'Last Deployed Baseline check failed: LAST_DEPLOYED_BACKEND_TREE must be a 40-character Git tree SHA.',
       );
     }
     const actualTree = runGit(['rev-parse', '--verify', `${baselineCommit}:backend/src`], {
@@ -626,7 +651,7 @@ export function assertLastDeployedBaseline({
     });
     if (actualTree.status !== 0 || actualTree.stdout.trim() !== expectedTreeRaw) {
       throw new Error(
-        `Last Deployed Baseline check failed: LAST_DEPLOYED_BACKEND_TREE (${expectedTreeRaw}) does not match ${baselineCommit}:backend/src.`
+        `Last Deployed Baseline check failed: LAST_DEPLOYED_BACKEND_TREE (${expectedTreeRaw}) does not match ${baselineCommit}:backend/src.`,
       );
     }
   }
@@ -647,7 +672,7 @@ export function assertBackendRuntimeChanges({
   });
   if (allDiff.status !== 0) {
     throw new Error(
-      `Governance-only guard failed: could not compute Git diff between ${baselineCommit} and ${headCommit}.`
+      `Governance-only guard failed: could not compute Git diff between ${baselineCommit} and ${headCommit}.`,
     );
   }
 
@@ -658,11 +683,11 @@ export function assertBackendRuntimeChanges({
 
   const backendDiff = runGit(
     ['diff', '--name-only', baselineCommit, headCommit, '--', 'backend/src'],
-    { cwd: repoRoot, env }
+    { cwd: repoRoot, env },
   );
   if (backendDiff.status !== 0) {
     throw new Error(
-      `Governance-only guard failed: could not compute backend/src diff between ${baselineCommit} and ${headCommit}.`
+      `Governance-only guard failed: could not compute backend/src diff between ${baselineCommit} and ${headCommit}.`,
     );
   }
 
@@ -683,7 +708,7 @@ export function assertBackendRuntimeChanges({
         ? ` Non-runtime changes detected (${allChangedFiles.length}): ${allChangedFiles.slice(0, 8).join(', ')}.`
         : ' HEAD matches the last deployed baseline with zero net changes.';
     throw new Error(
-      `Governance-only deployment refused: no backend runtime changes under backend/src/ since last deployed baseline ${baselineCommit}.${sample} There is no bypass flag for this guard.`
+      `Governance-only deployment refused: no backend runtime changes under backend/src/ since last deployed baseline ${baselineCommit}.${sample} There is no bypass flag for this guard.`,
     );
   }
 
@@ -693,7 +718,7 @@ export function assertBackendRuntimeChanges({
 function defaultRunVerify({ cwd, env }) {
   if (env.EPI_VERIFY_ACTIVE === '1') {
     throw new Error(
-      'Circular execution detected: default Verification Gate (pnpm verify) cannot run recursively while EPI_VERIFY_ACTIVE=1.'
+      'Circular execution detected: default Verification Gate (pnpm verify) cannot run recursively while EPI_VERIFY_ACTIVE=1.',
     );
   }
 
@@ -704,7 +729,9 @@ function defaultRunVerify({ cwd, env }) {
     stdio: 'inherit',
   });
   if (result.error) {
-    throw new Error(`Verification Gate failed to launch (${pnpmCommand} verify): ${result.error.message}`);
+    throw new Error(
+      `Verification Gate failed to launch (${pnpmCommand} verify): ${result.error.message}`,
+    );
   }
   return { status: result.status ?? 1, signal: result.signal ?? null };
 }
@@ -718,7 +745,7 @@ function defaultRunClasp(claspArgs, { cwd, env }) {
   });
   if (result.error) {
     throw new Error(
-      `Failed to launch ${npxCommand} @google/clasp ${claspArgs[0]}: ${result.error.message}`
+      `Failed to launch ${npxCommand} @google/clasp ${claspArgs[0]}: ${result.error.message}`,
     );
   }
   return { status: result.status ?? 1, signal: result.signal ?? null };
@@ -760,7 +787,9 @@ export function runGasDeploy({
   log('[gas-deploy] 2/6 Checking Git working tree is clean...');
   const { headCommit } = assertCleanWorkingTree({ repoRoot, env, runGit });
 
-  log('[gas-deploy] 3/6 Validating GAS upload manifest, rootDir, .claspignore, and backend/src files...');
+  log(
+    '[gas-deploy] 3/6 Validating GAS upload manifest, rootDir, .claspignore, and backend/src files...',
+  );
   const { eligibleFiles } = assertGasUploadManifest({ repoRoot, headCommit, env, runGit });
 
   log('[gas-deploy] 4/6 Verifying Last Deployed Baseline against Git history...');
@@ -772,7 +801,9 @@ export function runGasDeploy({
     runGit,
   });
 
-  log('[gas-deploy] 5/6 Checking for backend/src runtime changes (non-bypassable Governance-only guard)...');
+  log(
+    '[gas-deploy] 5/6 Checking for backend/src runtime changes (non-bypassable Governance-only guard)...',
+  );
   const { changedRuntimeFiles } = assertBackendRuntimeChanges({
     repoRoot,
     baselineCommit,
@@ -786,7 +817,7 @@ export function runGasDeploy({
 
   if (parsed.dryRun) {
     log(
-      `[gas-deploy] DRY RUN PASSED: all 6 checks succeeded (${changedRuntimeFiles.length} backend runtime file(s) changed since ${baselineCommit.slice(0, 12)}; ${eligibleFiles.length} file(s) eligible in backend/src).`
+      `[gas-deploy] DRY RUN PASSED: all 6 checks succeeded (${changedRuntimeFiles.length} backend runtime file(s) changed since ${baselineCommit.slice(0, 12)}; ${eligibleFiles.length} file(s) eligible in backend/src).`,
     );
     log('[gas-deploy] DRY RUN: skipped remote-mutating commands (clasp push, clasp deploy).');
     return {
@@ -806,7 +837,7 @@ export function runGasDeploy({
   const pushResult = runClasp(['push', '-f'], { cwd: backendDir, env });
   if (!pushResult || pushResult.status !== 0) {
     throw new Error(
-      `clasp push failed (exit code ${pushResult?.status ?? 'unknown'}). Aborting before clasp deploy.`
+      `clasp push failed (exit code ${pushResult?.status ?? 'unknown'}). Aborting before clasp deploy.`,
     );
   }
 
@@ -821,7 +852,7 @@ export function runGasDeploy({
 
   log(`[gas-deploy] Deployment complete for commit ${headCommit}.`);
   log(
-    `[gas-deploy] Next step: record new baseline with LAST_DEPLOYED_COMMIT="${headCommit}" in backend/deploy.config.sh (or: git tag -f ${GAS_DEPLOYED_TAG} ${headCommit}).`
+    `[gas-deploy] Next step: record new baseline with LAST_DEPLOYED_COMMIT="${headCommit}" in backend/deploy.config.sh (or: git tag -f ${GAS_DEPLOYED_TAG} ${headCommit}).`,
   );
 
   return {
@@ -837,16 +868,13 @@ export function runGasDeploy({
   };
 }
 
-const isDirectRun =
-  process.argv[1] && path.resolve(process.argv[1]) === __filename;
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 if (isDirectRun) {
   try {
     runGasDeploy({ argv: process.argv.slice(2) });
   } catch (error) {
-    console.error(
-      `[gas-deploy] FAILED: ${error instanceof Error ? error.message : String(error)}`
-    );
+    console.error(`[gas-deploy] FAILED: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
 }

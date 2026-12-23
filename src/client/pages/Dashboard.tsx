@@ -18,7 +18,13 @@ import { AgeGroupExpandedView } from '../shared/components/AgeGroupExpandedView'
 import { isRenderableGroupSummary } from '../shared/utils/dashboardLogic';
 import type { LegacyCompatibleGroupSummary } from '../shared/utils/dashboardLogic';
 import { formatDateTimeStr, getCurrentFiscalYear } from '../shared/utils/dateUtils';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../shared/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../shared/components/ui/select';
 
 // ──────────────────────────────────────────────
 // AgeGroupSection Component
@@ -34,7 +40,7 @@ const AgeGroupSection = memo(function AgeGroupSection({
   quarter,
   isLoading,
   path,
-  signedIn
+  signedIn,
 }: {
   age: string;
   ageGroup: string;
@@ -67,7 +73,8 @@ const AgeGroupSection = memo(function AgeGroupSection({
       <section className="bg-white rounded-2xl p-6 border border-zinc-200 mb-6">
         <h2 className="text-xl font-bold text-zinc-900">ภาพรวมเด็กอายุครบ {age}</h2>
         <p className="mt-3 text-sm text-zinc-500">
-          ยังไม่มีข้อมูลสรุปปีงบประมาณ {fiscalYear}{quarter === 'all' ? '' : ` ไตรมาส ${quarter}`}
+          ยังไม่มีข้อมูลสรุปปีงบประมาณ {fiscalYear}
+          {quarter === 'all' ? '' : ` ไตรมาส ${quarter}`}
         </p>
       </section>
     );
@@ -82,13 +89,18 @@ const AgeGroupSection = memo(function AgeGroupSection({
         <div>
           <h2 className="text-xl font-bold text-zinc-900">ภาพรวมเด็กอายุครบ {age}</h2>
           <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 mt-1">
-            <p className="text-sm text-zinc-500">เด็กกลุ่มเป้าหมาย: <strong className="text-zinc-800">{summary.total.toLocaleString()}</strong> คน</p>
+            <p className="text-sm text-zinc-500">
+              เด็กกลุ่มเป้าหมาย:{' '}
+              <strong className="text-zinc-800">{summary.total.toLocaleString()}</strong> คน
+            </p>
             {updatedAt && (
-              <p className="text-xs text-zinc-400 bg-zinc-100 px-2 py-0.5 rounded-full w-fit">อัปเดตล่าสุด: {formatDateTimeStr(updatedAt)}</p>
+              <p className="text-xs text-zinc-400 bg-zinc-100 px-2 py-0.5 rounded-full w-fit">
+                อัปเดตล่าสุด: {formatDateTimeStr(updatedAt)}
+              </p>
             )}
           </div>
         </div>
-        <button 
+        <button
           onClick={() => navigate(path)}
           className="text-sm font-medium text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-full transition-colors flex items-center gap-1"
         >
@@ -108,18 +120,47 @@ const AgeGroupSection = memo(function AgeGroupSection({
               </div>
               <p className="text-xs text-zinc-500 mt-1">ความครอบคลุมของวัคซีนแต่ละเข็ม</p>
             </div>
-            <span className={`inline-flex items-center px-2 py-1 rounded text-[10px] font-bold tracking-wide uppercase ${summary.view1TotalDoses === 0 || targetView1 === undefined ? 'bg-zinc-100 text-zinc-600' : v1TargetMet ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-              {summary.view1TotalDoses === 0 ? 'ยังประเมินไม่ได้' : targetView1 === undefined ? 'ยังไม่กำหนดเป้า' : v1TargetMet ? 'ถึงเป้าหมาย' : 'ต่ำกว่าเป้าหมาย'}
+            <span
+              className={`inline-flex items-center px-2 py-1 rounded text-[10px] font-bold tracking-wide uppercase ${summary.view1TotalDoses === 0 || targetView1 === undefined ? 'bg-zinc-100 text-zinc-600' : v1TargetMet ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+            >
+              {summary.view1TotalDoses === 0
+                ? 'ยังประเมินไม่ได้'
+                : targetView1 === undefined
+                  ? 'ยังไม่กำหนดเป้า'
+                  : v1TargetMet
+                    ? 'ถึงเป้าหมาย'
+                    : 'ต่ำกว่าเป้าหมาย'}
             </span>
           </div>
 
           <div className="mt-4 flex items-end justify-between">
             <div>
-              <p className="text-3xl font-bold text-zinc-900 tracking-tight">{summary.view1TotalDoses === 0 ? '—' : summary.view1Coverage.toFixed(2)}<span className="text-xl text-zinc-400 font-medium ml-0.5">%</span></p>
+              <p className="text-3xl font-bold text-zinc-900 tracking-tight">
+                {summary.view1TotalDoses === 0 ? '—' : summary.view1Coverage.toFixed(2)}
+                <span className="text-xl text-zinc-400 font-medium ml-0.5">%</span>
+              </p>
               <p className="text-sm text-zinc-500 mt-1">
-                ผ่านเกณฑ์ <strong className="text-zinc-800">{summary.view1PassedDoses.toLocaleString()}</strong> จาก <strong className="text-zinc-800">{summary.view1TotalDoses.toLocaleString()}</strong> รายการประเมินรายเข็ม
-                {!!summary.view1UnknownDoses && <span className="block">ข้อมูลไม่เพียงพอ {summary.view1UnknownDoses.toLocaleString()} รายการ (ไม่นำมาคำนวณร้อยละ)</span>}
-                {!!summary.view1ReviewDoses && <span className="block">ตรวจสอบประวัติ {summary.view1ReviewDoses.toLocaleString()} รายการ (วันที่ผิดปกติ ไม่นำมาคำนวณร้อยละ)</span>}
+                ผ่านเกณฑ์{' '}
+                <strong className="text-zinc-800">
+                  {summary.view1PassedDoses.toLocaleString()}
+                </strong>{' '}
+                จาก{' '}
+                <strong className="text-zinc-800">
+                  {summary.view1TotalDoses.toLocaleString()}
+                </strong>{' '}
+                รายการประเมินรายเข็ม
+                {!!summary.view1UnknownDoses && (
+                  <span className="block">
+                    ข้อมูลไม่เพียงพอ {summary.view1UnknownDoses.toLocaleString()} รายการ
+                    (ไม่นำมาคำนวณร้อยละ)
+                  </span>
+                )}
+                {!!summary.view1ReviewDoses && (
+                  <span className="block">
+                    ตรวจสอบประวัติ {summary.view1ReviewDoses.toLocaleString()} รายการ (วันที่ผิดปกติ
+                    ไม่นำมาคำนวณร้อยละ)
+                  </span>
+                )}
               </p>
             </div>
             <div className="text-right">
@@ -128,10 +169,16 @@ const AgeGroupSection = memo(function AgeGroupSection({
               )}
             </div>
           </div>
-          
+
           <div className="w-full bg-zinc-200 h-1.5 rounded-full mt-4 overflow-hidden relative">
-            <div className={`absolute h-full rounded-full transition-all duration-500 ${v1TargetMet ? 'bg-green-500' : 'bg-blue-500'}`} style={{ width: `${summary.view1Coverage}%` }} />
-            <div className="absolute h-full w-0.5 bg-zinc-400 top-0" style={{ left: `${targetView1}%` }} />
+            <div
+              className={`absolute h-full rounded-full transition-all duration-500 ${v1TargetMet ? 'bg-green-500' : 'bg-blue-500'}`}
+              style={{ width: `${summary.view1Coverage}%` }}
+            />
+            <div
+              className="absolute h-full w-0.5 bg-zinc-400 top-0"
+              style={{ left: `${targetView1}%` }}
+            />
           </div>
         </div>
 
@@ -146,8 +193,16 @@ const AgeGroupSection = memo(function AgeGroupSection({
               </div>
               <p className="text-xs text-zinc-500 mt-1">เด็กที่ผ่านเกณฑ์วัคซีนครบชุด</p>
             </div>
-            <span className={`inline-flex items-center px-2 py-1 rounded text-[10px] font-bold tracking-wide uppercase ${summary.view2ApplicableTotal === 0 || targetView2 === undefined ? 'bg-zinc-100 text-zinc-600' : v2TargetMet ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-              {summary.view2ApplicableTotal === 0 ? 'ยังประเมินไม่ได้' : targetView2 === undefined ? 'ยังไม่กำหนดเป้า' : v2TargetMet ? 'ถึงเป้าหมาย' : 'ต่ำกว่าเป้าหมาย'}
+            <span
+              className={`inline-flex items-center px-2 py-1 rounded text-[10px] font-bold tracking-wide uppercase ${summary.view2ApplicableTotal === 0 || targetView2 === undefined ? 'bg-zinc-100 text-zinc-600' : v2TargetMet ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+            >
+              {summary.view2ApplicableTotal === 0
+                ? 'ยังประเมินไม่ได้'
+                : targetView2 === undefined
+                  ? 'ยังไม่กำหนดเป้า'
+                  : v2TargetMet
+                    ? 'ถึงเป้าหมาย'
+                    : 'ต่ำกว่าเป้าหมาย'}
             </span>
           </div>
 
@@ -156,16 +211,48 @@ const AgeGroupSection = memo(function AgeGroupSection({
               {/* Issue #79: a zero applicable denominator means the cohort is not evaluable yet —
                   show the em dash like View 1, never a measured-looking 0.00% (docs/features.md §3.5/§3.7).
                   Legacy snapshots without view2ApplicableTotal keep showing their stored number. */}
-              <p className="text-3xl font-bold text-zinc-900 tracking-tight">{summary.view2ApplicableTotal === 0 ? '—' : summary.view2Coverage.toFixed(2)}<span className="text-xl text-zinc-400 font-medium ml-0.5">%</span></p>
+              <p className="text-3xl font-bold text-zinc-900 tracking-tight">
+                {summary.view2ApplicableTotal === 0 ? '—' : summary.view2Coverage.toFixed(2)}
+                <span className="text-xl text-zinc-400 font-medium ml-0.5">%</span>
+              </p>
               <p className="text-sm text-zinc-500 mt-1">
                 {/* Issue #89: แสดงตัวหารข้างร้อยละเสมอ — "ผ่าน X/Y คน" + จำนวนที่ประเมินไม่ได้แยกไว้
                     สรุปรุ่นเก่าที่ไม่มี view2ApplicableTotal ยังแสดงเลขที่เก็บไว้เดิม */}
-                ผ่านเกณฑ์ <strong className="text-zinc-800">{summary.view2Passed.toLocaleString()}{typeof summary.view2ApplicableTotal === 'number' ? `/${summary.view2ApplicableTotal.toLocaleString()}` : ''}</strong> คน
+                ผ่านเกณฑ์{' '}
+                <strong className="text-zinc-800">
+                  {summary.view2Passed.toLocaleString()}
+                  {typeof summary.view2ApplicableTotal === 'number'
+                    ? `/${summary.view2ApplicableTotal.toLocaleString()}`
+                    : ''}
+                </strong>{' '}
+                คน
                 <span className="mx-1.5 text-zinc-300">·</span>
-                ยังไม่ผ่านเกณฑ์ <strong className="text-zinc-800">{typeof summary.view2ApplicableTotal === 'number' ? (summary.view2ApplicableTotal - summary.view2Passed).toLocaleString() : '—'}</strong> คน
-                {!!summary.view2NotEvaluableCount && <span className="block">ข้อมูลไม่ครบ <strong className="text-zinc-800">{summary.view2NotEvaluableCount.toLocaleString()}</strong> คน (ประเมินไม่ได้ จึงไม่นำมาคำนวณร้อยละ)</span>}
+                ยังไม่ผ่านเกณฑ์{' '}
+                <strong className="text-zinc-800">
+                  {typeof summary.view2ApplicableTotal === 'number'
+                    ? (summary.view2ApplicableTotal - summary.view2Passed).toLocaleString()
+                    : '—'}
+                </strong>{' '}
+                คน
+                {!!summary.view2NotEvaluableCount && (
+                  <span className="block">
+                    ข้อมูลไม่ครบ{' '}
+                    <strong className="text-zinc-800">
+                      {summary.view2NotEvaluableCount.toLocaleString()}
+                    </strong>{' '}
+                    คน (ประเมินไม่ได้ จึงไม่นำมาคำนวณร้อยละ)
+                  </span>
+                )}
                 {/* Issue #102: คำเตือนวันที่เป็นงานตรวจข้อมูลต้นทาง ไม่ใช่ยังไม่ผ่านเกณฑ์ — สรุปรุ่นก่อน #102 ไม่มีฟิลด์นี้ */}
-                {!!summary.view2ReviewCount && <span className="block">ตรวจสอบประวัติ <strong className="text-zinc-800">{summary.view2ReviewCount.toLocaleString()}</strong> คน (วันที่ผิดปกติ ไม่นำมาคำนวณร้อยละ)</span>}
+                {!!summary.view2ReviewCount && (
+                  <span className="block">
+                    ตรวจสอบประวัติ{' '}
+                    <strong className="text-zinc-800">
+                      {summary.view2ReviewCount.toLocaleString()}
+                    </strong>{' '}
+                    คน (วันที่ผิดปกติ ไม่นำมาคำนวณร้อยละ)
+                  </span>
+                )}
               </p>
             </div>
             <div className="text-right">
@@ -176,28 +263,47 @@ const AgeGroupSection = memo(function AgeGroupSection({
           </div>
 
           <div className="w-full bg-zinc-200 h-1.5 rounded-full mt-4 overflow-hidden relative">
-            <div className={`absolute h-full rounded-full transition-all duration-500 ${v2TargetMet ? 'bg-green-500' : 'bg-emerald-500'}`} style={{ width: `${summary.view2Coverage}%` }} />
-            <div className="absolute h-full w-0.5 bg-zinc-400 top-0" style={{ left: `${targetView2}%` }} />
+            <div
+              className={`absolute h-full rounded-full transition-all duration-500 ${v2TargetMet ? 'bg-green-500' : 'bg-emerald-500'}`}
+              style={{ width: `${summary.view2Coverage}%` }}
+            />
+            <div
+              className="absolute h-full w-0.5 bg-zinc-400 top-0"
+              style={{ left: `${targetView2}%` }}
+            />
           </div>
         </div>
       </div>
 
       {/* ── Expanded Area Toggle ── */}
       <div className="mt-4 flex justify-center">
-        <button 
+        <button
           onClick={() => setIsExpanded(!isExpanded)}
           className="text-xs font-medium text-zinc-500 hover:text-zinc-800 flex items-center gap-1 transition-colors px-4 py-2 rounded-full hover:bg-zinc-100"
         >
           {isExpanded ? (
-            <>ซ่อนรายละเอียด <ChevronUpIcon className="w-4 h-4" /></>
+            <>
+              ซ่อนรายละเอียด <ChevronUpIcon className="w-4 h-4" />
+            </>
           ) : (
-            <>ดูรายละเอียดการประเมิน <ChevronDownIcon className="w-4 h-4" /></>
+            <>
+              ดูรายละเอียดการประเมิน <ChevronDownIcon className="w-4 h-4" />
+            </>
           )}
         </button>
       </div>
 
       {isExpanded && (
-        <AgeGroupExpandedView summary={summary} targetView1={targetView1} targetView2={targetView2} fiscalYear={fiscalYear} quarter={quarter} ageGroup={ageGroup} updatedAt={updatedAt} signedIn={signedIn} />
+        <AgeGroupExpandedView
+          summary={summary}
+          targetView1={targetView1}
+          targetView2={targetView2}
+          fiscalYear={fiscalYear}
+          quarter={quarter}
+          ageGroup={ageGroup}
+          updatedAt={updatedAt}
+          signedIn={signedIn}
+        />
       )}
     </section>
   );
@@ -213,8 +319,9 @@ export function Dashboard() {
   // Always offer the current FY, including when its first summary has not yet
   // been saved. Add past/future years only when annual snapshots exist.
   // Preserve a manually chosen FY if background discovery later changes.
-  const availableYears = [...new Set([currentYear, fiscalYear, ...getComparisonFiscalYears(tables)])]
-    .sort((a, b) => b - a);
+  const availableYears = [
+    ...new Set([currentYear, fiscalYear, ...getComparisonFiscalYears(tables)]),
+  ].sort((a, b) => b - a);
 
   const { getTarget } = useTargetSettings();
   const [quarter, setQuarter] = useState<number | 'all'>('all');
@@ -225,8 +332,11 @@ export function Dashboard() {
 
   // The clock-based current FY is selectable immediately, independently of
   // the historical-year discovery query. No missing summary is fabricated as 0.
-  const { data: summaries, isLoading: summariesLoading, error: summariesError } =
-    useDashboardSummaries(fiscalYear, quarter);
+  const {
+    data: summaries,
+    isLoading: summariesLoading,
+    error: summariesError,
+  } = useDashboardSummaries(fiscalYear, quarter);
 
   const targetQuarter = quarter === 'all' ? 4 : quarter;
   const targetView1 = getTarget(targetQuarter, 1, undefined, fiscalYear);
@@ -236,7 +346,9 @@ export function Dashboard() {
     // Backend owns canonical annual precedence (_all over legacy, Issue #22).
     // Issue #80: a parseable-but-fieldless summaryData row is NOT renderable —
     // treat it as no summary instead of crashing on `view2Coverage.toFixed`.
-    const found = summaries.find(s => s.targetTable === table && isRenderableGroupSummary(s.summaryData));
+    const found = summaries.find(
+      (s) => s.targetTable === table && isRenderableGroupSummary(s.summaryData),
+    );
     return found
       ? { data: found.summaryData as LegacyCompatibleGroupSummary, updatedAt: found.updated_at }
       : { data: null, updatedAt: null };
@@ -259,35 +371,51 @@ export function Dashboard() {
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label htmlFor="dashboard-fiscal-year" className="text-[14px] text-zinc-500 font-medium whitespace-nowrap">
+            <label
+              htmlFor="dashboard-fiscal-year"
+              className="text-[14px] text-zinc-500 font-medium whitespace-nowrap"
+            >
               ปีงบประมาณ:
             </label>
             <Select
               value={fiscalYear?.toString()}
               disabled={yearsLoading || !!yearsError}
-              onValueChange={value => {
+              onValueChange={(value) => {
                 setFiscalYear(Number(value));
                 setQuarter('all');
               }}
             >
-              <SelectTrigger id="dashboard-fiscal-year" aria-label="ปีงบประมาณ" className="w-[135px] bg-white h-[34px] text-[14px]">
+              <SelectTrigger
+                id="dashboard-fiscal-year"
+                aria-label="ปีงบประมาณ"
+                className="w-[135px] bg-white h-[34px] text-[14px]"
+              >
                 <SelectValue placeholder="เลือกปี" />
               </SelectTrigger>
               <SelectContent>
-                {availableYears.map(year => (
-                  <SelectItem key={year} value={String(year)}>{year}</SelectItem>
+                {availableYears.map((year) => (
+                  <SelectItem key={year} value={String(year)}>
+                    {year}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
 
-            <label htmlFor="dashboard-quarter" className="text-[14px] text-zinc-500 font-medium whitespace-nowrap">
+            <label
+              htmlFor="dashboard-quarter"
+              className="text-[14px] text-zinc-500 font-medium whitespace-nowrap"
+            >
               ไตรมาส:
             </label>
             <Select
               value={quarter.toString()}
-              onValueChange={val => setQuarter(val === 'all' ? 'all' : Number(val))}
+              onValueChange={(val) => setQuarter(val === 'all' ? 'all' : Number(val))}
             >
-              <SelectTrigger id="dashboard-quarter" aria-label="ไตรมาส" className="w-[200px] bg-white h-[34px] text-[14px]">
+              <SelectTrigger
+                id="dashboard-quarter"
+                aria-label="ไตรมาส"
+                className="w-[200px] bg-white h-[34px] text-[14px]"
+              >
                 <SelectValue placeholder="เลือกไตรมาส" />
               </SelectTrigger>
               <SelectContent>
@@ -302,7 +430,9 @@ export function Dashboard() {
         </div>
 
         {yearsLoading && (
-          <p role="status" className="text-sm text-zinc-500">กำลังโหลดปีงบประมาณย้อนหลัง...</p>
+          <p role="status" className="text-sm text-zinc-500">
+            กำลังโหลดปีงบประมาณย้อนหลัง...
+          </p>
         )}
         {yearsError && (
           <p role="alert" className="text-sm text-red-700">

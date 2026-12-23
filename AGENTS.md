@@ -13,7 +13,7 @@ EPI Coverage is a district-level childhood immunization coverage and follow-up s
 - **Single-Line Claude Adapter (`CLAUDE.md`):** Root `CLAUDE.md` must remain strictly a single-line cross-platform import (`@AGENTS.md`).
 - **Explicit `setup-matt-pocock-skills` Override Rule:** Whenever `setup-matt-pocock-skills` or any agent-instruction update runs, it **must edit only `AGENTS.md` and must never edit or overwrite `CLAUDE.md`**.
 - **Layer 3 (Read-on-Demand Playbook):** Task-proportional workflows, frontend design tiers, release boundaries, and acceptance verification live in [docs/agent-workflow.md](docs/agent-workflow.md). Read it on demand rather than duplicating it here.
-- **Zero-Bundled Skills & Artifact Hygiene:** Rely on host-level Global Skills; keep the repository free of bundled repository skills (`.agents/skills/`), `.claude/skills/` symlinks, `skills-lock.json`, project-level hooks, and duplicate `PRODUCT.md`. Keep `.impeccable/` ignored in Git and Oxlint and never commit `.impeccable/` runtime artifacts without explicit project approval.
+- **Zero-Bundled Skills & Artifact Hygiene:** Rely on host-level Global Skills; keep the repository free of bundled repository skills (`.agents/skills/`), `.claude/skills/` symlinks, `skills-lock.json`, project-level hooks, and duplicate `PRODUCT.md`. Keep `.impeccable/` ignored in Git, ESLint and Prettier and never commit `.impeccable/` runtime artifacts without explicit project approval.
 
 ---
 
@@ -21,16 +21,16 @@ EPI Coverage is a district-level childhood immunization coverage and follow-up s
 
 Do not duplicate canonical information between documents. When sources appear to conflict, stop and identify the conflict rather than silently choosing one.
 
-| Topic | Canonical Document | Notes |
-| --- | --- | --- |
-| Project agent rules & hard guardrails | `AGENTS.md` | Layer 2 SSOT (`CLAUDE.md` imports `@AGENTS.md`) |
-| Execution workflow & UI overlay | `docs/agent-workflow.md` | Layer 3 read-on-demand playbook |
-| Domain vocabulary | `CONTEXT.md` | Sole Domain Vocabulary SSOT — **do not rename to `GLOSSARY.md`** and **do not create `PRODUCT.md`** |
-| Business behavior & vaccine rules | `docs/features.md` | Vaccine evaluation, age groups, coverage views, business rules, field mappings |
-| Data contract & Google Sheets schema | `docs/schema.md` | Sheets structure, column names, field types, identifiers, storage constraints |
-| Technical architecture & security | `docs/spec.md` | Frontend/backend architecture, integration boundaries, auth, deployment constraints |
-| UI & design system | `DESIGN.md` | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
-| Architectural decisions | `docs/adr/` | `ADR-0001`–`ADR-0016` (see `docs/adr/README.md`); never silently override an Accepted ADR |
+| Topic                                 | Canonical Document       | Notes                                                                                                         |
+| ------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Project agent rules & hard guardrails | `AGENTS.md`              | Layer 2 SSOT (`CLAUDE.md` imports `@AGENTS.md`)                                                               |
+| Execution workflow & UI overlay       | `docs/agent-workflow.md` | Layer 3 read-on-demand playbook                                                                               |
+| Domain vocabulary                     | `CONTEXT.md`             | Sole Domain Vocabulary SSOT — **do not rename to `GLOSSARY.md`** and **do not create `PRODUCT.md`**           |
+| Business behavior & vaccine rules     | `docs/features.md`       | Vaccine evaluation, age groups, coverage views, business rules, field mappings                                |
+| Data contract & Google Sheets schema  | `docs/schema.md`         | Sheets structure, column names, field types, identifiers, storage constraints                                 |
+| Technical architecture & security     | `docs/spec.md`           | Frontend/backend architecture, integration boundaries, auth, deployment constraints                           |
+| UI & design system                    | `DESIGN.md`              | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
+| Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0016` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
 
 ### Required Reading Before Editing
 
@@ -147,7 +147,7 @@ pnpm verify
 
 1. Node.js 26 / pnpm 12 toolchain check (`.nvmrc` and `package.json` `engines`)
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
-3. Oxlint over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored)
+3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
 5. Vitest suite for the client, shared code and configuration (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
@@ -158,7 +158,7 @@ pnpm verify
 For fast inner-loop checks while developing (or testing the orchestrator itself via `pnpm test:verify`):
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e
+pnpm typecheck && pnpm check:style && pnpm test && pnpm build && pnpm test:e2e
 pnpm test:gas
 ```
 

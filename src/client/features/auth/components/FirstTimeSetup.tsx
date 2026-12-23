@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { fetchApi } from '../../../shared/lib/api';
+import { errorMessage } from '../../../shared/utils/errorMessage';
 import { clearRegistrationToken, heldRegistrationToken } from '../registrationToken';
 
 import { useAuth } from '../../../shared/contexts/AuthContext';
@@ -19,11 +20,15 @@ export function FirstTimeSetup() {
   // read Facilities with, and the server reads the identity from Google with this token.
   // Read once: releasing the token after a successful registration must not send this page to sign-in.
   const [accessToken] = useState(heldRegistrationToken);
-  const facilities: RegistrationFacility[] = Array.isArray(location.state?.facilities) ? location.state.facilities : [];
+  const facilities: RegistrationFacility[] = Array.isArray(location.state?.facilities)
+    ? location.state.facilities
+    : [];
 
   const [selectedHoscode, setSelectedHoscode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(facilities.length > 0 ? '' : 'Failed to load facilities list. Please contact admin.');
+  const [error, setError] = useState(
+    facilities.length > 0 ? '' : 'Failed to load facilities list. Please contact admin.',
+  );
 
   // Redirect if already logged in and not in setup phase
   if (!authLoading && user) {
@@ -52,8 +57,8 @@ export function FirstTimeSetup() {
       } else {
         throw new Error(res.data?.error || 'Failed to create account');
       }
-    } catch (err: any) {
-      setError(err.message || 'An error occurred.');
+    } catch (err) {
+      setError(errorMessage(err, 'An error occurred.'));
     } finally {
       setIsLoading(false);
     }
@@ -63,8 +68,12 @@ export function FirstTimeSetup() {
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
       <div className="max-w-md w-full bg-white rounded-3xl p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
         <div className="mb-8 text-center">
-          <h1 className="text-2xl font-semibold text-slate-900 tracking-tight mb-2">Complete Profile</h1>
-          <p className="text-slate-500 text-[15px]">Select your facility to finish setting up your account.</p>
+          <h1 className="text-2xl font-semibold text-slate-900 tracking-tight mb-2">
+            Complete Profile
+          </h1>
+          <p className="text-slate-500 text-[15px]">
+            Select your facility to finish setting up your account.
+          </p>
         </div>
 
         {error && (
@@ -76,14 +85,14 @@ export function FirstTimeSetup() {
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-2">
             <label className="block text-sm font-medium text-slate-700">Facility (รพ.สต.)</label>
-            <select 
+            <select
               value={selectedHoscode}
               onChange={(e) => setSelectedHoscode(e.target.value)}
               className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
               disabled={isLoading}
             >
               <option value="">-- Select Facility --</option>
-              {facilities.map(f => (
+              {facilities.map((f) => (
                 <option key={f.hoscode} value={f.hoscode}>
                   [{f.hoscode}] {f.hosname}
                 </option>

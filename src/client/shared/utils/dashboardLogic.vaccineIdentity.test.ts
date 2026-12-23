@@ -66,7 +66,7 @@ function rule(overrides: Partial<VaccineRule> & { metric_key?: string }): Vaccin
 const evalV1For = (names: string[]) => (): View1Evaluation =>
   ({
     passedCount: names.length,
-    results: Object.fromEntries(names.map(n => [n, true])),
+    results: Object.fromEntries(names.map((n) => [n, true])),
     missingVaccines: [],
     pendingRuleNames: [],
     unknownRuleNames: [],
@@ -82,12 +82,25 @@ const evalV2For = (passed: string[], missing: string[]) => (): VaccineStatus =>
     pendingVaccines: [],
   }) as unknown as VaccineStatus;
 
-const record = (): EpiRecord => ({ hoscode: '06413', hosname: 'บ้านหนุน', birth: '2025-01-15' }) as unknown as EpiRecord;
+const record = (): EpiRecord =>
+  ({ hoscode: '06413', hosname: 'บ้านหนุน', birth: '2025-01-15' }) as unknown as EpiRecord;
 
 describe('#26 — summary vaccine identity persistence (RED)', () => {
   it('B1/B2: current View 1 and View 2 breakdown entries persist metric_key + snapshot vaccine_group with unchanged numerics', () => {
-    const v1Rule = rule({ rule_id: 'r-v1', view_type: 1, display_name: 'DTP เข็ม 1', vaccine_group: 'DTP', metric_key: 'v1-dtp1' });
-    const v2Rule = rule({ rule_id: 'r-v2', view_type: 2, display_name: 'BCG 1 เข็ม', vaccine_group: 'BCG', metric_key: 'v2-bcg1' });
+    const v1Rule = rule({
+      rule_id: 'r-v1',
+      view_type: 1,
+      display_name: 'DTP เข็ม 1',
+      vaccine_group: 'DTP',
+      metric_key: 'v1-dtp1',
+    });
+    const v2Rule = rule({
+      rule_id: 'r-v2',
+      view_type: 2,
+      display_name: 'BCG 1 เข็ม',
+      vaccine_group: 'BCG',
+      metric_key: 'v2-bcg1',
+    });
     const summary = calc(
       [record(), record()],
       evalV1For(['DTP เข็ม 1']),
@@ -95,8 +108,8 @@ describe('#26 — summary vaccine identity persistence (RED)', () => {
       2569,
       [v1Rule, v2Rule],
     );
-    const v1 = summary.view1Breakdown.find(e => e.name === 'DTP เข็ม 1');
-    const v2 = summary.view2Breakdown.find(e => e.name === 'BCG 1 เข็ม');
+    const v1 = summary.view1Breakdown.find((e) => e.name === 'DTP เข็ม 1');
+    const v2 = summary.view2Breakdown.find((e) => e.name === 'BCG 1 เข็ม');
     expect(v1).toBeDefined();
     expect(v1?.metric_key).toBe('v1-dtp1');
     expect(v1?.vaccine_group).toBe('DTP');
@@ -112,22 +125,40 @@ describe('#26 — summary vaccine identity persistence (RED)', () => {
   });
 
   it('B3: snapshot rule with empty metric_key persists the effective rule_id — never an empty key', () => {
-    const legacyLive = rule({ rule_id: 'legacy-live-rule', metric_key: '', display_name: 'HBV เข็ม 1', vaccine_group: 'HBV' });
+    const legacyLive = rule({
+      rule_id: 'legacy-live-rule',
+      metric_key: '',
+      display_name: 'HBV เข็ม 1',
+      vaccine_group: 'HBV',
+    });
     const summary = calc([record()], emptyV1, evalV2For(['HBV เข็ม 1'], []), 2569, [legacyLive]);
-    const entry = summary.view2Breakdown.find(e => e.name === 'HBV เข็ม 1');
+    const entry = summary.view2Breakdown.find((e) => e.name === 'HBV เข็ม 1');
     expect(entry?.metric_key).toBe('legacy-live-rule');
   });
 
   it('B4: a valid stored key is persisted exactly as-is', () => {
-    const stable = rule({ rule_id: 'r-2', metric_key: 'stable-lineage', display_name: 'MMR เข็ม 1', vaccine_group: 'MMR' });
+    const stable = rule({
+      rule_id: 'r-2',
+      metric_key: 'stable-lineage',
+      display_name: 'MMR เข็ม 1',
+      vaccine_group: 'MMR',
+    });
     const summary = calc([record()], emptyV1, evalV2For(['MMR เข็ม 1'], []), 2569, [stable]);
-    expect(summary.view2Breakdown.find(e => e.name === 'MMR เข็ม 1')?.metric_key).toBe('stable-lineage');
+    expect(summary.view2Breakdown.find((e) => e.name === 'MMR เข็ม 1')?.metric_key).toBe(
+      'stable-lineage',
+    );
   });
 
   it('B5/B6: vaccine_group and name come from the same snapshot rule set; name stays display-only metadata', () => {
-    const dtp = rule({ rule_id: 'r-3', view_type: 2, metric_key: 'dtp-1', vaccine_group: 'DTP', display_name: 'DTP เข็ม 1' });
+    const dtp = rule({
+      rule_id: 'r-3',
+      view_type: 2,
+      metric_key: 'dtp-1',
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 1',
+    });
     const summary = calc([record()], emptyV1, evalV2For(['DTP เข็ม 1'], []), 2569, [dtp]);
-    const entry = summary.view2Breakdown.find(e => e.name === 'DTP เข็ม 1');
+    const entry = summary.view2Breakdown.find((e) => e.name === 'DTP เข็ม 1');
     expect(entry?.vaccine_group).toBe('DTP'); // snapshot-time metadata, not later inference
     expect(entry?.name).toBe('DTP เข็ม 1'); // snapshot-time display text
     expect(entry?.metric_key).toBe('dtp-1'); // identity is the key, not the name
@@ -135,26 +166,40 @@ describe('#26 — summary vaccine identity persistence (RED)', () => {
 
   it('B7: the same metric_key string in View 1 and View 2 stays two separate identities in separate arrays', () => {
     const shared = 'shared-lineage';
-    const v1Rule = rule({ rule_id: 'r-v1x', view_type: 1, metric_key: shared, vaccine_group: 'DTP', display_name: 'DTP เข็ม 1' });
-    const v2Rule = rule({ rule_id: 'r-v2x', view_type: 2, metric_key: shared, vaccine_group: 'DTP', display_name: 'DTP เข็ม 1' });
-    const summary = calc(
-      [record()],
-      evalV1For(['DTP เข็ม 1']),
-      evalV2For(['DTP เข็ม 1'], []),
-      2569,
-      [v1Rule, v2Rule],
-    );
-    expect(summary.view1Breakdown.some(e => e.metric_key === shared)).toBe(true);
-    expect(summary.view2Breakdown.some(e => e.metric_key === shared)).toBe(true);
+    const v1Rule = rule({
+      rule_id: 'r-v1x',
+      view_type: 1,
+      metric_key: shared,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 1',
+    });
+    const v2Rule = rule({
+      rule_id: 'r-v2x',
+      view_type: 2,
+      metric_key: shared,
+      vaccine_group: 'DTP',
+      display_name: 'DTP เข็ม 1',
+    });
+    const summary = calc([record()], evalV1For(['DTP เข็ม 1']), evalV2For(['DTP เข็ม 1'], []), 2569, [
+      v1Rule,
+      v2Rule,
+    ]);
+    expect(summary.view1Breakdown.some((e) => e.metric_key === shared)).toBe(true);
+    expect(summary.view2Breakdown.some((e) => e.metric_key === shared)).toBe(true);
     expect(summary.view1Breakdown).not.toBe(summary.view2Breakdown);
     expect(summary.view1Breakdown.length + summary.view2Breakdown.length).toBeGreaterThanOrEqual(2);
   });
 
   it('B8: JSON round-trip retains the identity metadata', () => {
-    const v2Rule = rule({ rule_id: 'r-j', metric_key: 'json-lineage', vaccine_group: 'Hib', display_name: 'Hib เข็ม 1' });
+    const v2Rule = rule({
+      rule_id: 'r-j',
+      metric_key: 'json-lineage',
+      vaccine_group: 'Hib',
+      display_name: 'Hib เข็ม 1',
+    });
     const summary = calc([record()], emptyV1, evalV2For(['Hib เข็ม 1'], []), 2569, [v2Rule]);
     const restored = JSON.parse(JSON.stringify(summary)) as ForwardGroupSummary;
-    const entry = restored.view2Breakdown.find(e => e.name === 'Hib เข็ม 1');
+    const entry = restored.view2Breakdown.find((e) => e.name === 'Hib เข็ม 1');
     expect(entry?.metric_key).toBe('json-lineage');
     expect(entry?.vaccine_group).toBe('Hib');
     expect(entry?.name).toBe('Hib เข็ม 1');
@@ -164,9 +209,27 @@ describe('#26 — summary vaccine identity persistence (RED)', () => {
 
   it('B9: every breakdown entry written under snapshot rules carries a valid non-empty metric_key', () => {
     const rules = [
-      rule({ rule_id: 'r-a', view_type: 1, metric_key: 'k-a', display_name: 'DTP เข็ม 1', vaccine_group: 'DTP' }),
-      rule({ rule_id: 'r-b', view_type: 2, metric_key: '', display_name: 'BCG 1 เข็ม', vaccine_group: 'BCG' }),
-      rule({ rule_id: 'r-c', view_type: 2, metric_key: 'k-c', display_name: 'MMR เข็ม 1', vaccine_group: 'MMR' }),
+      rule({
+        rule_id: 'r-a',
+        view_type: 1,
+        metric_key: 'k-a',
+        display_name: 'DTP เข็ม 1',
+        vaccine_group: 'DTP',
+      }),
+      rule({
+        rule_id: 'r-b',
+        view_type: 2,
+        metric_key: '',
+        display_name: 'BCG 1 เข็ม',
+        vaccine_group: 'BCG',
+      }),
+      rule({
+        rule_id: 'r-c',
+        view_type: 2,
+        metric_key: 'k-c',
+        display_name: 'MMR เข็ม 1',
+        vaccine_group: 'MMR',
+      }),
     ];
     const summary = calc(
       [record(), record()],
@@ -181,6 +244,6 @@ describe('#26 — summary vaccine identity persistence (RED)', () => {
       expect(entry.metric_key).not.toBe('');
     }
     // The empty-key rule resolves to its own rule_id (effective forward identity).
-    expect(summary.view2Breakdown.find(e => e.name === 'BCG 1 เข็ม')?.metric_key).toBe('r-b');
+    expect(summary.view2Breakdown.find((e) => e.name === 'BCG 1 เข็ม')?.metric_key).toBe('r-b');
   });
 });

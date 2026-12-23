@@ -39,7 +39,9 @@ const signedOut = { user: null } as unknown as React.ContextType<typeof AuthCont
 
 /** Capture the rendered "ยังไม่ผ่านเกณฑ์" values, one per age-group section (JSX order: 1ปี, 2ปี, 3ปี, 5ปี). */
 const missedValuesFrom = (html: string): string[] =>
-  [...html.matchAll(/ยังไม่ผ่านเกณฑ์\s*<strong[^>]*>([^<]+)<\/strong>/g)].map(match => match[1].trim());
+  [...html.matchAll(/ยังไม่ผ่านเกณฑ์\s*<strong[^>]*>([^<]+)<\/strong>/g)].map((match) =>
+    match[1].trim(),
+  );
 
 const renderDashboardWith = (summaryData: DashboardSummaryData): string => {
   const client = new QueryClient();
@@ -76,7 +78,6 @@ const baseSummary = {
   facilityBreakdownV2: [],
 };
 
-
 describe('Dashboard Thai status labels', () => {
   it('avoids misleading PASS/FAIL when no target has been configured', () => {
     const html = renderDashboardWith({
@@ -112,7 +113,9 @@ describe('Issue #89 — Dashboard View 2 denominator display', () => {
     expect(html).toContain('ผ่านเกณฑ์ <strong class="text-zinc-800">4/8</strong> คน');
     expect(html).toContain('ยังไม่ผ่านเกณฑ์ <strong class="text-zinc-800">4</strong> คน');
     // เด็กที่ไฟล์ไม่มีคอลัมน์ครบตามกฎ V2 แจ้งแยก — ไม่หายไปในตัวเลข ไม่ถูกนับเป็นไม่ผ่าน
-    expect(html).toContain('ข้อมูลไม่ครบ <strong class="text-zinc-800">3</strong> คน (ประเมินไม่ได้ จึงไม่นำมาคำนวณร้อยละ)');
+    expect(html).toContain(
+      'ข้อมูลไม่ครบ <strong class="text-zinc-800">3</strong> คน (ประเมินไม่ได้ จึงไม่นำมาคำนวณร้อยละ)',
+    );
   });
 
   it('hides the ข้อมูลไม่ครบ line when the summary carries no unevaluable children (or predates #89)', () => {
@@ -164,15 +167,31 @@ describe('Issue #102 — Dashboard shows ตรวจสอบประวัต
   it('counts children and doses with only a date warning separately from the percentage', () => {
     const html = renderDashboardWith({
       ...baseSummary,
-      view1Coverage: 75, view1PassedDoses: 3, view1TotalDoses: 4, view1ReviewDoses: 2,
-      view2Coverage: 50, view2Passed: 1, view2ApplicableTotal: 2, view2PendingCount: 0, view2NotEvaluableCount: 0, view2ReviewCount: 1,
+      view1Coverage: 75,
+      view1PassedDoses: 3,
+      view1TotalDoses: 4,
+      view1ReviewDoses: 2,
+      view2Coverage: 50,
+      view2Passed: 1,
+      view2ApplicableTotal: 2,
+      view2PendingCount: 0,
+      view2NotEvaluableCount: 0,
+      view2ReviewCount: 1,
     });
     expect(html).toContain('ตรวจสอบประวัติ 2 รายการ (วันที่ผิดปกติ ไม่นำมาคำนวณร้อยละ)');
-    expect(html).toContain('ตรวจสอบประวัติ <strong class="text-zinc-800">1</strong> คน (วันที่ผิดปกติ ไม่นำมาคำนวณร้อยละ)');
+    expect(html).toContain(
+      'ตรวจสอบประวัติ <strong class="text-zinc-800">1</strong> คน (วันที่ผิดปกติ ไม่นำมาคำนวณร้อยละ)',
+    );
   });
 
   it('hides the ตรวจสอบประวัติ lines when there is none (or the summary predates #102)', () => {
-    const html = renderDashboardWith({ ...baseSummary, view2Coverage: 50, view2Passed: 5, view2ApplicableTotal: 10, view2PendingCount: 0 });
+    const html = renderDashboardWith({
+      ...baseSummary,
+      view2Coverage: 50,
+      view2Passed: 5,
+      view2ApplicableTotal: 10,
+      view2PendingCount: 0,
+    });
     expect(html).not.toContain('ตรวจสอบประวัติ');
   });
 });

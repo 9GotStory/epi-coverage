@@ -39,7 +39,7 @@ export interface EpiRecord {
   sex?: string | number;
   birth: Date | string;
   check_vhid?: string;
-  
+
   addr?: string | null;
   check_typearea?: string | null;
   nation?: string | null;
@@ -52,58 +52,58 @@ export interface EpiRecord {
   // Vaccines
   bcg_date?: string;
   bcg_hospcode?: string;
-  
+
   hbv1_date?: string;
   hbv2_date?: string;
   hbv3_date?: string;
   hbv4_date?: string;
-  
+
   dtp1_date?: string;
   dtp2_date?: string;
   dtp3_date?: string;
   dtp4_date?: string;
   dtp5_date?: string;
-  
+
   hib1_date?: string;
   hib2_date?: string;
   hib3_date?: string;
-  
+
   ipv1_date?: string;
   ipv2_date?: string;
-  
+
   opv1_date?: string;
   opv2_date?: string;
   opv3_date?: string;
   opv4_date?: string;
   opv5_date?: string;
-  
+
   mmr1_date?: string;
   mmr2_date?: string;
-  
+
   rv21_date?: string;
   rv22_date?: string;
   rv31_date?: string;
   rv32_date?: string;
   rv33_date?: string;
-  
+
   pcv1_date?: string | null;
   pcv2_date?: string | null;
   pcv3_date?: string | null;
   pcv4_date?: string | null;
-  
+
   je1_date?: string | null;
   je2_date?: string | null;
   je3_date?: string | null;
   j11_date?: string | null;
   j12_date?: string | null;
   result?: string | null;
-  
+
   // Tracking metadata
   batch_id?: string;
   fiscal_year?: string;
   last_seen_batch?: string;
   is_active?: boolean;
-  
+
   // AI Analysis
   ai_analysis?: string;
   ai_analyzed_at?: string;

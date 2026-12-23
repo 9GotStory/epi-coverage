@@ -3,6 +3,7 @@
 > This file is preserved at the repository root strictly as a **historical archive** of early Phase 1 planning and roadmap notes. Many entries below (including unchecked boxes, legacy `doGet` action dispatch, and `features/opendata`) have been superseded by subsequent releases and Accepted ADRs.
 >
 > For authoritative documentation and active tracking, use:
+>
 > - **Active Issues & Specs (Sole SSOT):** GitHub Issues (`9GotStory/epi-coverage`, see `docs/agents/issue-tracker.md`)
 > - **Project Rules & Workflow:** `AGENTS.md` and `docs/agent-workflow.md`
 > - **Canonical Docs:** `CONTEXT.md`, `DESIGN.md`, `docs/features.md`, `docs/schema.md`, `docs/spec.md`, `docs/adr/`
@@ -115,6 +116,7 @@
 ## Phase 4: EPI Tracking Dashboard (`features/vaccine-1yr`)
 
 ### มุมมองที่ 1: รายบุคคล / รายช่วงอายุ
+
 - `[x]` **4.1** ดึงข้อมูล `Epi_1_Year` จาก GAS API (filter by hoscode + is_active)
 - `[x]` **4.2** คำนวณ "อายุเป็นเดือน" ณ วันปัจจุบัน จาก `birth` date
 - `[x]` **4.3** Logic ตรวจสอบวัคซีนขาด ตามช่วงอายุ (ตาม `features.md` มุมมองที่ 1)
@@ -129,6 +131,7 @@
 - `[x]` **4.7** แสดง "ข้อมูลอัปเดตล่าสุด ณ วันที่..." (As of Date จาก `audit_logs`)
 
 ### มุมมองที่ 2: Fully Immunized (เด็กอายุครบ 1 ปี)
+
 - `[x]` **4.8** Logic ประเมิน Fully Immunized (ตาม `features.md` มุมมองที่ 2)
   - BCG 1 ครั้ง, HBV: `hbv1+hbv2+hbv4`, DTP: 3 ครั้ง, Hib: 3 ครั้ง
   - IPV: 2 ครั้ง, OPV: 1 ครั้ง, MMR: 1 ครั้ง, Rota: ครบถ้วน

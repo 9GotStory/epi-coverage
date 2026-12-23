@@ -12,56 +12,56 @@ function isApprovedForAccess_(status) {
  * (เพื่อทำ Role-Based Access Control)
  */
 function validateTokenAndGetRole(token) {
-  if (!token) return { valid: false, error: "No token provided" };
-  
+  if (!token) return { valid: false, error: 'No token provided' };
+
   const ss = getSpreadsheet();
   const sessionSheet = ss.getSheetByName('sessions');
   const sessionData = sessionSheet.getDataRange().getValues();
-  
+
   let userId = null;
   const now = new Date();
-  
+
   for (let i = 1; i < sessionData.length; i++) {
     const rowSessionId = sessionData[i][0]; // Session ID col (this is what frontend sends)
     const rowExpiresAt = new Date(sessionData[i][5]); // ExpiresAt col
-    
+
     if (rowSessionId === token) {
       if (isNaN(rowExpiresAt.getTime()) || now >= rowExpiresAt) {
-        return { valid: false, error: "Token expired" };
+        return { valid: false, error: 'Token expired' };
       }
       userId = sessionData[i][1]; // UserId (System ID) col
       break;
     }
   }
-  
+
   if (!userId) {
-    return { valid: false, error: "Invalid token or session not found" };
+    return { valid: false, error: 'Invalid token or session not found' };
   }
-  
+
   // Get User Role and Status
   const userSheet = ss.getSheetByName('Users');
   const userData = userSheet.getDataRange().getValues();
   const headers = userData[0];
-  
+
   const idCol = headers.indexOf('id');
   const roleCol = headers.indexOf('role');
   const statusCol = headers.indexOf('status');
-  
+
   for (let i = 1; i < userData.length; i++) {
     if (userData[i][idCol] === userId) {
       const status = userData[i][statusCol];
       if (!isApprovedForAccess_(status)) return { valid: false, error: 'Account is not approved' };
-      return { 
-        valid: true, 
-        userId: userId, 
+      return {
+        valid: true,
+        userId: userId,
         role: userData[i][roleCol],
         hoscode: String(userData[i][headers.indexOf('hoscode')] || ''),
-        email: String(userData[i][headers.indexOf('email')] || '')
+        email: String(userData[i][headers.indexOf('email')] || ''),
       };
     }
   }
-  
-  return { valid: false, error: "User not found in database" };
+
+  return { valid: false, error: 'User not found in database' };
 }
 
 /**
@@ -72,7 +72,7 @@ function getUserByGoogleId(googleId) {
   const sheet = ss.getSheetByName('Users');
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
-  
+
   for (let i = 1; i < data.length; i++) {
     const row = data[i];
     if (row[headers.indexOf('google_id')] === googleId) {
@@ -106,14 +106,15 @@ function verifiedGoogleIdentity_(accessToken) {
   const tokenInfo = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo', {
     method: 'post',
     payload: { access_token: accessToken },
-    muteHttpExceptions: true
+    muteHttpExceptions: true,
   });
   if (tokenInfo.getResponseCode() !== 200) return { error: 'Invalid Google Access Token' };
-  if (JSON.parse(tokenInfo.getContentText()).aud !== clientId) return { error: 'Invalid Google Access Token' };
+  if (JSON.parse(tokenInfo.getContentText()).aud !== clientId)
+    return { error: 'Invalid Google Access Token' };
 
   const response = UrlFetchApp.fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
     headers: { Authorization: `Bearer ${accessToken}` },
-    muteHttpExceptions: true
+    muteHttpExceptions: true,
   });
   if (response.getResponseCode() !== 200) return { error: 'Invalid Google Access Token' };
 
@@ -153,11 +154,16 @@ function loginWithGoogle(accessToken, ipAddress, userAgent) {
     const googleData = identity.googleData;
 
     const user = getUserByGoogleId(googleData.sub);
-    
+
     if (!user) {
       // User doesn't exist, return googleData to frontend so they can register. The Facility list
       // comes with it: an unregistered account has no Session to call getFacilities with.
-      return { success: true, isNewUser: true, googleData: googleData, facilities: registrationFacilities_() };
+      return {
+        success: true,
+        isNewUser: true,
+        googleData: googleData,
+        facilities: registrationFacilities_(),
+      };
     }
 
     if (user.status === 'pending') {
@@ -167,16 +173,16 @@ function loginWithGoogle(accessToken, ipAddress, userAgent) {
     if (isApprovedForAccess_(user.status)) {
       // Update last login
       updateLastLogin(user.google_id);
-      
+
       // Create session
       const sessionResult = createSession(user.id, accessToken, ipAddress, userAgent);
-      
-      return { 
-        success: true, 
-        isNewUser: false, 
-        status: 'approved', 
-        user: user, 
-        session_id: sessionResult.session_id 
+
+      return {
+        success: true,
+        isNewUser: false,
+        status: 'approved',
+        user: user,
+        session_id: sessionResult.session_id,
       };
     }
 
@@ -187,7 +193,6 @@ function loginWithGoogle(accessToken, ipAddress, userAgent) {
 
     // ค่านอกเซต Approval Status ไม่มี admin คนใดตัดสิน — จึงไม่เอ่ยชื่อสถานะใด
     return { success: false, error: 'ไม่สามารถเข้าสู่ระบบได้ เนื่องจากสถานะบัญชีไม่ถูกต้อง กรุณาติดต่อผู้ดูแลระบบ' };
-
   } catch (error) {
     console.error('loginWithGoogle error:', error);
     return { success: false, error: 'Internal server error during login' };
@@ -202,7 +207,7 @@ function getAllUsers() {
   const sheet = ss.getSheetByName('Users');
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
-  
+
   let users = [];
   for (let i = 1; i < data.length; i++) {
     users.push(arrayToObj(headers, data[i]));
@@ -227,7 +232,10 @@ function createUser(accessToken, hoscode) {
   if (identity.error) return { success: false, error: identity.error };
   const googleData = identity.googleData;
 
-  if (typeof hoscode !== 'string' || !registrationFacilities_().some(facility => facility.hoscode === hoscode)) {
+  if (
+    typeof hoscode !== 'string' ||
+    !registrationFacilities_().some((facility) => facility.hoscode === hoscode)
+  ) {
     return { success: false, error: 'Unknown facility.' };
   }
 
@@ -251,24 +259,30 @@ function createUser(accessToken, hoscode) {
       hoscode: "'" + hoscode, // Prepend apostrophe to strictly enforce string type
       role: 'user',
       status: 'pending',
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
     };
     // Issue #77: escape formula triggers (=, +, -, @) in the Google profile name/email before
     // persisting (the manual hoscode apostrophe is safe: an escaped or apostrophe-first value
     // never starts with a trigger).
-    const newRow = headers.map(header => sanitizeSheetText(values[header] === undefined ? '' : values[header]));
+    const newRow = headers.map((header) =>
+      sanitizeSheetText(values[header] === undefined ? '' : values[header]),
+    );
 
     const range = sheet.getRange(data.length + 1, 1, 1, headers.length);
-    range.setNumberFormat("@");
+    range.setNumberFormat('@');
     range.setValues([newRow]);
 
     logAction('SYSTEM', email || 'Unknown', 'create_user', `Created new user ${email}`);
 
-    return { success: true, message: "User created and pending approval." };
+    return { success: true, message: 'User created and pending approval.' };
   } finally {
     // Issue #220: Apps Script may hold the write until flush() or the end of the execution. Apply
     // it while the lock is still held, or the request waiting on the lock reads Users without it.
-    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+    try {
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+    }
   }
 }
 
@@ -313,7 +327,7 @@ function refuseUserRowChange_(headers, row, auth) {
  */
 function updateUserStatus(googleId, newStatus, newRole, auth) {
   // ช่องที่ไม่ได้ส่ง (undefined/null/'') = ไม่เปลี่ยน; ค่าที่ส่งมาต้องอยู่ในเซตตรงตัว ไม่ normalize
-  const supplied = value => value !== undefined && value !== null && value !== '';
+  const supplied = (value) => value !== undefined && value !== null && value !== '';
   if (supplied(newStatus) && !APPROVAL_STATUSES.includes(newStatus)) {
     return { error: `Invalid status. Accepted values: ${APPROVAL_STATUSES.join(', ')}.` };
   }
@@ -350,13 +364,17 @@ function updateUserStatus(googleId, newStatus, newRole, auth) {
       }
 
       if (details.length > 0) {
-        logAction(auth && auth.userId || 'SYSTEM', auth && auth.email || 'unknown',
-          'update_user_status', `Updated ${email} ${details.join(' and ')}`);
+        logAction(
+          (auth && auth.userId) || 'SYSTEM',
+          (auth && auth.email) || 'unknown',
+          'update_user_status',
+          `Updated ${email} ${details.join(' and ')}`,
+        );
       }
       return { success: true, message: `User updated successfully.` };
     }
   }
-  return { error: "User not found." };
+  return { error: 'User not found.' };
 }
 
 /**
@@ -382,16 +400,20 @@ function updateUserFacility(googleId, newHoscode, auth) {
         // Prepend apostrophe to preserve leading zeros in Excel/Sheets
         const safeHoscode = "'" + newHoscode;
         const range = sheet.getRange(i + 1, hoscodeCol + 1);
-        range.setNumberFormat("@");
+        range.setNumberFormat('@');
         range.setValue(safeHoscode);
 
-        logAction(auth && auth.userId || 'SYSTEM', auth && auth.email || 'unknown',
-          'update_user_facility', `Updated ${email} facility to ${newHoscode}`);
+        logAction(
+          (auth && auth.userId) || 'SYSTEM',
+          (auth && auth.email) || 'unknown',
+          'update_user_facility',
+          `Updated ${email} facility to ${newHoscode}`,
+        );
         return { success: true, message: `User facility updated successfully.` };
       }
     }
   }
-  return { error: "User not found." };
+  return { error: 'User not found.' };
 }
 
 /**
@@ -402,17 +424,17 @@ function updateLastLogin(googleId) {
   const sheet = ss.getSheetByName('Users');
   const data = sheet.getDataRange().getValues();
   const headers = data[0];
-  
+
   const idCol = headers.indexOf('google_id');
   const lastLoginCol = headers.indexOf('last_login');
-  
+
   for (let i = 1; i < data.length; i++) {
     if (data[i][idCol] === googleId) {
       sheet.getRange(i + 1, lastLoginCol + 1).setValue(new Date().toISOString());
       return { success: true };
     }
   }
-  return { error: "User not found." };
+  return { error: 'User not found.' };
 }
 
 /**
@@ -420,8 +442,11 @@ function updateLastLogin(googleId) {
  * (computeDigest คืน signed bytes ใน GAS — & 0xff ก่อนแปลงเป็น hex ทุก byte)
  */
 function sha256Hex_(text) {
-  const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ''));
-  return digestBytes.map(b => (b & 0xff).toString(16).padStart(2, '0')).join('');
+  const digestBytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    String(text || ''),
+  );
+  return digestBytes.map((b) => (b & 0xff).toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -442,7 +467,11 @@ function createSession(userId, token, ipAddress, userAgent) {
   const tokenDigest = sha256Hex_(token);
 
   // Issue #77: escape formula triggers (=, +, -, @) — ip/UA are client-controlled request headers.
-  sheet.appendRow([sessionId, userId, tokenDigest, ipAddress, userAgent, expiresAt, createdAt.toISOString()].map(sanitizeSheetText));
+  sheet.appendRow(
+    [sessionId, userId, tokenDigest, ipAddress, userAgent, expiresAt, createdAt.toISOString()].map(
+      sanitizeSheetText,
+    ),
+  );
 
   logAction(userId, 'SYSTEM', 'login', `User logged in from ${ipAddress}`);
 
@@ -469,7 +498,7 @@ function migrateSessionsTokenDigest() {
   const tokenCol = headers.indexOf('token');
   if (tokenCol === -1) return { success: false, error: 'sessions token column not found' };
 
-  const isSha256Hex = value => /^[0-9a-f]{64}$/.test(String(value || ''));
+  const isSha256Hex = (value) => /^[0-9a-f]{64}$/.test(String(value || ''));
   let migrated = 0;
   for (let i = 1; i < values.length; i++) {
     const token = values[i][tokenCol];
@@ -488,7 +517,7 @@ function deleteSession(token) {
   const ss = getSpreadsheet();
   const sheet = ss.getSheetByName('sessions');
   const data = sheet.getDataRange().getValues();
-  
+
   for (let i = 1; i < data.length; i++) {
     // frontend sends session_id which is in column 1 (index 0)
     if (data[i][0] === token) {
@@ -496,5 +525,5 @@ function deleteSession(token) {
       return { success: true };
     }
   }
-  return { success: false, message: "Session not found." };
+  return { success: false, message: 'Session not found.' };
 }

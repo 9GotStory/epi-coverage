@@ -58,10 +58,26 @@ vi.mock('recharts', () => {
   return {
     __esModule: true,
     ResponsiveContainer: passthrough,
-    LineChart: stub, BarChart: stub, Line: stub, Bar: stub, XAxis: stub, YAxis: stub,
-    CartesianGrid: stub, Tooltip: stub, Legend: stub, ReferenceLine: stub,
-    ReferenceDot: stub, ComposedChart: stub, AreaChart: stub, Area: stub,
-    Cell: stub, LabelList: stub, PieChart: stub, Pie: stub, ScatterChart: stub, Scatter: stub,
+    LineChart: stub,
+    BarChart: stub,
+    Line: stub,
+    Bar: stub,
+    XAxis: stub,
+    YAxis: stub,
+    CartesianGrid: stub,
+    Tooltip: stub,
+    Legend: stub,
+    ReferenceLine: stub,
+    ReferenceDot: stub,
+    ComposedChart: stub,
+    AreaChart: stub,
+    Area: stub,
+    Cell: stub,
+    LabelList: stub,
+    PieChart: stub,
+    Pie: stub,
+    ScatterChart: stub,
+    Scatter: stub,
   };
 });
 
@@ -73,12 +89,24 @@ const UPDATED_AT: Record<number, string> = {
   2569: '2026-09-20T14:30:00.000Z',
 };
 
-const fac = (hoscode: string, hosname: string, total: number, passed: number, coverage: number): FacilityBreakdownEntry =>
-  ({ hoscode, hosname, total, passed, coverage });
+const fac = (
+  hoscode: string,
+  hosname: string,
+  total: number,
+  passed: number,
+  coverage: number,
+): FacilityBreakdownEntry => ({ hoscode, hosname, total, passed, coverage });
 
 const row = (
   fiscalYear: number,
-  yearMetrics: { total: number; applicable: number; passed: number; pending: number; coverage: number; view1: number },
+  yearMetrics: {
+    total: number;
+    applicable: number;
+    passed: number;
+    pending: number;
+    coverage: number;
+    view1: number;
+  },
   breakdowns: { v1?: FacilityBreakdownEntry[]; v2: FacilityBreakdownEntry[] },
   targetTable: DashboardSummaryRow['targetTable'] = 'Epi_1_Year',
 ): DashboardSummaryRow => ({
@@ -103,13 +131,20 @@ const row = (
 });
 
 const EPI1_ROWS: Record<number, DashboardSummaryRow> = {
-  2567: row(2567,
+  2567: row(
+    2567,
     { total: 300, applicable: 280, passed: 238, pending: 20, coverage: 85, view1: 83 },
-    { v2: [fac('06413', 'บ้านหนุน', 50, 27, 55.55), fac('10630', 'ไม่ถูกเลือก', 45, 35, 77.77)] }),
-  2568: row(2568,
+    { v2: [fac('06413', 'บ้านหนุน', 50, 27, 55.55), fac('10630', 'ไม่ถูกเลือก', 45, 35, 77.77)] },
+  ),
+  2568: row(
+    2568,
     { total: 500, applicable: 450, passed: 405, pending: 50, coverage: 90, view1: 84 },
     {
-      v1: [fac('06413', 'บ้านหนุน', 80, 57, 71.25), fac('6413', 'รพ.สต.ตัวอย่าง', 50, 30, 60), fac('10620', 'ป่าตึง', 60, 33, 55)],
+      v1: [
+        fac('06413', 'บ้านหนุน', 80, 57, 71.25),
+        fac('6413', 'รพ.สต.ตัวอย่าง', 50, 30, 60),
+        fac('10620', 'ป่าตึง', 60, 33, 55),
+      ],
       v2: [
         fac('06413', 'บ้านหนุน', 80, 66, 82.5),
         fac('6413', 'รพ.สต.ตัวอย่าง', 50, 35, 70),
@@ -117,8 +152,10 @@ const EPI1_ROWS: Record<number, DashboardSummaryRow> = {
         fac('10620', 'ป่าตึง', 60, 48, 80),
         fac('10999', 'กุดหมาก', 30, 0, 0),
       ],
-    }),
-  2569: row(2569,
+    },
+  ),
+  2569: row(
+    2569,
     { total: 520, applicable: 400, passed: 364, pending: 120, coverage: 91, view1: 86 },
     {
       v1: [fac('06413', 'ชื่อใหม่', 100, 75, 75), fac('6413', 'รพ.สต.ตัวอย่าง', 50, 36, 72)],
@@ -128,23 +165,30 @@ const EPI1_ROWS: Record<number, DashboardSummaryRow> = {
         fac('10621', 'หนองกุ้ง', 40, 34, 85.5),
         fac('10999', 'กุดหมาก', 30, 0, 0),
       ],
-    }),
+    },
+  ),
 };
 
 /** Same-FY row for a DIFFERENT age group: present in the API response, must be filtered by the page. */
-const EPI2_2569: DashboardSummaryRow = row(2569,
+const EPI2_2569: DashboardSummaryRow = row(
+  2569,
   { total: 120, applicable: 100, passed: 90, pending: 20, coverage: 90, view1: 88 },
   { v2: [fac('99999', 'กลุ่มอายุอื่น', 100, 99, 99)] },
-  'Epi_2_Year');
+  'Epi_2_Year',
+);
 
-const YEARS_TABLES: Record<string, number[]> = { Epi_1_Year: [2567, 2568, 2569], Epi_2_Year: [2569] };
+const YEARS_TABLES: Record<string, number[]> = {
+  Epi_1_Year: [2567, 2568, 2569],
+  Epi_2_Year: [2569],
+};
 
 function stubApi() {
   api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
-    if (action === 'getDashboardSummaryYears') return { data: { success: true, tables: YEARS_TABLES } };
+    if (action === 'getDashboardSummaryYears')
+      return { data: { success: true, tables: YEARS_TABLES } };
     if (action === 'getDashboardSummariesMultiYear') {
       const requested = payload?.fiscalYears ?? [];
-      const summaries = requested.flatMap(fy => {
+      const summaries = requested.flatMap((fy) => {
         const rows: DashboardSummaryRow[] = [];
         if (EPI1_ROWS[fy]) rows.push(EPI1_ROWS[fy]);
         if (fy === 2569) rows.push(EPI2_2569);
@@ -188,8 +232,8 @@ const facilityRowsText = (code: string): string[] => {
   const re = codeBoundary(code);
   return screen
     .getAllByRole('row')
-    .filter(r => re.test(r.textContent ?? ''))
-    .map(r => (r.textContent ?? '').replace(/\s+/g, ' '));
+    .filter((r) => re.test(r.textContent ?? ''))
+    .map((r) => (r.textContent ?? '').replace(/\s+/g, ' '));
 };
 const facilityText = (code: string): string => facilityRowsText(code).join(' | ');
 
@@ -218,8 +262,8 @@ describe('#25 — facility cross-year comparison (RED)', () => {
     // The surface compares FYs: each selected FY is communicated by SOME rendered row —
     // header rows (wide layout) and per-FY data rows (long layout) both satisfy this.
     const allRows = screen.getAllByRole('row');
-    expect(allRows.some(row => /2568/.test(row.textContent ?? ''))).toBe(true);
-    expect(allRows.some(row => /2569/.test(row.textContent ?? ''))).toBe(true);
+    expect(allRows.some((row) => /2568/.test(row.textContent ?? ''))).toBe(true);
+    expect(allRows.some((row) => /2569/.test(row.textContent ?? ''))).toBe(true);
   });
 
   it('RED 2: renders hoscode as an exact string identifier — leading zero preserved, 06413 ≠ 6413', async () => {
@@ -262,7 +306,7 @@ describe('#25 — facility cross-year comparison (RED)', () => {
     await renderComparison();
     expect(facilityRowsText('6413').length).toBeGreaterThan(0);
     expect(facilityRowsText('06414').length).toBeGreaterThan(0);
-    expect(facilityText('6413')).toContain('74.00');  // its FY2569 V2 value
+    expect(facilityText('6413')).toContain('74.00'); // its FY2569 V2 value
     expect(facilityText('06414')).toContain('65.00'); // its FY2568 V2 value
     expect(facilityText('6413')).not.toContain('65.00');
     expect(facilityText('06414')).not.toContain('74.00');

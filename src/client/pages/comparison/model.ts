@@ -70,8 +70,9 @@ const isValidPercentage = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
 
 const normalizeYears = (years: ReadonlyArray<number>): number[] =>
-  [...new Set(years.filter(year => Number.isSafeInteger(year) && year > 0))]
-    .sort((left, right) => left - right);
+  [...new Set(years.filter((year) => Number.isSafeInteger(year) && year > 0))].sort(
+    (left, right) => left - right,
+  );
 
 /**
  * Use the union, not intersection, of the four age groups' actual stored-summary
@@ -81,7 +82,7 @@ const normalizeYears = (years: ReadonlyArray<number>): number[] =>
 export function getComparisonFiscalYears(
   tables: Readonly<Record<string, ReadonlyArray<number> | undefined>>,
 ): number[] {
-  return normalizeYears(COMPARISON_AGE_GROUPS.flatMap(group => tables[group.targetTable] ?? []));
+  return normalizeYears(COMPARISON_AGE_GROUPS.flatMap((group) => tables[group.targetTable] ?? []));
 }
 
 /** Latest two usable FYs; zero or one when the repository only has zero/one. */
@@ -159,13 +160,18 @@ function toAnnualPoint(
   const denominator = isValidCount(data.view2ApplicableTotal) ? data.view2ApplicableTotal : null;
   const pending = isValidCount(data.view2PendingCount) ? data.view2PendingCount : null;
   // Issue #89 field: absent on summaries generated before #89 — stays null, never zero.
-  const notEvaluable = isValidCount(data.view2NotEvaluableCount) ? data.view2NotEvaluableCount : null;
+  const notEvaluable = isValidCount(data.view2NotEvaluableCount)
+    ? data.view2NotEvaluableCount
+    : null;
   point.denominator = denominator;
   point.pending = pending;
   point.notEvaluable = notEvaluable;
   if (
-    !hasDenominator || !hasPending ||
-    numerator === null || denominator === null || pending === null ||
+    !hasDenominator ||
+    !hasPending ||
+    numerator === null ||
+    denominator === null ||
+    pending === null ||
     numerator > denominator
   ) {
     point.state = 'metric-unavailable';
@@ -183,11 +189,12 @@ function toAnnualPoint(
 
 function withPriorYearDeltas(points: AnnualComparisonPoint[]): AnnualComparisonPoint[] {
   let previous: AnnualComparisonPoint | null = null;
-  return points.map(point => {
+  return points.map((point) => {
     if (point.coverage === null) return point;
-    const delta = previous && previous.coverage !== null
-      ? { previousFiscalYear: previous.fiscalYear, points: point.coverage - previous.coverage }
-      : null;
+    const delta =
+      previous && previous.coverage !== null
+        ? { previousFiscalYear: previous.fiscalYear, points: point.coverage - previous.coverage }
+        : null;
     previous = point;
     return { ...point, delta };
   });
@@ -221,14 +228,16 @@ export function buildAnnualComparisonModel(
     annualByGroupAndYear.set(key, summary);
   }
 
-  const ageGroups: AnnualComparisonAgeGroup[] = COMPARISON_AGE_GROUPS.map(group => {
+  const ageGroups: AnnualComparisonAgeGroup[] = COMPARISON_AGE_GROUPS.map((group) => {
     const buildSeries = (view: ComparisonView): AnnualComparisonPoint[] =>
-      withPriorYearDeltas(years.map(fiscalYear => {
-        const resolved = resolveTarget(view, fiscalYear);
-        const target = isValidPercentage(resolved) ? resolved : null;
-        const summary = annualByGroupAndYear.get(group.targetTable + '|' + fiscalYear);
-        return toAnnualPoint(summary, view, fiscalYear, target);
-      }));
+      withPriorYearDeltas(
+        years.map((fiscalYear) => {
+          const resolved = resolveTarget(view, fiscalYear);
+          const target = isValidPercentage(resolved) ? resolved : null;
+          const summary = annualByGroupAndYear.get(group.targetTable + '|' + fiscalYear);
+          return toAnnualPoint(summary, view, fiscalYear, target);
+        }),
+      );
 
     return {
       targetTable: group.targetTable,

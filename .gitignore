@@ -139,6 +139,7 @@ backend/deploy.config.sh
 !backend/tests/*.test.cjs
 !scripts/*.mjs
 !scripts/**/*.mjs
+!/eslint.config.js
 
 # Data files / PDFs (Exclude PII data)
 *.xlsx
