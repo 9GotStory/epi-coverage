@@ -273,7 +273,9 @@ async function isBatchFinalized(
     return payload.batchId === batchId && !!payload.importedAt;
   } catch (err) {
     console.error(err);
-    throw new Error(`${LOST_RESPONSE_MESSAGE} — ดูส่วน "ย้อนการนำเข้าล่าสุด" ก่อนนำเข้าไฟล์อีกครั้ง`);
+    throw new Error(`${LOST_RESPONSE_MESSAGE} — ดูส่วน "ย้อนการนำเข้าล่าสุด" ก่อนนำเข้าไฟล์อีกครั้ง`, {
+      cause: err,
+    });
   }
 }
 

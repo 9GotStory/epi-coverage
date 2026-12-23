@@ -283,6 +283,7 @@ export function assertClaspJson(backendDir) {
   } catch (error) {
     throw new Error(
       `GAS upload manifest check failed: invalid JSON in ${claspPath}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 
@@ -325,6 +326,7 @@ export function assertAppsscriptManifest(srcDir) {
   } catch (error) {
     throw new Error(
       `GAS upload manifest check failed: invalid JSON in appsscript.json: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 
