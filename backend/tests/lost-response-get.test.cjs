@@ -15,7 +15,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const ROUTED = [
-  'verifyGoogleToken', 'loginWithGoogle', 'createUser', 'getTargetConfig',
+  'loginWithGoogle', 'createUser', 'getTargetConfig',
   'getDashboardSummaries', 'getDashboardSummariesMultiYear', 'getDashboardSummaryYears',
   'getVaccineRules', 'getAvailableYears', 'validateOpenDataRequest', 'getCachedOpenData',
   'getAllUsers', 'setupDatabase', 'syncOpenData', 'setupOpenDataTrigger', 'preflightEpiImport',
