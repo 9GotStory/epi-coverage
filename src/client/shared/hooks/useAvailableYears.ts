@@ -3,8 +3,6 @@ import { fetchApi } from '../lib/api';
 import { getCurrentFiscalYear } from '../utils/dateUtils';
 
 export function useAvailableYears() {
-  const currentYear = getCurrentFiscalYear();
-
   const {
     data: years,
     isLoading,
@@ -12,6 +10,7 @@ export function useAvailableYears() {
   } = useQuery({
     queryKey: ['availableYears'],
     queryFn: async () => {
+      const currentYear = getCurrentFiscalYear();
       const res = await fetchApi('getAvailableYears', {});
 
       if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
@@ -28,7 +27,7 @@ export function useAvailableYears() {
   });
 
   return {
-    years: years ?? [currentYear],
+    years: years ?? [getCurrentFiscalYear()],
     isLoading,
     error: error ? error.message : null,
   };

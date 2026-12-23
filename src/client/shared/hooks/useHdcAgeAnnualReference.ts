@@ -4,13 +4,14 @@ import { getHdcAgeReport, summarizeHdcAgeAnnual } from '../utils/hdcAnnualRefere
 
 /** Optional on-demand aggregate HDC report, restricted to the selected year and age. */
 export function useHdcAgeAnnualReference(fiscalYear: number, ageGroup: string, enabled: boolean) {
-  const config = getHdcAgeReport(ageGroup);
+  const isSupported = getHdcAgeReport(ageGroup) !== null;
   const query = useQuery({
     queryKey: ['hdcAgeAnnualReference', ageGroup, fiscalYear],
-    enabled: enabled && config !== null,
+    enabled: enabled && isSupported,
     retry: false,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
+      const config = getHdcAgeReport(ageGroup);
       if (!config) throw new Error('ไม่รองรับรายงานสำหรับกลุ่มอายุนี้');
       const response = await fetchApi('getOpenData', {
         payload: { tableName: config.table, year: String(fiscalYear) },
@@ -29,7 +30,7 @@ export function useHdcAgeAnnualReference(fiscalYear: number, ageGroup: string, e
   });
   return {
     reference: query.data ?? null,
-    isLoading: enabled && query.isLoading && config !== null,
+    isLoading: enabled && query.isLoading && isSupported,
     error: query.error ? query.error.message : null,
   };
 }
