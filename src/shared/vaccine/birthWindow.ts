@@ -1,5 +1,5 @@
-import type { BirthWindowSide, EpiRecord, InapplicableRule } from '../../types';
-import { calendarDay } from './hdcData';
+import type { BirthWindowSide, EpiRecord, InapplicableRule } from './types';
+import { calendarDay } from './calendarDay';
 
 /**
  * Issue #121 (ADR-0008): Birth Window ของ Vaccine Rule — ช่วงวันเกิดที่ rule ใช้กับเด็ก
@@ -22,7 +22,7 @@ const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 export function isIsoCalendarDate(value: string): boolean {
   const match = ISO_DATE_RE.exec(value);
   if (!match) return false;
-  const [year, month, day] = match.slice(1).map(Number);
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
     date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
@@ -75,7 +75,7 @@ const THAI_MONTHS = [
 /** `2023-05-01` → `1 พ.ค. 2566` (พ.ศ.) — แปลงจากตัวเลขตรง ไม่ผ่าน Date จึงไม่เลื่อนตามเขตเวลา */
 export function formatBirthWindowDate(iso: string): string {
   if (!isIsoCalendarDate(iso)) return iso;
-  const [year, month, day] = iso.split('-').map(Number);
+  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
   return `${day} ${THAI_MONTHS[month - 1]} ${year + 543}`;
 }
 
@@ -100,7 +100,7 @@ export function describeBirthWindow(rule: BirthWindow): string {
 export function isoToBeInput(iso: string | undefined): string {
   const value = windowSide(iso);
   if (!isIsoCalendarDate(value)) return value;
-  const [year, month, day] = value.split('-').map(Number);
+  const [year, month, day] = value.split('-').map(Number) as [number, number, number];
   return `${day}/${month}/${year + 543}`;
 }
 
@@ -110,7 +110,7 @@ export function beInputToIso(input: string): string | null {
   if (value === '') return '';
   const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
   if (!match) return null;
-  const [day, month, beYear] = match.slice(1).map(Number);
+  const [day, month, beYear] = match.slice(1).map(Number) as [number, number, number];
   const iso = `${String(beYear - 543).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   return isIsoCalendarDate(iso) ? iso : null;
 }

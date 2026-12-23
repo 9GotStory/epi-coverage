@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { VaccineRule } from './vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { VaccineBreakdownEntry } from '../types/dashboardSummary';
 import {
   getHdcAgeReport,

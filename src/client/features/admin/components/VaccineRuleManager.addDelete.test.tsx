@@ -17,7 +17,7 @@ import { VaccineRuleManager } from './VaccineRuleManager';
 import { AuthContext } from '../../../shared/contexts/AuthContext';
 import { fetchApi } from '../../../shared/lib/api';
 import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
-import type { VaccineRule } from '../../../shared/utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 vi.mock('../../../shared/lib/api', () => ({ fetchApi: vi.fn() }));
 // jsdom has no ResizeObserver; the Radix Switch/Select in the rule form measure themselves with it.

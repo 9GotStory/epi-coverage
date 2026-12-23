@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { View1AgeRecords } from './View1AgeRecords';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 vi.mock('../exportUtils', () => ({ exportToExcel: vi.fn(), exportToPdf: vi.fn() }));
 
 const rules: VaccineRule[] = [

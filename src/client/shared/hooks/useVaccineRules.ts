@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchApi } from '../lib/api';
-import { markSourceAware } from '../utils/vaccine/ruleEngine';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
+import { markSourceAware } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 export const useVaccineRules = (fiscalYear: number, ageGroup: string) => {
   const queryKey = ['vaccineRules', fiscalYear, ageGroup];

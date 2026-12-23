@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EpiRecord } from '../../types';
+import type { EpiRecord } from './types';
 import {
   getRecordDateWarnings as checkWarnings,
   getRecordDateWarningDetails,
@@ -45,7 +45,7 @@ const rules: VaccineRule[] = fields.map((field) => ({
   age_group: '1yr',
   view_type: 1,
   vaccine_group: field,
-  display_name: names[field],
+  display_name: names[field]!,
   hdc_code: '',
   required_fields: [field],
   logic_type: 'ALL',
@@ -383,7 +383,7 @@ describe('configured relationships', () => {
   it('checks an explicit pair across different vaccine groups', () => {
     const configured = [
       {
-        ...rules[1],
+        ...rules[1]!,
         date_checks: {
           ...config,
           same_day_pairs: [{ field: 'dtp1_date', other_field: 'hib1_date' }],

@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { useUploadManager } from './useUploadManager';
-import type { VaccineRule } from '../../../shared/utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
 

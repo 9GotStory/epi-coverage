@@ -30,9 +30,12 @@
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
 import type { GroupSummary } from './dashboardLogic';
-import { evaluateDynamicV2 } from './vaccine/ruleEngine';
-import type { VaccineRule } from './vaccine/ruleEngine';
+import { evaluateDynamicV2 } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord, VaccineStatus } from '../types';
+
+/** Fixed, so no expectation depends on the day the tests run. */
+const EVALUATION_DAY = '2026-12-23';
 
 /**
  * Ticket #23 forward contract. All added properties are optional so the cast-free
@@ -225,7 +228,7 @@ const locallyPendingChild = (): EpiRecord => ({ ...rec('R0'), result: undefined 
 describe('Issue #23 — Group F: HDC result boundary (real evaluateDynamicV2)', () => {
   it('F1: HDC "ผ่าน" does not clear a local Pending Rule — the record stays View 2 Pending (Issue #101)', () => {
     const record = { ...locallyPendingChild(), result: 'ผ่าน' };
-    const engine = evaluateDynamicV2(record, [pendingRule]);
+    const engine = evaluateDynamicV2(record, [pendingRule], EVALUATION_DAY);
 
     expect(engine.status).toBe('PENDING');
     expect(engine.pendingVaccines).toEqual(['HBV']);
@@ -239,7 +242,7 @@ describe('Issue #23 — Group F: HDC result boundary (real evaluateDynamicV2)', 
 
   it('F2: HDC "ไม่ผ่าน" with local PENDING stays pending — excluded from the applicable denominator', () => {
     const record = { ...locallyPendingChild(), result: 'ไม่ผ่าน' };
-    const engine = evaluateDynamicV2(record, [pendingRule]);
+    const engine = evaluateDynamicV2(record, [pendingRule], EVALUATION_DAY);
 
     // Engine preservation: a local PENDING survives an HDC fail (no PENDING state in HDC export).
     expect(engine.status).toBe('PENDING');

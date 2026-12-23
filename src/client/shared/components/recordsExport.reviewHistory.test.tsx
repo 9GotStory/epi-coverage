@@ -13,8 +13,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HdcRecordsView } from './HdcRecordsView';
 import { View1AgeRecords } from './View1AgeRecords';
-import { markSourceAware } from '../utils/vaccine/ruleEngine';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
+import { markSourceAware } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord } from '../types';
 
 const exports = vi.hoisted(() => ({ exportToExcel: vi.fn(), exportToPdf: vi.fn() }));

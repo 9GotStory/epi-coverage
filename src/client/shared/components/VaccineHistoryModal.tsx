@@ -1,13 +1,15 @@
 import type { EpiRecord } from '../types';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
-import { getAgeInMonths } from '../utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
+import { getAgeInMonths } from '@shared/vaccine/ruleEngine';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { AlertTriangle } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { getHdcVaccineRows, hdcValue, formatHdcDate, calendarDay } from '../utils/vaccine/hdcData';
+import { getHdcVaccineRows } from '../utils/vaccine/hdcData';
+import { calendarDay } from '@shared/vaccine/calendarDay';
+import { formatHdcDate, hdcValue } from '@shared/vaccine/hdcValue';
 import { formatDateStr } from '../utils/dateUtils';
-import { inapplicableReason } from '../utils/vaccine/birthWindow';
-import { dateWarningNote, type DateWarning } from '../utils/vaccine/dateWarnings';
+import { inapplicableReason } from '@shared/vaccine/birthWindow';
+import { dateWarningNote, type DateWarning } from '@shared/vaccine/dateWarnings';
 import type { InapplicableRule } from '../types';
 
 interface VaccineHistoryModalProps {
@@ -41,8 +43,8 @@ function dateCellTooltip(record: EpiRecord, value: string): string | undefined {
   }
   const day = calendarDay(value);
   if (!day) return undefined;
-  const months = getAgeInMonths(record.birth, new Date(`${day}T00:00:00`));
-  if (months === 999 || Number.isNaN(months)) return undefined;
+  const months = getAgeInMonths(record.birth, day);
+  if (months === 999) return undefined;
   return months === 0 ? 'ฉีดเมื่อแรกเกิด (0 เดือน)' : `ฉีดเมื่ออายุประมาณ ${months} เดือน`;
 }
 

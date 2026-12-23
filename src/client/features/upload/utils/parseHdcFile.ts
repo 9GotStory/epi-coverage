@@ -1,6 +1,6 @@
 import type { EpiAge } from '../../../shared/types/hdc';
 import { hdcSourceFields } from '../../../shared/utils/vaccine/hdcSchema';
-import { dateKey } from '../../../shared/utils/vaccine/dateWarnings';
+import { dateKey } from '@shared/vaccine/dateWarnings';
 import { read, utils } from 'xlsx';
 import { cleanData, uploadRowSchema } from './uploadHelpers';
 

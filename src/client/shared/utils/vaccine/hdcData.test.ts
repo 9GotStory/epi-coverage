@@ -2,14 +2,10 @@ import { describe, expect, it } from 'vitest';
 // ปักเขตเวลาให้การแปลง timestamp → วันปฏิทิน deterministic (ผู้ใช้งานจริงอยู่เขตเวลาไทย)
 process.env.TZ = 'Asia/Bangkok';
 import type { EpiRecord } from '../../types';
-import type { VaccineRule } from './ruleEngine';
-import {
-  calendarDay,
-  getHdcExportRows,
-  getHdcVaccineRows,
-  hdcValue,
-  formatHdcDate,
-} from './hdcData';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
+import { calendarDay } from '@shared/vaccine/calendarDay';
+import { formatHdcDate, hdcValue } from '@shared/vaccine/hdcValue';
+import { getHdcExportRows, getHdcVaccineRows } from './hdcData';
 
 const record: EpiRecord = {
   hoscode: '00001',

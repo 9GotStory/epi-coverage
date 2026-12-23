@@ -1,5 +1,5 @@
 import type { VaccineBreakdownEntry } from '../types/dashboardSummary';
-import type { VaccineRule } from './vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 export const HDC_EPI1_REPORT_ID = 'c88658f4d09acb8c76e6c06ffb58ebaf';
 export const HDC_SONG_DISTRICT_PREFIX = '5406';

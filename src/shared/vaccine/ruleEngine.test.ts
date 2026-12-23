@@ -7,7 +7,10 @@ import {
   markSourceAware,
 } from './ruleEngine';
 import type { VaccineRule } from './ruleEngine';
-import type { EpiRecord } from '../../types';
+import type { EpiRecord } from './types';
+
+/** Fixed, so no expectation depends on the day the tests run. */
+const EVALUATION_DAY = '2026-12-23';
 
 describe('ruleEngine', () => {
   const mockRecord: EpiRecord = {
@@ -138,7 +141,7 @@ describe('ruleEngine', () => {
     it('flags a birth-date dose when the rule does NOT config target_age_months=0 (config คือความจริงเดียว)', () => {
       // อธิบาย contract: ถ้าไม่ config ระบบจะไม่เดาให้ — ต้องตั้ง target_age_months ใน rule เสมอ
       const noConfigRules: VaccineRule[] = [
-        { ...birthDoseRules[0], rule_id: 'bcg-noconf', target_age_months: undefined },
+        { ...birthDoseRules[0]!, rule_id: 'bcg-noconf', target_age_months: undefined },
       ];
       const rec: EpiRecord = { ...mockRecord, birth: '2024-10-08', bcg_date: '2024-10-08' };
       const errors = getDataErrors(rec, noConfigRules);
@@ -205,30 +208,30 @@ describe('ruleEngine', () => {
     ];
 
     it('evaluateDynamicV1 - ALL logic (passed)', () => {
-      const result = evaluateDynamicV1(mockRecord, rules);
+      const result = evaluateDynamicV1(mockRecord, rules, EVALUATION_DAY);
       expect(result.results['DTP1']).toBe(true);
       expect(result.missingVaccines).not.toContain('DTP1');
     });
 
     it('evaluateDynamicV1 - BRANCH logic (path 1 passed)', () => {
-      const result = evaluateDynamicV1(mockRecord, rules);
+      const result = evaluateDynamicV1(mockRecord, rules, EVALUATION_DAY);
       expect(result.results['Rota1']).toBe(true);
     });
 
     it('evaluateDynamicV2 - ALL logic (passed)', () => {
-      const result = evaluateDynamicV2(mockRecord, rules);
+      const result = evaluateDynamicV2(mockRecord, rules, EVALUATION_DAY);
       expect(result.passedVaccines).toContain('DTP ครบ 3 เข็ม');
     });
 
     it('evaluateDynamicV2 - BRANCH logic (path 1 passed)', () => {
-      const result = evaluateDynamicV2(mockRecord, rules);
+      const result = evaluateDynamicV2(mockRecord, rules, EVALUATION_DAY);
       expect(result.passedVaccines).toContain('Rota (ครบ)');
       expect(result.isFullyImmunized).toBe(true);
     });
 
     it('evaluateDynamicV2 - ALL logic (missing dose)', () => {
       const incompleteRecord = { ...mockRecord, dtp3_date: '-' };
-      const result = evaluateDynamicV2(incompleteRecord, rules);
+      const result = evaluateDynamicV2(incompleteRecord, rules, EVALUATION_DAY);
       expect(result.passedVaccines).not.toContain('DTP ครบ 3 เข็ม');
       expect(result.missingVaccines).toContain('DTP ครบ 3 เข็ม');
       expect(result.isFullyImmunized).toBe(false);
@@ -237,7 +240,7 @@ describe('ruleEngine', () => {
     it('suppresses missing when the rule has a data error (แสดงเฉพาะ data error)', () => {
       // dtp1 ลงเป็นวันเกิด → rule ไม่ผ่าน และมี data error → ต้องไม่โผล่ใน missingVaccines ซ้ำ
       const rec: EpiRecord = { ...mockRecord, dtp1_date: '2022-01-01' };
-      const result = evaluateDynamicV1(rec, rules);
+      const result = evaluateDynamicV1(rec, rules, EVALUATION_DAY);
       expect(result.results['DTP1']).toBe(false);
       expect(result.missingVaccines).not.toContain('DTP1');
       expect(getDataErrors(rec, rules)).toContain('DTP1 ฉีดตรงวันเกิด (01-01-2022) ซึ่งเกณฑ์ไม่อนุญาต');
@@ -262,7 +265,7 @@ describe('ruleEngine', () => {
       const result = evaluateDynamicV1(
         { ...mockRecord, mmr1_date: undefined as unknown as string },
         [mmrRule],
-        new Date('2022-05-01'),
+        '2022-05-01',
       );
       expect(result.missingVaccines).toEqual([]);
       expect(result.pendingVaccines).toContain('MMR1');
@@ -271,7 +274,7 @@ describe('ruleEngine', () => {
 
     it('Issue #101: HDC "ผ่าน" does not override a Confirmed Missing Dose — FAIL, flagged as a mismatch', () => {
       const record = { ...mockRecord, dtp3_date: '-', result: 'ผ่าน' };
-      const result = evaluateDynamicV2(record, rules);
+      const result = evaluateDynamicV2(record, rules, EVALUATION_DAY);
       expect(result.status).toBe('FAIL');
       expect(result.isFullyImmunized).toBe(false);
       expect(result.missingVaccines).toEqual(['DTP ครบ 3 เข็ม']);
@@ -282,7 +285,7 @@ describe('ruleEngine', () => {
 
     it('Issue #101: HDC "ไม่ผ่าน" does not override passing rules — PASS, flagged as a mismatch', () => {
       const record = { ...mockRecord, result: 'ไม่ผ่าน' };
-      const result = evaluateDynamicV2(record, rules);
+      const result = evaluateDynamicV2(record, rules, EVALUATION_DAY);
       expect(result.status).toBe('PASS');
       expect(result.isFullyImmunized).toBe(true);
       expect(result.missingVaccines).toEqual([]);
@@ -292,7 +295,9 @@ describe('ruleEngine', () => {
 
     it('Issue #101: fails closed without active View 2 rules — NOT_EVALUABLE, never PASS', () => {
       const v1Only = rules.filter((rule) => rule.view_type === 1);
-      expect(evaluateDynamicV2({ ...mockRecord, result: 'ไม่ผ่าน' }, v1Only)).toMatchObject({
+      expect(
+        evaluateDynamicV2({ ...mockRecord, result: 'ไม่ผ่าน' }, v1Only, EVALUATION_DAY),
+      ).toMatchObject({
         status: 'NOT_EVALUABLE',
         isFullyImmunized: false,
         hdcMismatch: false,
@@ -301,24 +306,33 @@ describe('ruleEngine', () => {
         evaluateDynamicV2(
           mockRecord,
           rules.map((rule) => ({ ...rule, is_active: false })),
+          EVALUATION_DAY,
         ).status,
       ).toBe('NOT_EVALUABLE');
     });
 
     it('Issue #101: no mismatch when HDC and the rules agree', () => {
-      expect(evaluateDynamicV2({ ...mockRecord, result: 'ผ่าน' }, rules)).toMatchObject({
+      expect(
+        evaluateDynamicV2({ ...mockRecord, result: 'ผ่าน' }, rules, EVALUATION_DAY),
+      ).toMatchObject({
         status: 'PASS',
         hdcVerdict: 'PASS',
         hdcMismatch: false,
       });
       expect(
-        evaluateDynamicV2({ ...mockRecord, dtp3_date: '-', result: 'ไม่ผ่าน' }, rules),
+        evaluateDynamicV2(
+          { ...mockRecord, dtp3_date: '-', result: 'ไม่ผ่าน' },
+          rules,
+          EVALUATION_DAY,
+        ),
       ).toMatchObject({ status: 'FAIL', hdcVerdict: 'FAIL', hdcMismatch: false });
-      expect(evaluateDynamicV2({ ...mockRecord, result: '' }, rules)).toMatchObject({
-        status: 'PASS',
-        hdcVerdict: null,
-        hdcMismatch: false,
-      });
+      expect(evaluateDynamicV2({ ...mockRecord, result: '' }, rules, EVALUATION_DAY)).toMatchObject(
+        {
+          status: 'PASS',
+          hdcVerdict: null,
+          hdcMismatch: false,
+        },
+      );
     });
   });
 });
@@ -364,6 +378,7 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
     const result = evaluateDynamicV1(
       { ...baseRecord, pcv1_date: undefined } as unknown as EpiRecord,
       rules,
+      EVALUATION_DAY,
     );
     expect(Object.keys(result.results)).toEqual(['DTP เข็ม 1']);
     expect(result.unknownVaccines).toEqual([]);
@@ -374,13 +389,14 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
   it('treats a field absent from the source_columns manifest as unknown, not missing', () => {
     const rules = markSourceAware([v1Rule({})]);
     const missing = { ...baseRecord, dtp1_date: '', source_columns: '["bcg_date"]' } as EpiRecord;
-    const unknown = evaluateDynamicV1(missing, rules);
+    const unknown = evaluateDynamicV1(missing, rules, EVALUATION_DAY);
     expect(unknown.unknownRuleNames).toEqual(['DTP เข็ม 1']);
     expect(unknown.missingVaccines).toEqual([]);
     // manifest ระบุคอลัมน์แล้ว แต่เซลล์ว่าง → missing จริง
     const blank = evaluateDynamicV1(
       { ...missing, source_columns: '["bcg_date","dtp1_date"]' },
       rules,
+      EVALUATION_DAY,
     );
     expect(blank.unknownRuleNames).toEqual([]);
     expect(blank.missingVaccines).toEqual(['DTP เข็ม 1']);
@@ -408,7 +424,7 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
       rv22_date: '2024-05-01',
       source_columns: JSON.stringify(['bcg_date', 'dtp1_date', 'rv21_date', 'rv22_date']),
     } as EpiRecord;
-    const result = evaluateDynamicV1(record, rotaFullRules);
+    const result = evaluateDynamicV1(record, rotaFullRules, EVALUATION_DAY);
     expect(result.unknownRuleNames).toEqual(['Rota (ครบ)']);
     expect(result.missingVaccines).toEqual([]);
     expect(result.pendingVaccines).toEqual([]);
@@ -430,11 +446,16 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
     const complete2Dose = evaluateDynamicV1(
       { ...baseRecord, rv21_date: '2024-03-01', rv22_date: '2024-05-01', ...columns } as EpiRecord,
       rotaFullRules,
+      EVALUATION_DAY,
     );
     expect(complete2Dose.unknownRuleNames).toEqual([]);
     expect(complete2Dose.results['Rota (ครบ)']).toBe(true);
     expect(complete2Dose.passedCount).toBe(1);
-    const noRota = evaluateDynamicV1({ ...baseRecord, ...columns } as EpiRecord, rotaFullRules);
+    const noRota = evaluateDynamicV1(
+      { ...baseRecord, ...columns } as EpiRecord,
+      rotaFullRules,
+      EVALUATION_DAY,
+    );
     expect(noRota.unknownRuleNames).toEqual([]);
     expect(noRota.missingVaccines).toEqual(['Rota (ครบ)']);
     expect(noRota.passedCount).toBe(0);
@@ -458,7 +479,7 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
       j12_date: '2024-07-01',
       source_columns: JSON.stringify(['bcg_date', 'dtp1_date', 'j12_date']),
     } as EpiRecord;
-    const result = evaluateDynamicV1(record, rules);
+    const result = evaluateDynamicV1(record, rules, EVALUATION_DAY);
     expect(result.unknownRuleNames).toEqual(['LAJE เข็ม 2 / JE เข็ม 3']);
     expect(result.passedCount).toBe(0);
   });
@@ -472,7 +493,7 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
       rv22_date: '2024-05-01',
       source_columns: '',
     } as EpiRecord;
-    const result = evaluateDynamicV1(legacy, rotaFullRules);
+    const result = evaluateDynamicV1(legacy, rotaFullRules, EVALUATION_DAY);
     expect(result.unknownRuleNames).toEqual(['Rota (ครบ)']);
     expect(result.passedCount).toBe(0);
   });
@@ -488,7 +509,7 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
       rv33_date: '2024-07-01',
       source_columns: '',
     } as EpiRecord;
-    const result = evaluateDynamicV1(legacy, rotaFullRules);
+    const result = evaluateDynamicV1(legacy, rotaFullRules, EVALUATION_DAY);
     expect(result.unknownRuleNames).toEqual([]);
     expect(result.results['Rota (ครบ)']).toBe(true);
   });
@@ -508,16 +529,21 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
     const withDose = evaluateDynamicV1(
       { ...baseRecord, rv21_date: '2024-03-01', ...columns } as EpiRecord,
       rules,
+      EVALUATION_DAY,
     );
     expect(withDose.unknownRuleNames).toEqual([]);
     expect(withDose.results['Rota เข็ม 1']).toBe(true);
-    const noDose = evaluateDynamicV1({ ...baseRecord, ...columns } as EpiRecord, rules);
+    const noDose = evaluateDynamicV1(
+      { ...baseRecord, ...columns } as EpiRecord,
+      rules,
+      EVALUATION_DAY,
+    );
     expect(noDose.unknownRuleNames).toEqual([]);
     expect(noDose.missingVaccines).toEqual(['Rota เข็ม 1']);
   });
 
   it('reports nothing missing when there are no rules at all', () => {
-    const result = evaluateDynamicV1(baseRecord, []);
+    const result = evaluateDynamicV1(baseRecord, [], EVALUATION_DAY);
     expect(result.missingVaccines).toEqual([]);
     expect(result.pendingVaccines).toEqual([]);
     expect(result.results).toEqual({});
@@ -525,10 +551,10 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
 
   it('markSourceAware normalizes empty-string target_age_months from the sheet', () => {
     const [normalized] = markSourceAware([v1Rule({ target_age_months: '' as unknown as number })]);
-    expect(normalized.source_aware).toBe(true);
-    expect(normalized.target_age_months).toBeUndefined();
+    expect(normalized?.source_aware).toBe(true);
+    expect(normalized?.target_age_months).toBeUndefined();
     const [kept] = markSourceAware([v1Rule({ target_age_months: 9 })]);
-    expect(kept.target_age_months).toBe(9);
+    expect(kept?.target_age_months).toBe(9);
   });
 });
 
@@ -580,7 +606,7 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
     ...extra,
   });
   // วันประเมินคงที่ — เด็กเกิด 2022-01-01 อายุ 12 เดือนพอดี มากกว่า target 9 เดือนของทุกกฎ
-  const evalDate = new Date('2023-01-01');
+  const evalDate = '2023-01-01';
 
   it('marks a child NOT_EVALUABLE (not FAIL) when the file never carried a required rule column', () => {
     // ไฟล์ 1 ปีไม่มีคอลัมน์ mmr1_date — เด็กครบทุกเข็มที่มองเห็นก็ตัดสิน Fully Immunized ไม่ได้
@@ -649,7 +675,7 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
       birth: '2022-06-01',
       source_columns: JSON.stringify(['birth', 'bcg_date', 'mmr1_date', 'rv21_date', 'rv22_date']),
     });
-    const result = evaluateDynamicV2(record, rules, new Date('2023-01-01'));
+    const result = evaluateDynamicV2(record, rules, '2023-01-01');
     expect(result.status).toBe('FAIL');
     expect(result.missingVaccines).toContain('BCG 1 เข็ม');
     expect(result.pendingVaccines).toEqual(['MMR เข็ม 1']);
@@ -787,7 +813,7 @@ describe('Issue #89 — View 2 source gate (ข้อมูลไม่ครบ
         'rv33_date',
       ]),
     });
-    const result = evaluateDynamicV2(record, rules, new Date('2023-01-01')); // อายุ 4 เดือน
+    const result = evaluateDynamicV2(record, rules, '2023-01-01'); // อายุ 4 เดือน
     expect(result.status).toBe('PENDING');
     expect(result.isFullyImmunized).toBe(false);
     expect(result.pendingVaccines).toEqual(['Rota (ครบถ้วนตามเกณฑ์)']);
@@ -863,7 +889,7 @@ describe('date configuration drives evaluation', () => {
       hbv1_date: '2023-12-31',
       dtp1_date: '2023-12-31',
     } as EpiRecord;
-    expect(evaluateDynamicV1(record, [rule]).results.HBV).toBe(true);
+    expect(evaluateDynamicV1(record, [rule], EVALUATION_DAY).results.HBV).toBe(true);
     const configured = {
       ...rule,
       date_checks: {
@@ -871,11 +897,15 @@ describe('date configuration drives evaluation', () => {
         same_day_pairs: [{ field: 'hbv1_date', other_field: 'dtp1_date' }],
       },
     };
-    expect(evaluateDynamicV1(record, [configured]).results.HBV).toBe(false);
+    expect(evaluateDynamicV1(record, [configured], EVALUATION_DAY).results.HBV).toBe(false);
     // Issue #101: กฎวันที่ตัดสิน View 2 — `result` ของ HDC ยังคงแสดงประกอบตามเดิม ไม่ถูกแก้
     // Issue #102: คำเตือนวันที่ทำให้เป็นตรวจสอบประวัติ ไม่ใช่ไม่ผ่าน
     expect(
-      evaluateDynamicV2({ ...record, result: 'ผ่าน' }, [{ ...configured, view_type: 2 }]),
+      evaluateDynamicV2(
+        { ...record, result: 'ผ่าน' },
+        [{ ...configured, view_type: 2 }],
+        EVALUATION_DAY,
+      ),
     ).toMatchObject({ status: 'REVIEW', hdcVerdict: 'PASS' });
   });
   it('does not compare Rota alternatives as if they were separate doses', () => {
@@ -893,6 +923,6 @@ describe('date configuration drives evaluation', () => {
       rv21_date: '2024-03-01',
       rv31_date: '2024-03-01',
     } as EpiRecord;
-    expect(evaluateDynamicV1(record, [rota]).results['Rota เข็ม 1']).toBe(true);
+    expect(evaluateDynamicV1(record, [rota], EVALUATION_DAY).results['Rota เข็ม 1']).toBe(true);
   });
 });

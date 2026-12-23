@@ -3,10 +3,12 @@ import type { ColumnDef } from '@tanstack/react-table';
 import type { EpiRecord } from '../types';
 import type { EpiAge, View1AgeProps } from '../types/hdc';
 import { useVaccineRules } from '../hooks/useVaccineRules';
-import { isOutPlanRule, sortRulesForDisplay } from '../utils/vaccine/rulePresentation';
-import { evaluateDynamicV1 } from '../utils/vaccine/ruleEngine';
-import { getRecordDateWarningDetails } from '../utils/vaccine/dateWarnings';
-import { getHdcExportRows, getHdcVaccineRows, hdcValue } from '../utils/vaccine/hdcData';
+import { isOutPlanRule, sortRulesForDisplay } from '@shared/vaccine/rulePresentation';
+import { evaluateDynamicV1 } from '@shared/vaccine/ruleEngine';
+import { getRecordDateWarningDetails } from '@shared/vaccine/dateWarnings';
+import { getHdcExportRows, getHdcVaccineRows } from '../utils/vaccine/hdcData';
+import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
+import { hdcValue } from '@shared/vaccine/hdcValue';
 import { formatDateStr, formatDateTimeStr, getBirthDateRangeForQuarter } from '../utils/dateUtils';
 import { exportToExcel, exportToPdf } from '../exportUtils';
 import { EpiDataTable } from './EpiDataTable';
@@ -54,6 +56,8 @@ export function View1AgeRecords({
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<EpiRecord | null>(null);
+  // Issue #238: วันปฏิทินไทยวันเดียวกันสำหรับรายชื่อ ตัวกรอง ไฟล์ส่งออก และประวัติ
+  const evaluationDay = thaiCalendarDay(new Date());
   const processed = useMemo(() => {
     const { start, end } = getBirthDateRangeForQuarter(fiscalYear, quarter, age);
     return data
@@ -62,7 +66,7 @@ export function View1AgeRecords({
         return birth >= start && birth <= end;
       })
       .map((record) => {
-        const evaluation = evaluateDynamicV1(record, rules);
+        const evaluation = evaluateDynamicV1(record, rules, evaluationDay);
         // Issue #130: ตรวจเฉพาะกฎของกลุ่มอายุ แต่ตั้งชื่อเข็มจากกฎทั้งหมด ให้ตรงกับ View 2 และ Rules Engine
         const dateWarningDetails = getRecordDateWarningDetails(record, ageRules, rules);
         const warnings = dateWarningDetails.map((warning) => warning.message);
@@ -100,7 +104,7 @@ export function View1AgeRecords({
           dateWarningDetails,
         };
       });
-  }, [data, fiscalYear, quarter, age, rules, ageRules, rulesLoading, rulesError]);
+  }, [data, fiscalYear, quarter, age, rules, ageRules, rulesLoading, rulesError, evaluationDay]);
   const facilities = [
     ...new Map(processed.map((record) => [record.hoscode, record.hosname])).entries(),
   ].sort();
@@ -243,7 +247,9 @@ export function View1AgeRecords({
         record={selected}
         isOpen={!!selected}
         onClose={() => setSelected(null)}
-        inapplicableRules={selected ? evaluateDynamicV1(selected, rules).inapplicableRules : []}
+        inapplicableRules={
+          selected ? evaluateDynamicV1(selected, rules, evaluationDay).inapplicableRules : []
+        }
         warnings={selected ? getRecordDateWarningDetails(selected, ageRules, rules) : []}
         warningsStatus={rulesLoading ? 'กำลังโหลดเกณฑ์...' : rulesError || undefined}
       />

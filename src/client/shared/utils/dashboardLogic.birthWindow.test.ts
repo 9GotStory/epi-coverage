@@ -16,10 +16,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from './vaccine/ruleEngine';
-import type { VaccineRule } from './vaccine/ruleEngine';
-import { getRecordDateWarnings } from './vaccine/dateWarnings';
-import { inapplicableReason } from './vaccine/birthWindow';
+import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
+import { getRecordDateWarnings } from '@shared/vaccine/dateWarnings';
+import { inapplicableReason } from '@shared/vaccine/birthWindow';
 import type { EpiRecord } from '../types';
 
 const CUT_OFF = '2023-05-01';
@@ -88,7 +88,7 @@ const v1Rules = markSourceAware(
   })),
 );
 
-const EVALUATION_DATE = new Date('2026-11-11T00:00:00');
+const EVALUATION_DAY = '2026-11-11';
 const PRE_SWITCH = '2023-03-01';
 const POST_SWITCH = '2023-08-01';
 
@@ -115,8 +115,8 @@ const child = (id: string, birth: string, extra: Partial<EpiRecord> = {}): EpiRe
   ...extra,
 });
 
-const evalV1 = (r: EpiRecord) => evaluateDynamicV1(r, v1Rules, EVALUATION_DATE);
-const evalV2 = (r: EpiRecord) => evaluateDynamicV2(r, v2Rules, EVALUATION_DATE);
+const evalV1 = (r: EpiRecord) => evaluateDynamicV1(r, v1Rules, EVALUATION_DAY);
+const evalV2 = (r: EpiRecord) => evaluateDynamicV2(r, v2Rules, EVALUATION_DAY);
 const summarize = (data: EpiRecord[]) =>
   calcGroupSummary(data, evalV1, evalV2, 2569, [...v1Rules, ...v2Rules]);
 const v2Entry = (s: ReturnType<typeof summarize>, name: string) =>
@@ -268,7 +268,7 @@ describe('Issue #121 — Birth Window in the shared rule engine and the summary'
     const v2 = evaluateDynamicV2(
       child('PRE-PLAIN', PRE_SWITCH, { bcg_date: '2023-03-02', opv1_date: '2023-05-02' }),
       plain,
-      EVALUATION_DATE,
+      EVALUATION_DAY,
     );
     expect(v2.missingVaccines).toEqual(['IPV เข็ม 1']);
     expect(v2.passedVaccines).toEqual(['BCG 1 เข็ม', 'โปลิโอ เข็ม 1 (สูตรเดิม)']);
@@ -330,7 +330,7 @@ describe('Issue #152 — the Old Polio Regimen requires its 4-month IPV', () => 
     born_before: CUT_OFF,
   });
   const rules = markSourceAware([bcg, ipv1, ipv2, polio1, polio2, oldIpv]);
-  const evalWithOldIpv = (r: EpiRecord) => evaluateDynamicV2(r, rules, EVALUATION_DATE);
+  const evalWithOldIpv = (r: EpiRecord) => evaluateDynamicV2(r, rules, EVALUATION_DAY);
   const summarizeWithOldIpv = (data: EpiRecord[]) =>
     calcGroupSummary(data, evalV1, evalWithOldIpv, 2569, [...v1Rules, ...rules]);
   const oldRegimen = { bcg_date: '2023-03-02', opv1_date: '2023-05-02', opv2_date: '2023-07-02' };

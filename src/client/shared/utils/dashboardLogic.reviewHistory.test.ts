@@ -13,8 +13,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, evaluateDynamicV2 } from './vaccine/ruleEngine';
-import type { VaccineRule } from './vaccine/ruleEngine';
+import { evaluateDynamicV1, evaluateDynamicV2 } from '@shared/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { EpiRecord } from '../types';
 
 const noChecks = {
@@ -67,7 +67,7 @@ const child = (id: string, extra: Partial<EpiRecord>): EpiRecord => ({
   mmr1_date: '2024-10-01',
   ...extra,
 });
-const asOf = new Date('2025-02-01');
+const asOf = '2025-02-01';
 const summarize = (data: EpiRecord[]) =>
   calcGroupSummary(
     data,

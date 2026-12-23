@@ -57,7 +57,7 @@ For task-proportional workflows across the 6 task types, Impact-Driven Impeccabl
 ```text
 src/client/   React + TypeScript + Vite (Feature-Sliced Design)
 src/worker/   Cloudflare Worker: the /api/* routes (Hono)
-src/shared/   Code used by both Worker and client, such as response schemas
+src/shared/   Code used by both Worker and client: response schemas, the vaccine rule engine
 migrations/   Numbered D1 SQL migrations
 e2e/          Playwright E2E specs
 backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour is ported

@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fetchApi } from '../lib/api';
 import { HdcAgeAnnualComparison } from './HdcAgeAnnualComparison';
 import { getHdcAgeReport } from '../utils/hdcAnnualReference';
-import type { VaccineRule } from '../utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { LegacyCompatibleGroupSummary } from '../utils/dashboardLogic';
 
 vi.mock('../lib/api', () => ({ fetchApi: vi.fn() }));

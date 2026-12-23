@@ -1,11 +1,12 @@
-import type { EpiRecord } from '../../types';
-import type { VaccineDateChecks, VaccineDatePair } from '../../types/vaccineDateChecks';
+import type { EpiRecord } from './types';
+import type { VaccineDateChecks, VaccineDatePair } from './types';
 import type { VaccineRule } from './ruleEngine';
 import { buildDoseLabeler } from './rulePresentation';
-import { calendarDay, formatHdcDate } from './hdcData';
+import { calendarDay } from './calendarDay';
+import { formatHdcDate } from './hdcValue';
 import { ruleApplicability } from './birthWindow';
 
-/** คีย์วันที่สำหรับการประเมิน — timestamp ที่มี timezone แปลงตามเขตเวลาท้องถิ่น (กันวันเลื่อนหลัง 1 วัน) */
+/** คีย์วันที่สำหรับการประเมิน — timestamp ที่มี timezone แปลงตามเขตเวลาไทย (กันวันเลื่อนหลัง 1 วัน) */
 export function dateKey(value: unknown): string | null {
   return calendarDay(value);
 }
@@ -147,13 +148,14 @@ export function getRuleDateWarningDetails(
     second: string,
     message: (firstDate: string, secondDate: string) => string,
   ): DateWarning => {
-    const dates = [formatHdcDate(rawValue(first)), formatHdcDate(rawValue(second))];
+    const firstDate = formatHdcDate(rawValue(first));
+    const secondDate = formatHdcDate(rawValue(second));
     return {
       type,
       fields: [first, second],
       labels: [name(first), name(second)],
-      dates,
-      message: message(dates[0], dates[1]),
+      dates: [firstDate, secondDate],
+      message: message(firstDate, secondDate),
     };
   };
   for (const { field, other_field } of config.same_day_pairs) {

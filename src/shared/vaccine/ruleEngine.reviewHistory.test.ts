@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { evaluateDynamicV1, evaluateDynamicV2 } from './ruleEngine';
 import type { VaccineRule } from './ruleEngine';
-import type { EpiRecord } from '../../types';
+import type { EpiRecord } from './types';
 
 // Issue #102 (ADR-0006 ข้อ 4): คำเตือนวันที่ = "ตรวจสอบประวัติ" ไม่ใช่เข็มขาด
 const noChecks = {
@@ -49,7 +49,7 @@ const child: EpiRecord = {
   dtp3_date: '2024-07-01',
   mmr1_date: '2024-10-01',
 };
-const asOf = new Date('2025-02-01');
+const asOf = '2025-02-01';
 
 describe('evaluateDynamicV1 — ตรวจสอบประวัติ (Issue #102)', () => {
   const dtp1 = rule({
@@ -134,9 +134,9 @@ describe('evaluateDynamicV2 — ตรวจสอบประวัติ (Issu
     // อีกกฎขาดจริง → FAIL
     expect(evaluateDynamicV2({ ...review, mmr1_date: '' }, [dtp, mmr], asOf).status).toBe('FAIL');
     // อีกกฎยังไม่ถึงอายุเป้าหมาย → REVIEW
-    expect(
-      evaluateDynamicV2({ ...review, mmr1_date: '' }, [dtp, mmr], new Date('2024-08-01')),
-    ).toMatchObject({ status: 'REVIEW', pendingVaccines: ['MMR เข็ม 1'] });
+    expect(evaluateDynamicV2({ ...review, mmr1_date: '' }, [dtp, mmr], '2024-08-01')).toMatchObject(
+      { status: 'REVIEW', pendingVaccines: ['MMR เข็ม 1'] },
+    );
     // อีกกฎไฟล์ไม่มีคอลัมน์ → REVIEW
     const noMmrColumn = {
       ...review,
@@ -152,7 +152,7 @@ describe('evaluateDynamicV2 — ตรวจสอบประวัติ (Issu
     const result = evaluateDynamicV2(
       { ...child, dtp1_date: '2023-12-31', dtp3_date: '' },
       [{ ...dtp, target_age_months: 6 }],
-      new Date('2024-06-15'),
+      '2024-06-15',
     );
     expect(result).toMatchObject({
       status: 'PENDING',

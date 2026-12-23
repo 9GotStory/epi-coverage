@@ -1,6 +1,6 @@
-import { getRuleDateChecks } from '../../../shared/utils/vaccine/dateWarnings';
-import { buildDoseLabeler } from '../../../shared/utils/vaccine/rulePresentation';
-import { beInputToIso, isoToBeInput } from '../../../shared/utils/vaccine/birthWindow';
+import { getRuleDateChecks } from '@shared/vaccine/dateWarnings';
+import { buildDoseLabeler } from '@shared/vaccine/rulePresentation';
+import { beInputToIso, isoToBeInput } from '@shared/vaccine/birthWindow';
 import { fetchApi } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { useAuth } from '../../../shared/contexts/AuthContext';
@@ -38,7 +38,7 @@ import {
   SelectValue,
 } from '../../../shared/components/ui/select';
 import { Switch } from '../../../shared/components/ui/switch';
-import type { VaccineRule } from '../../../shared/utils/vaccine/ruleEngine';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 // Issue #148: same column-name rule as the server's structural validation (VaccineRules.js)
 const COLUMN_NAME_RE = /^[a-z][a-z0-9_]*_date$/;

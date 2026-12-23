@@ -1,12 +1,11 @@
 import { hasSourceColumn } from './sourceColumns';
 import { isOutPlanRule } from './rulePresentation';
-import type { VaccineDateChecks } from '../../types/vaccineDateChecks';
+import type { VaccineDateChecks } from './types';
 import { dateKey, getRuleDateWarnings } from './dateWarnings';
-import { calendarDay } from './hdcData';
-import { ruleApplicability } from './birthWindow';
+import { calendarDay, fullMonthsBetween } from './calendarDay';
+import { isIsoCalendarDate, ruleApplicability } from './birthWindow';
 import type { BirthWindow } from './birthWindow';
-import { differenceInMonths, isValid } from 'date-fns';
-import type { BirthWindowSide, EpiRecord, InapplicableRule, VaccineStatus } from '../../types';
+import type { BirthWindowSide, EpiRecord, InapplicableRule, VaccineStatus } from './types';
 export interface View1Evaluation {
   unknownVaccines?: string[];
   unknownRuleNames?: string[];
@@ -22,19 +21,20 @@ export interface View1Evaluation {
   inapplicableRules?: InapplicableRule[];
 }
 
+/**
+ * อายุเป็นเดือนเต็ม ณ evaluationDay
+ * @param evaluationDay วันปฏิทินไทย `yyyy-MM-dd` (Issue #238) — ผู้เรียกหาจาก thaiCalendarDay() ครั้งเดียวต่องาน
+ * @throws RangeError เมื่อ evaluationDay ไม่ใช่วันปฏิทิน เพราะการเดาจะทำให้ Pending กับขาดสลับกันโดยเงียบ
+ */
 export const getAgeInMonths = (
   birthDateStr: string | Date | undefined,
-  evaluationDate: Date = new Date(),
+  evaluationDay: string,
 ): number => {
-  if (!birthDateStr) return 999; // If no birth date, assume reached age
-  const day = calendarDay(birthDateStr);
-  if (!day) return 999;
-  const birthDate = new Date(`${day}T00:00:00`);
-
-  if (!isValid(birthDate)) return 999;
-
-  const months = differenceInMonths(evaluationDate, birthDate);
-  return Math.max(0, months);
+  if (!isIsoCalendarDate(evaluationDay))
+    throw new RangeError(`Evaluation date must be a yyyy-MM-dd calendar day: "${evaluationDay}"`);
+  const birthDay = calendarDay(birthDateStr);
+  if (!birthDay) return 999; // If no birth date, assume reached age
+  return fullMonthsBetween(birthDay, evaluationDay);
 };
 
 /** Issue #121 (ADR-0008): born_on_or_after/born_before จาก BirthWindow — วันปฏิทิน ค.ศ. `yyyy-MM-dd` หรือว่าง (ไม่จำกัด) */
@@ -219,18 +219,19 @@ const ruleDatesPresent = (record: EpiRecord, rule: VaccineRule): boolean => {
 /**
  * Evaluate Dynamic View 1 (รายเข็ม)
  * Return structure ให้เข้ากันกับ View1Evaluation
+ * @param evaluationDay วันปฏิทินไทย `yyyy-MM-dd` — ไม่มีค่าเริ่มต้น (Issue #238)
  */
 export const evaluateDynamicV1 = (
   record: EpiRecord,
   rules: VaccineRule[],
-  evaluationDate: Date = new Date(),
+  evaluationDay: string,
 ): View1Evaluation => {
   const missingVaccines: string[] = [];
   const pendingVaccines: string[] = [];
   const pendingRuleNames: string[] = [];
   const results: Record<string, boolean> = {};
 
-  const currentAgeMonths = getAgeInMonths(record.birth, evaluationDate);
+  const currentAgeMonths = getAgeInMonths(record.birth, evaluationDay);
 
   const v1Rules = rules.filter(
     (rule) => rule.view_type === 1 && rule.is_active && !(rule.display_only || isOutPlanRule(rule)),
@@ -315,11 +316,13 @@ const readHdcVerdict = (result: unknown): 'PASS' | 'FAIL' | null => {
  *
  * Issue #101 (ADR-0006): กฎในระบบตัดสิน status เท่านั้น — `result` ของ HDC คืนเป็น hdcVerdict
  * ประกอบ พร้อม hdcMismatch เมื่อคำตัดสินสองฝ่ายขัดกัน (CONTEXT.md §43)
+ *
+ * @param evaluationDay วันปฏิทินไทย `yyyy-MM-dd` — ไม่มีค่าเริ่มต้น (Issue #238)
  */
 export const evaluateDynamicV2 = (
   record: EpiRecord,
   rules: VaccineRule[],
-  evaluationDate: Date = new Date(),
+  evaluationDay: string,
 ): VaccineStatus => {
   const missingVaccines: string[] = [];
   const pendingVaccines: string[] = [];
@@ -328,7 +331,7 @@ export const evaluateDynamicV2 = (
   const notEvaluableVaccines: string[] = [];
   const inapplicableRules: InapplicableRule[] = [];
 
-  const currentAgeMonths = getAgeInMonths(record.birth, evaluationDate);
+  const currentAgeMonths = getAgeInMonths(record.birth, evaluationDay);
 
   const v2Rules = rules.filter((r) => r.view_type === 2 && r.is_active);
 
