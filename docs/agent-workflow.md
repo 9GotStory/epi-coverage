@@ -68,7 +68,7 @@ Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / 
 - **Incumbent `DESIGN.md`:** EPI Coverage already maintains a canonical root [DESIGN.md](../DESIGN.md). Respect its tokens, typography, and component rules verbatim; never silently overwrite `DESIGN.md` or invent tokens without explicit PO approval.
 - **`CONTEXT.md` Is Sole Domain Vocabulary SSOT:** Keep [CONTEXT.md](../CONTEXT.md) at the repository root—**do not rename it to `GLOSSARY.md`**.
 - **No `PRODUCT.md`:** Do not create `PRODUCT.md`. Prefer existing canonical documentation (`README.md`, `CONTEXT.md`, `docs/features.md`, `docs/schema.md`, `docs/spec.md`, `docs/adr/`, GitHub Issues) and never fabricate product context by guessing.
-- **`.impeccable/` Runtime Artifacts:** `.impeccable/` is ignored across Git (`.gitignore`) and Oxlint (`.oxlintrc.json`). Never commit `.impeccable/` runtime artifacts or enable shared Impeccable Live Mode without explicit project-level approval.
+- **`.impeccable/` Runtime Artifacts:** `.impeccable/` is ignored across Git (`.gitignore`), ESLint (`eslint.config.js`) and Prettier (`.prettierignore`). Never commit `.impeccable/` runtime artifacts or enable shared Impeccable Live Mode without explicit project-level approval.
 
 ---
 
@@ -104,7 +104,7 @@ Run all 3 scenarios under real **Network Isolation permitting Loopback only** (z
 
 1. **Standard Offline Verification:** Full offline Verification Gate (`pnpm verify`) passes cleanly with network isolated to loopback only.
 2. **No-Global-Skills / Agent Homes Isolation:** Full offline Verification Gate passes cleanly with agent home and host Global Skills paths isolated/unavailable—proving zero runtime or verification dependence on AI agents or Global Skills.
-3. **`.impeccable/` Artifact Resilience:** Full offline Verification Gate passes cleanly when synthetic `.impeccable/` runtime artifacts are present locally—proving Git, Oxlint, build, and test ignore resilience.
+3. **`.impeccable/` Artifact Resilience:** Full offline Verification Gate passes cleanly when synthetic `.impeccable/` runtime artifacts are present locally—proving Git, ESLint, Prettier, build, and test ignore resilience.
 
 **Additional Acceptance Evidence (Separate — Never a Substitute for the 3 Scenarios):**
 

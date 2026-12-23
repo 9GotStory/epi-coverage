@@ -1,0 +1,8 @@
+# Prettier also reads .gitignore, which covers the local health datasets and scratch scripts.
+dist/
+.cloudflare/
+coverage/
+pnpm-lock.yaml
+.agents/
+.claude/
+.impeccable/

@@ -92,7 +92,7 @@ Google Apps Script
 * jsPDF
 * Vitest
 * Playwright (`@playwright/test`)
-* Oxlint
+* ESLint 10 and Prettier
 
 ### Backend
 
@@ -274,7 +274,7 @@ pnpm verify
 
 1. Node.js 26 / pnpm 12 toolchain check (`.nvmrc` and `package.json` `engines`)
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
-3. Oxlint over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored)
+3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
 5. Vitest suite for the client, shared code and configuration (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
@@ -294,7 +294,7 @@ pnpm test:verify
 
 ```bash
 pnpm typecheck
-pnpm lint
+pnpm check:style
 pnpm test
 pnpm build
 ```

@@ -75,9 +75,9 @@ export function createVerifySteps({ pnpmCommand = getPnpmCommand() } = {}) {
     },
     {
       id: 'lint',
-      label: 'Oxlint',
+      label: 'ESLint and Prettier check',
       command: pnpmCommand,
-      args: ['run', 'lint'],
+      args: ['run', 'check:style'],
     },
     {
       id: 'worker-test',
