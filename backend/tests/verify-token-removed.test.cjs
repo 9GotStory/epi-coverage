@@ -7,8 +7,8 @@
  * like any other unknown action: `401` without a valid session, `400` with one, and Google is
  * never contacted either way.
  *
- * Seam: Router.js `doPost(e)` with the real Auth.js, in a vm context where the Google boundary
- * (`UrlFetchApp`, `CacheService`) and the spreadsheet are recorded stubs.
+ * Seam: Router.js `doPost(e)` with the real Auth.js, in a vm context where `UrlFetchApp` records
+ * every request to Google and the spreadsheet holds synthetic rows.
  * All fixtures are synthetic; no real accounts, tokens, or person data.
  */
 const { test } = require('node:test');
@@ -46,7 +46,6 @@ function harness() {
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ sub: 'synthetic-sub', email: 'nurse@example.test' }) };
       },
     },
-    CacheService: { getScriptCache: () => ({ get: () => null, put() {} }) },
   });
   vm.runInContext(src('Auth.js'), context);
   vm.runInContext(src('Router.js'), context);
