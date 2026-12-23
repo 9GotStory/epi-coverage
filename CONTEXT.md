@@ -739,7 +739,7 @@ A **Session** is the period a User (§33) is signed in. It begins at sign-in, la
 - **Sign-out** ("ออกจากระบบ") is the User choosing to end their own Session.
 - **Session End** ("เซสชันสิ้นสุด") is the server no longer accepting a Session the User did not sign out of: the Session expired, the User's Approval Status (§34) changed, or the Session was removed (Issue #155).
 
-The server says so with `401`, which has no other meaning (ADR-0018). A browser that holds no Session is not a Session End.
+The server says so with `401`, which has no other meaning (ADR-0018). A browser that holds no Session is not a Session End when it asks who is signed in. A request that only a signed-in User makes gets `401` there too: the page that sent it knew a User, so the Session was ended elsewhere (Issue #241).
 
 A Session End is one outcome whatever its cause. A Sign-out in one browser tab is a Session End for the User's other open tabs. A Lost Response (§50) is never a Session End. What the User sees on a Session End is defined in `docs/features.md`.
 

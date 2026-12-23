@@ -46,7 +46,7 @@ function invalidChange(error: z.ZodError): Refusal {
 }
 
 /** Who may change whose row (ADR-0013). */
-function forbidden(actor: SessionUser, target: Target): Refusal | null {
+function refusalFor(actor: SessionUser, target: Target): Refusal | null {
   if (target.id === actor.id) {
     return { status: 403, code: 'OWN_ACCOUNT', message: 'You cannot change your own account.' };
   }
@@ -61,7 +61,7 @@ function forbidden(actor: SessionUser, target: Target): Refusal | null {
 }
 
 /**
- * Holds while both rows still are what `forbidden` was asked about. Without it, two superadmins could
+ * Holds while both rows still are what `refusalFor` was asked about. Without it, two superadmins could
  * reject each other at the same moment and leave none (ADR-0013).
  */
 const stillAllowed = (actor: SessionUser, target: Target): Condition => ({
@@ -97,7 +97,7 @@ users.patch('/:id', async (c) => {
   if (!target) {
     return refuse({ status: 404, code: 'USER_NOT_FOUND', message: 'User not found.' });
   }
-  const refusal = forbidden(actor, target);
+  const refusal = refusalFor(actor, target);
   if (refusal) return refuse(refusal);
 
   if (hoscode && !(await activeFacilities(c)).some((facility) => facility.hoscode === hoscode)) {

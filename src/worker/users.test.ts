@@ -191,6 +191,21 @@ describe('PATCH /api/users/:id changes only what is said', () => {
     expect(await rowOf(tab)).toMatchObject({ hoscode: '00588', role: 'admin' });
   });
 
+  it.each([
+    ['user', 'admin'],
+    ['admin', 'user'],
+    ['user', 'superadmin'],
+    ['superadmin', 'admin'],
+  ])('a superadmin moves a Role from %s to %s (Issue #166)', async (from, to) => {
+    await givenTarget({ role: from, status: 'approved' });
+    const tab = await signedInAs(SUPERADMIN);
+
+    expect((await tab.patch('/api/users/U-target', { role: to })).status).toBe(204);
+
+    expect(await rowOf(tab)).toMatchObject({ role: to, status: 'approved' });
+    expect(await auditLog()).toHaveLength(1);
+  });
+
   it('a superadmin demotes and rejects another superadmin (Issue #166)', async () => {
     await givenTarget({ role: 'superadmin', status: 'approved' });
     const tab = await signedInAs(SUPERADMIN);
@@ -312,6 +327,17 @@ describe('PATCH /api/users/:id refuses the whole request', () => {
     await expectRefused(tab, { change }, { status: 400, code: 'INVALID_CHANGE' });
   });
 
+  it('when it sends back a stored status that is no Approval Status (Issue #162)', async () => {
+    await givenTarget({ status: 'Approved' });
+    const tab = await signedInAs(SUPERADMIN);
+
+    await expectRefused(
+      tab,
+      { change: { status: 'Approved', role: 'admin' } },
+      { status: 400, code: 'INVALID_CHANGE', message: /status/ },
+    );
+  });
+
   it.each(['not json', '[]', 'null', '"approved"'])('when the body is %s', async (change) => {
     await givenTarget();
     const tab = await signedInAs(SUPERADMIN);
@@ -403,11 +429,15 @@ describe('PATCH /api/users/:id refuses the whole request', () => {
     await givenTarget();
     const tab = await signedInAs({ ...ADMIN, role });
 
-    const response = await tab.patch('/api/users/U-target', { status: 'approved' });
+    for (const change of [{ status: 'approved' }, { role: 'admin' }]) {
+      expect((await tab.patch('/api/users/U-target', change)).status).toBe(403);
+    }
 
-    expect(response.status).toBe(403);
     expect(await auditLog()).toEqual([]);
-    expect(await rowOf(await signedInAs(SUPERADMIN))).toMatchObject({ status: 'pending' });
+    expect(await rowOf(await signedInAs(SUPERADMIN))).toMatchObject({
+      status: 'pending',
+      role: 'user',
+    });
   });
 
   it('when it does not come from a page of this app', async () => {

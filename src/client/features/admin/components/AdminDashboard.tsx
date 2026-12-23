@@ -52,6 +52,7 @@ export function AdminDashboard() {
       setUsers(loadedUsers);
       setFacilities(loadedFacilities);
     } catch (err) {
+      setUsers([]); // rows that may be out of date must not be acted on
       setError(errorMessage(err, 'Failed to load users'));
     } finally {
       setIsLoading(false);

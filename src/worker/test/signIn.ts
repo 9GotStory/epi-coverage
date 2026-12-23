@@ -72,22 +72,21 @@ export function browser(ip = nextAddress(), bindings = env) {
     return response;
   }
 
+  /** A request from a page of the app, unless `origin` says otherwise. */
+  const sendBody =
+    (method: 'POST' | 'PATCH') =>
+    (url: string, body: unknown, origin = ORIGIN) =>
+      send(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', Origin: origin },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      });
+
   return {
     cookies,
     get: (url: string) => send(url),
-    /** A request from a page of the app, unless `origin` says otherwise. */
-    post: (url: string, body: unknown, origin = ORIGIN) =>
-      send(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: origin },
-        body: typeof body === 'string' ? body : JSON.stringify(body),
-      }),
-    patch: (url: string, body: unknown, origin = ORIGIN) =>
-      send(url, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Origin: origin },
-        body: typeof body === 'string' ? body : JSON.stringify(body),
-      }),
+    post: sendBody('POST'),
+    patch: sendBody('PATCH'),
   };
 }
 
