@@ -48,7 +48,7 @@ function routerHarness(authResult) {
     validateTokenAndGetRole: () => authResult,
   });
   for (const name of [
-    'verifyGoogleToken', 'loginWithGoogle', 'createUser', 'getTargetConfig',
+    'loginWithGoogle', 'createUser', 'getTargetConfig',
     'getDashboardSummaries', 'getDashboardSummariesMultiYear', 'getDashboardSummaryYears',
     'getVaccineRules', 'getAvailableYears', 'validateOpenDataRequest', 'getCachedOpenData',
     'getAllUsers', 'setupDatabase', 'syncOpenData', 'setupOpenDataTrigger', 'upsertEpiData',

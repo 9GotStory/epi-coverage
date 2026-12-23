@@ -31,12 +31,11 @@ function handleRequest(method, e) {
     
     // 4. Public Actions (ไม่ใช้ Token)
     const publicActions = [
-      'verifyToken', 'loginWithGoogle', 'createUser',
+      'loginWithGoogle', 'createUser',
       'getTargetConfig', 'getDashboardSummaries', 'getDashboardSummariesMultiYear', 'getDashboardSummaryYears', 'getVaccineRules', 'getAvailableYears', 'getOpenData'
     ];
     if (publicActions.includes(action)) {
       switch (action) {
-        case 'verifyToken': return responseJson(verifyGoogleToken(body.idToken));
         case 'loginWithGoogle': return responseJson(loginWithGoogle(body.accessToken, body.ipAddress || '', body.userAgent || ''));
         case 'createUser': return responseJson(createUser(body.accessToken, body.hoscode));
         case 'getTargetConfig': return responseJson(getTargetConfig());

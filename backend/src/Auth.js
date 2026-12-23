@@ -1,36 +1,4 @@
 /**
- * ตรวจสอบ Google JWT Token
- * @param {string} idToken 
- * @returns {object|null} { sub, email, name, ... } หรือ null ถ้าไม่ถูกต้อง
- */
-function verifyGoogleToken(idToken) {
-  // Use a hash or substring of the token to stay within cache key limits (max 250 chars)
-  const cacheKey = 'jwt_' + idToken.substring(idToken.length - 100); 
-  const cache = CacheService.getScriptCache();
-  const cachedData = cache.get(cacheKey);
-  
-  if (cachedData) {
-    return JSON.parse(cachedData);
-  }
-
-  const url = `https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`;
-  try {
-    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    const result = JSON.parse(response.getContentText());
-    
-    if (response.getResponseCode() === 200 && result.sub) {
-      // Cache valid token data for 30 minutes
-      cache.put(cacheKey, JSON.stringify(result), 1800);
-      return result;
-    }
-    return null;
-  } catch (error) {
-    console.error("Token verification error: ", error);
-    return null;
-  }
-}
-
-/**
  * Issue #158: กฎเดียวที่ตัดสินว่า Approval Status ให้สิทธิ์เข้าถึงหรือไม่ — ใช้ร่วมกันทั้ง
  * loginWithGoogle และ validateTokenAndGetRole เพื่อไม่ให้สองที่ตัดสินไม่ตรงกันอีก
  * (sign-in ได้แต่ทุก request ถูกปฏิเสธ = วน Session End) Role ไม่เคยใช้แทนสถานะ (docs/features.md §1)
