@@ -1,11 +1,15 @@
 import type { SessionAnswer } from '@shared/auth';
 import type { HealthStatus } from '@shared/health';
 import { Hono } from 'hono';
+import { sessionEnded } from './access';
+import { auditLog } from './auditLog';
 import type { AppEnv } from './env';
+import { facilities } from './facilities';
 import { googleSignIn } from './googleSignIn';
 import { apiHeaders, requireOwnOrigin } from './protections';
 import { registration } from './registration';
 import { endSession, readSession } from './session';
+import { users } from './users';
 
 export const app = new Hono<AppEnv>();
 
@@ -33,15 +37,13 @@ app.get('/api/health', async (c) => {
 
 app.route('/api/auth/google', googleSignIn);
 app.route('/api/registration', registration);
+app.route('/api/users', users);
+app.route('/api/facilities', facilities);
+app.route('/api/audit-log', auditLog);
 
 app.get('/api/session', async (c) => {
   const user = await readSession(c);
-  if (user === 'ended') {
-    return c.json(
-      { error: { code: 'SESSION_ENDED', message: 'This Session is no longer accepted' } },
-      401,
-    );
-  }
+  if (user === 'ended') return sessionEnded(c);
   return c.json<SessionAnswer>({ user });
 });
 

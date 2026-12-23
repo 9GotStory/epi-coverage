@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { fetchApi } from '../../../shared/lib/api';
+import type { Facility } from '@shared/facilities';
+import type { UserAccount, UserChange } from '@shared/users';
+import { changeUser, fetchFacilities, fetchUsers } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { DataTable } from './data-table';
-import { columns, type UserRow, type UserRowChange } from './columns';
+import { columns } from './columns';
 import { FacilitiesTab } from './FacilitiesTab';
 import { AuditLogsTab } from './AuditLogsTab';
 import { VaccineRuleManager } from './VaccineRuleManager';
@@ -16,10 +18,8 @@ import { toast } from 'sonner';
 
 export function AdminDashboard() {
   const { user: currentUser } = useAuth();
-  const [users, setUsers] = useState<UserRow[]>([]);
-  const [facilities, setFacilities] = useState<
-    { hoscode: string; hosname: string; is_active: boolean }[]
-  >([]);
+  const [users, setUsers] = useState<UserAccount[]>([]);
+  const [facilities, setFacilities] = useState<Facility[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
@@ -29,38 +29,28 @@ export function AdminDashboard() {
 
   const queryClient = useQueryClient();
 
-  const handleUpdateStatus = async (googleId: string, change: UserRowChange) => {
-    setIsUpdating(googleId);
+  const handleChangeUser = async (id: string, change: UserChange) => {
+    const isMove = change.hoscode !== undefined;
+    setIsUpdating(id);
     try {
-      const res = await fetchApi('updateUserStatus', { googleId, ...change });
-      if (res.data?.success) {
-        toast.success(`อัปเดตสิทธิ์ผู้ใช้งานเรียบร้อยแล้ว`);
-        loadUsers();
-      } else {
-        toast.error(res.data?.error || 'ไม่สามารถอัปเดตผู้ใช้งานได้');
-      }
+      await changeUser(id, change);
+      toast.success(isMove ? 'ย้ายสังกัดผู้ใช้งานเรียบร้อยแล้ว' : 'อัปเดตสิทธิ์ผู้ใช้งานเรียบร้อยแล้ว');
     } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการอัปเดต'));
+      toast.error(errorMessage(err, isMove ? 'เกิดข้อผิดพลาดในการย้ายสังกัด' : 'เกิดข้อผิดพลาดในการอัปเดต'));
     } finally {
       setIsUpdating(null);
     }
+    // After a failure too: only the list says whether a Lost Response changed the User
+    loadUsers();
   };
 
   const loadUsers = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [usersRes, facRes] = await Promise.all([
-        fetchApi('getAllUsers', {}),
-        fetchApi('getFacilities', {}),
-      ]);
-
-      if (usersRes.data) {
-        setUsers(usersRes.data);
-      }
-      if (facRes.data) {
-        setFacilities(facRes.data);
-      }
+      const [loadedUsers, loadedFacilities] = await Promise.all([fetchUsers(), fetchFacilities()]);
+      setUsers(loadedUsers);
+      setFacilities(loadedFacilities);
     } catch (err) {
       setError(errorMessage(err, 'Failed to load users'));
     } finally {
@@ -71,23 +61,6 @@ export function AdminDashboard() {
   useEffect(() => {
     loadUsers();
   }, []);
-
-  const handleUpdateFacility = async (googleId: string, newHoscode: string) => {
-    setIsUpdating(googleId);
-    try {
-      const res = await fetchApi('updateUserFacility', { googleId, hoscode: newHoscode });
-      if (res.data?.success) {
-        toast.success(`ย้ายสังกัดผู้ใช้งานเรียบร้อยแล้ว`);
-        loadUsers();
-      } else {
-        toast.error(res.data?.error || 'ไม่สามารถย้ายสังกัดผู้ใช้งานได้');
-      }
-    } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการย้ายสังกัด'));
-    } finally {
-      setIsUpdating(null);
-    }
-  };
 
   return (
     <>
@@ -163,8 +136,7 @@ export function AdminDashboard() {
                   currentUserId: currentUser?.id || '',
                   currentUserRole: currentUser?.role ?? undefined,
                   isUpdating,
-                  handleUpdateStatus,
-                  handleUpdateFacility,
+                  handleChangeUser,
                   facilities,
                 }}
               />

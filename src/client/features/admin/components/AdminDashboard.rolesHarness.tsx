@@ -14,9 +14,9 @@ import { RouterProvider } from 'react-router/dom';
 import { vi } from 'vitest';
 import { AdminDashboard } from './AdminDashboard';
 import { AuthContext } from '../../../shared/contexts/AuthContext';
-import { fetchApi } from '../../../shared/lib/api';
+import { fetchFacilities, fetchUsers } from '../../../shared/lib/api';
 import type { UserRole } from '../../../shared/types';
-import type { UserRow } from './columns';
+import type { UserAccount } from '@shared/users';
 
 // Radix menus in jsdom: pointer-capture stubs and a PointerEvent constructor; menus open by keyboard.
 HTMLElement.prototype.hasPointerCapture ??= () => false;
@@ -25,24 +25,21 @@ HTMLElement.prototype.releasePointerCapture ??= () => undefined;
 HTMLElement.prototype.scrollIntoView ??= () => undefined;
 window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
 
-// `status` is any stored value: the Users sheet can hold a value that is not an Approval Status (Issue #174).
-const person = (google_id: string, role: UserRole, status: string = 'approved'): UserRow => ({
-  id: `id-${google_id}`,
-  google_id,
-  email: `${google_id}@example.test`,
-  name: `ผู้ใช้จำลอง ${google_id}`,
+// `status` is any stored value: the database can hold a value that is not an Approval Status (Issue #174).
+const person = (key: string, role: UserRole, status: string = 'approved'): UserAccount => ({
+  id: `id-${key}`,
+  email: `${key}@example.test`,
+  name: `ผู้ใช้จำลอง ${key}`,
   hoscode: '06422',
   role,
   status,
-  created_at: '2026-01-01',
 });
 
 /** A `user` row whose stored status is exactly `status`, whether or not it is an Approval Status (Issue #174). */
-export const userWithStoredStatus = (googleId: string, status: string) =>
-  person(googleId, 'user', status);
+export const userWithStoredStatus = (key: string, status: string) => person(key, 'user', status);
 
 /** Signs in as `self` with the given Role, next to a pending `user`, an `admin`, a `superadmin` and any `extraRows`. */
-export const renderAdminDashboardAs = (signedInRole: UserRole, extraRows: UserRow[] = []) => {
+export const renderAdminDashboardAs = (signedInRole: UserRole, extraRows: UserAccount[] = []) => {
   const self = person('self', signedInRole);
   const users = [
     self,
@@ -51,11 +48,12 @@ export const renderAdminDashboardAs = (signedInRole: UserRole, extraRows: UserRo
     person('other-superadmin', 'superadmin'),
     ...extraRows,
   ];
-  vi.mocked(fetchApi).mockImplementation(async (action: string) => {
-    if (action === 'getAllUsers') return { data: users };
-    if (action === 'getFacilities') return { data: [] };
-    throw new Error(`unexpected ${action}`);
-  });
+  vi.mocked(fetchUsers).mockResolvedValue(users);
+  vi.mocked(fetchFacilities).mockResolvedValue([
+    { hoscode: '00588', hosname: 'สสอ. จำลอง', is_active: true },
+    { hoscode: '06422', hosname: 'รพ.สต. จำลอง', is_active: true },
+    { hoscode: '06499', hosname: 'รพ.สต. ปิดแล้ว', is_active: false },
+  ]);
   const auth = { user: self } as unknown as React.ContextType<typeof AuthContext>;
   const router = createMemoryRouter([{ path: '/', element: <AdminDashboard /> }]);
   render(
@@ -67,19 +65,19 @@ export const renderAdminDashboardAs = (signedInRole: UserRole, extraRows: UserRo
   );
 };
 
-/** The table row of the User with this `google_id`. */
-export const rowOf = async (googleId: string) =>
-  (await screen.findByText(`${googleId}@example.test`)).closest('tr')!;
+/** The table row of the User of `key`. */
+export const rowOf = async (key: string) =>
+  (await screen.findByText(`${key}@example.test`)).closest('tr')!;
 
-/** Whether the actions menu of the row with this `google_id` is disabled. */
-export const isMenuDisabled = async (googleId: string) => {
-  const row = await rowOf(googleId);
+/** Whether the actions menu of the row of `key` is disabled. */
+export const isMenuDisabled = async (key: string) => {
+  const row = await rowOf(key);
   return (within(row).getByRole('button', { name: 'Open menu' }) as HTMLButtonElement).disabled;
 };
 
-/** Opens the actions menu of the row with this `google_id` and returns it. */
-export const openMenuOf = async (googleId: string) => {
-  const row = await rowOf(googleId);
+/** Opens the actions menu of the row of `key` and returns it. */
+export const openMenuOf = async (key: string) => {
+  const row = await rowOf(key);
   fireEvent.keyDown(within(row).getByRole('button', { name: 'Open menu' }), { key: 'Enter' });
   return screen.getByRole('menu');
 };

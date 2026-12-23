@@ -3,11 +3,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AuthContext } from '../../../shared/contexts/AuthContext';
-import { fetchApi } from '../../../shared/lib/api';
+import { fetchApi, fetchAuditLog } from '../../../shared/lib/api';
 import { AuditLogsTab } from './AuditLogsTab';
 import { FacilitiesTab } from './FacilitiesTab';
 
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: vi.fn() }));
+vi.mock('../../../shared/lib/api');
 
 const facility = (hosname: string) => ({ hoscode: '00588', hosname, is_active: true });
 
@@ -59,13 +59,19 @@ it('shows why the facilities could not be loaded', async () => {
 });
 
 it('lists the Audit Log, or shows why it could not be loaded', async () => {
-  const entry = { log_id: '1', email: 'nurse@example.test', action: 'synthetic_action' };
-  vi.mocked(fetchApi).mockResolvedValueOnce({ data: [entry] });
+  const event = {
+    log_id: '1',
+    email: 'nurse@example.test',
+    action: 'synthetic_action',
+    details: 'Synthetic details',
+    timestamp: '2026-01-01T00:00:00.000Z',
+  };
+  vi.mocked(fetchAuditLog).mockResolvedValueOnce([event]);
   render(<AuditLogsTab />);
   await waitFor(() => expect(screen.getByText('nurse@example.test')).toBeTruthy());
   cleanup();
 
-  vi.mocked(fetchApi).mockRejectedValueOnce(new Error('synthetic failure'));
+  vi.mocked(fetchAuditLog).mockRejectedValueOnce(new Error('synthetic failure'));
   render(<AuditLogsTab />);
   expect(await screen.findByText('synthetic failure')).toBeTruthy();
 });

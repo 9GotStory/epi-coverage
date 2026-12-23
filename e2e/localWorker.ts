@@ -39,6 +39,16 @@ function writeToLocalD1(batch: { sql: string; params: unknown[] }[], attemptsLef
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
+const facilityRow = (facility: { hoscode: string; hosname: string }) => ({
+  sql: 'INSERT OR REPLACE INTO facilities (hoscode, hosname, is_active) VALUES (?, ?, 1)',
+  params: [facility.hoscode, facility.hosname],
+});
+
+/** Writes a Facility in use. */
+export function seedFacility(facility: { hoscode: string; hosname: string }) {
+  writeToLocalD1([facilityRow(facility)]);
+}
+
 /**
  * Writes a Facility and what the Worker holds after a new Google account signed in, and returns the id
  * for the cookie: a test cannot sign in with Google (Issue #240).
@@ -46,10 +56,7 @@ const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 export function seedRegistration(facility: { hoscode: string; hosname: string }): string {
   const id = randomBytes(32).toString('base64url');
   writeToLocalD1([
-    {
-      sql: 'INSERT OR REPLACE INTO facilities (hoscode, hosname, is_active) VALUES (?, ?, 1)',
-      params: [facility.hoscode, facility.hosname],
-    },
+    facilityRow(facility),
     {
       sql: `INSERT INTO registrations (google_id, id_hash, email, name, expires_at)
             VALUES (?, ?, 'e2e-new@example.test', 'ผู้ลงทะเบียน จำลอง', ?)`,

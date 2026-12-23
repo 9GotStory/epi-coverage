@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, vi } from 'vitest';
 import { app } from '../app';
+import { givenSession, givenUser, type SyntheticUser } from './accounts';
 
 /** A browser that signs in with Google, and the Google it signs in with. All data is synthetic. */
 
@@ -81,7 +82,22 @@ export function browser(ip = nextAddress(), bindings = env) {
         headers: { 'Content-Type': 'application/json', Origin: origin },
         body: typeof body === 'string' ? body : JSON.stringify(body),
       }),
+    patch: (url: string, body: unknown, origin = ORIGIN) =>
+      send(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Origin: origin },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      }),
   };
+}
+
+/** A browser that already holds a Session of this User. */
+export async function signedInAs(user: Partial<SyntheticUser>, ip?: string) {
+  const { id } = await givenUser(user);
+  const tab = browser(ip);
+  const [name, value] = (await givenSession(id)).split('=') as [string, string];
+  tab.cookies.set(name, value);
+  return tab;
 }
 
 export const locationOf = (response: Response) =>

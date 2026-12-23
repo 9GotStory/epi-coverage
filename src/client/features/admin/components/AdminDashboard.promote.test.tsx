@@ -13,9 +13,9 @@ import {
   renderAdminDashboardAs,
   userWithStoredStatus,
 } from './AdminDashboard.rolesHarness';
-import { fetchApi } from '../../../shared/lib/api';
+import { changeUser } from '../../../shared/lib/api';
 
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: vi.fn() }));
+vi.mock('../../../shared/lib/api');
 
 afterEach(() => {
   cleanup();
@@ -24,20 +24,11 @@ afterEach(() => {
 
 it('a superadmin promoting a row whose stored status is not an Approval Status sends the Role alone, with no status (Issue #179)', async () => {
   renderAdminDashboardAs('superadmin', [userWithStoredStatus('broken', 'admin')]);
-  // Only this file expects an update: the harness still refuses any other action
-  const harnessApi = vi.mocked(fetchApi).getMockImplementation()!;
-  vi.mocked(fetchApi).mockImplementation(async (action: string, payload?: object) =>
-    action === 'updateUserStatus' ? { data: { success: true } } : harnessApi(action, payload),
-  );
 
   const menu = await openMenuOf('broken');
   fireEvent.click(within(menu).getByText('ตั้งเป็น Admin'));
   fireEvent.click(await screen.findByRole('button', { name: 'ยืนยันปรับสิทธิ์' }));
 
-  await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('updateUserStatus', expect.anything()));
-  const [, payload] = vi
-    .mocked(fetchApi)
-    .mock.calls.find(([action]) => action === 'updateUserStatus')!;
-  expect(payload).toEqual({ googleId: 'broken', role: 'admin' });
-  expect(payload).not.toHaveProperty('status');
+  await waitFor(() => expect(changeUser).toHaveBeenCalled());
+  expect(vi.mocked(changeUser).mock.calls).toEqual([['id-broken', { role: 'admin' }]]);
 });

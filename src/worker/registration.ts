@@ -1,12 +1,9 @@
-import {
-  registrationRequestSchema,
-  type RegistrationAnswer,
-  type RegistrationFacility,
-} from '@shared/registration';
+import { registrationRequestSchema, type RegistrationAnswer } from '@shared/registration';
 import { type Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { auditEvent } from './auditLog';
 import type { AppEnv } from './env';
+import { activeFacilities } from './facilities';
 import { hashOf, HOST_COOKIE, randomToken } from './session';
 
 /**
@@ -55,13 +52,6 @@ async function heldPerson(c: Context<AppEnv>) {
   )
     .bind(await hashOf(id), new Date().toISOString())
     .first<Person>();
-}
-
-async function activeFacilities(c: Context<AppEnv>) {
-  const { results } = await c.env.DB.prepare(
-    'SELECT hoscode, hosname FROM facilities WHERE is_active = 1 ORDER BY hoscode',
-  ).all<RegistrationFacility>();
-  return results;
 }
 
 async function hasAccount(c: Context<AppEnv>, googleId: string) {
