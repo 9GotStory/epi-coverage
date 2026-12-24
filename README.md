@@ -66,7 +66,7 @@ Google Apps Script
 - **Authentication:** Google OAuth ผ่าน Cloudflare Worker, Session อยู่ใน cookie ([ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md))
 - **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การอ่าน สร้างค่าเริ่มต้น คัดลอก และบันทึก Vaccine Rules (ยังไม่รวมคำแนะนำของปุ่ม Auto) การอ่านรายชื่อเด็กและรายการปีงบประมาณ และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การอ่าน สร้างค่าเริ่มต้น คัดลอก บันทึก และแนะนำค่าของ Vaccine Rules การอ่านรายชื่อเด็กและรายการปีงบประมาณ และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
 
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 

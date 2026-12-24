@@ -20,7 +20,6 @@ import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 vi.mock('../../../shared/lib/api', () => ({
-  fetchApi: vi.fn(),
   fetchFiscalYears: vi.fn(async () => []),
 }));
 // jsdom has no ResizeObserver; the Radix Switch/Select in the rule form measure themselves with it.

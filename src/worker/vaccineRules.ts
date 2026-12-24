@@ -1,15 +1,17 @@
 import {
   cloneRulesSchema,
   type RuleAgeGroup,
+  type RuleSuggestionsAnswer,
   seedRulesSchema,
   type StoredVaccineRule,
+  suggestRulesSchema,
   type VaccineRulesAnswer,
 } from '@shared/vaccineRules';
 import { type Context, Hono } from 'hono';
 import { requireAdmin, requireUser } from './access';
 import { addressOf, NO_SUCH_ADDRESS, yearOf } from './address';
 import { auditEvent, type Condition } from './auditLog';
-import { DEFAULT_VACCINE_RULES } from './defaultVaccineRules';
+import { DEFAULT_VACCINE_RULES, suggestSettings } from './defaultVaccineRules';
 import type { AppEnv } from './env';
 import { CHANGED_MEANWHILE, decideSave, type SaveRefusal } from './ruleSave';
 
@@ -222,6 +224,15 @@ vaccineRules.put('/:fiscalYear/:ageGroup', requireUser, requireAdmin, async (c) 
     },
   );
   return written ? c.body(null, 204) : refuse(CHANGED_MEANWHILE);
+});
+
+/** Reads and writes no stored rule: staff review the suggestions and save them with their draft. */
+vaccineRules.post('/suggestions', requireUser, requireAdmin, async (c) => {
+  const request = suggestRulesSchema.safeParse(await c.req.json().catch(() => null));
+  if (!request.success) {
+    return invalidRequest(c, 'rules must be a list of rules with their dose columns.');
+  }
+  return c.json<RuleSuggestionsAnswer>({ suggestions: suggestSettings(request.data.rules) });
 });
 
 vaccineRules.post('/:fiscalYear/defaults', requireUser, requireAdmin, async (c) => {

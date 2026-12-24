@@ -1,4 +1,4 @@
-import type { RuleAgeGroup, StoredVaccineRule } from '@shared/vaccineRules';
+import type { RuleAgeGroup, RuleSuggestion, StoredVaccineRule } from '@shared/vaccineRules';
 
 /**
  * The Vaccine Rules a Fiscal Year starts from (docs/features.md §3.1). They are a starting point: once
@@ -35,6 +35,18 @@ export const TARGET_AGE_OF_FIELD: Record<string, number> = Object.fromEntries(
   }).flatMap(([months, fields]) => fields.map((field) => [field, Number(months)])),
 );
 
+type DoseColumns = Pick<StoredVaccineRule, 'required_fields' | 'branch_alt_fields'>;
+
+const fieldsOf = (rule: DoseColumns) => [...rule.required_fields, ...rule.branch_alt_fields];
+
+/** The default Target Age of a rule: that of its latest dose, or `null` when it has no known column. */
+function targetAgeOf(rule: DoseColumns): number | null {
+  const ages = fieldsOf(rule)
+    .filter((field) => Object.hasOwn(TARGET_AGE_OF_FIELD, field))
+    .map((field) => TARGET_AGE_OF_FIELD[field]!);
+  return ages.length > 0 ? Math.max(...ages) : null;
+}
+
 type Dose = Omit<DefaultRule, 'age_group' | 'view_type' | 'date_checks'>;
 
 /** Its Target Age is that of its latest dose column unless `rest` says otherwise. */
@@ -53,11 +65,8 @@ const dose = (
   branch_alt_fields: [],
   is_required_for_v2: true,
   is_active: true,
-  target_age_months: Math.max(
-    ...[...required_fields, ...(rest.branch_alt_fields ?? [])].map(
-      (field) => TARGET_AGE_OF_FIELD[field]!,
-    ),
-  ),
+  target_age_months:
+    targetAgeOf({ required_fields, branch_alt_fields: rest.branch_alt_fields ?? [] }) ?? undefined,
   note: '',
   born_on_or_after: '',
   born_before: '',
@@ -180,13 +189,11 @@ const DOSES: Record<RuleAgeGroup, { view1: Dose[]; view2: Dose[] }> = {
 const seriesOf = (field: string) =>
   /^(hbv|dtp|hib|ipv|opv|mmr|pcv|je|j1|rv2|rv3)\d+_date$/.exec(field)?.[1];
 
-const fieldsOf = (rule: Dose) => [...rule.required_fields, ...rule.branch_alt_fields];
-
 /**
  * Pairs every dose of the rule with the other doses of its series in the Age Group. The Target Age puts
  * them in order, never the column number.
  */
-function dateChecksOf(rule: Dose, ageGroupFields: string[]): DefaultRule['date_checks'] {
+function dateChecksOf(rule: DoseColumns, ageGroupFields: string[]) {
   const own = fieldsOf(rule);
   const pairs = ageGroupFields.flatMap((field) =>
     ageGroupFields
@@ -201,16 +208,28 @@ function dateChecksOf(rule: Dose, ageGroupFields: string[]): DefaultRule['date_c
   );
   return {
     before_birth: true,
-    allow_on_birth: rule.target_age_months === 0,
+    allow_on_birth: targetAgeOf(rule) === 0,
     same_day_pairs: pairs,
     ordered_pairs: pairs,
   };
 }
 
+const allFieldsOf = (rules: DoseColumns[]) => [...new Set(rules.flatMap(fieldsOf))];
+
+/** Suggests settings for the rules of one Age Group from their dose columns alone. */
+export function suggestSettings(rules: (DoseColumns & { rule_id: string })[]): RuleSuggestion[] {
+  const fields = allFieldsOf(rules);
+  return rules.map((rule) => ({
+    rule_id: rule.rule_id,
+    target_age_months: targetAgeOf(rule),
+    date_checks: dateChecksOf(rule, fields),
+  }));
+}
+
 /** In the order staff see them. */
 export const DEFAULT_VACCINE_RULES: DefaultRule[] = Object.entries(DOSES).flatMap(
   ([ageGroup, { view1, view2 }]) => {
-    const fields = [...new Set([...view1, ...view2].flatMap(fieldsOf))];
+    const fields = allFieldsOf([...view1, ...view2]);
     return [view1, view2].flatMap((doses, index) =>
       doses.map((rule) => ({
         ...rule,
