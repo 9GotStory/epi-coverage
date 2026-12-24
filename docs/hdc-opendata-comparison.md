@@ -4,13 +4,13 @@
 
 **HDC OpenData** is a preaggregated annual standard-report reference. **EPI Coverage** imports HDC person-level exports and evaluates these data using active `vaccine_rules`. These are complementary sources; equal data origin does not guarantee identical numerator definitions, source dates, or eligible denominators.
 
-The optional per-dose panel, "ความครอบคลุมรายวัคซีนตาม HDC", shows HDC Dose Coverage (`CONTEXT.md` §56) beside the View 1 evaluation. It is **read-only**, nested under `/dashboard` → age 1 / 2 / 3 / 5 → annual `View 1`; View 2 has its own Fully Immunized reference panel (see below). The card remains collapsed by default and fetches from existing GAS `getOpenData` only when expanded. The main Dashboard EPI scores, View 1/2, source records, upload procedures, threshold targets, historical snapshots, facility leaderboards, and Tracking UI remain unchanged.
+The optional per-dose panel, "ความครอบคลุมรายวัคซีนตาม HDC", shows HDC Dose Coverage (`CONTEXT.md` §56) beside the View 1 evaluation. It is **read-only**, nested under `/dashboard` → age 1 / 2 / 3 / 5 → annual `View 1`; View 2 has its own Fully Immunized reference panel (see below). The card remains collapsed by default and fetches from `GET /api/opendata` only when expanded. The main Dashboard EPI scores, View 1/2, source records, upload procedures, threshold targets, historical snapshots, facility leaderboards, and Tracking UI remain unchanged.
 
 ### Single source of vaccine identity
 
 Vaccine rows and labels are rendered from the **`view1Breakdown` of the selected annual EPI Dashboard Summary** (`dashboard_summaries`), which is generated from `vaccine_rules` at processing time. For cross-source mapping, compare the **persisted `metric_key`** with exactly one active View 1 rule in `vaccine_rules` for that fiscal year and age, then check the **exact** HDC code, vaccine group, physical required fields, rule branch fields, and evaluation logic. No fuzzy display-name joins, no hand-entered UI vaccine list, no fabrication for an older summary lacking metric identity.
 
-Because the OpenData API has its own metric column names, a small **age-report crosswalk** is required in `frontend/src/shared/utils/hdcAnnualReference.ts`. This crosswalk is only for the relationship between confirmed HDC aggregate columns and EPI rule fields; it is **not** a parallel Vaccine Rules Engine.
+Because the OpenData API has its own metric column names, a small **age-report crosswalk** is required in `src/client/shared/utils/hdcAnnualReference.ts`. This crosswalk is only for the relationship between confirmed HDC aggregate columns and EPI rule fields; it is **not** a parallel Vaccine Rules Engine.
 
 | Age     | OpenData table | Exact report ID                    | View 1 metrics linked to EPI rules                                                                                                                                                                                                                                     |
 | ------- | -------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ These are source-snapshot examples from October 2026, **not timeless fixed asser
 
 ### Aggregation contract
 
-Read `getOpenData` with `{ payload: { tableName: ageReport.table, year: String(selectedFiscalYear) } }`. The backend serves existing `opendata_cache` rows, possibly falling back to upstream. The frontend independently checks:
+Read `GET /api/opendata/:fiscalYear/:table`. The Worker answers with the `opendata_cache` rows of its last successful sync and never asks MOPH on request. The frontend independently checks:
 
 - Exact HDC standard report `id` and selected `b_year`; district prefix `5406` only.
 - Five-digit `hospcode`, eight-digit `areacode`, unique `(hospcode,areacode)` pair.
@@ -55,7 +55,7 @@ Read `getOpenData` with `{ payload: { tableName: ageReport.table, year: String(s
 ## View 2: HDC Fully Immunized reference panel (Issue #186)
 
 - **View 1** owns the on-demand per-dose HDC panel (HDC Dose Coverage, `s_epi1/2/3/5`).
-- **View 2** keeps its Fully Immunized score, rule-based vaccine details and facility performance. Below the rule results it has one collapsed panel, "ความครอบคลุมตาม HDC (Fully Immunized)", that shows HDC Coverage (`CONTEXT.md` §53) from `s_epi_complete`: the percentage, `result/target คน` and the processing round (`date_com`), for the selected age and fiscal year, district `5406` only, whole fiscal year only. It fetches from `getOpenData` only when expanded.
+- **View 2** keeps its Fully Immunized score, rule-based vaccine details and facility performance. Below the rule results it has one collapsed panel, "ความครอบคลุมตาม HDC (Fully Immunized)", that shows HDC Coverage (`CONTEXT.md` §53) from `s_epi_complete`: the percentage, `result/target คน` and the processing round (`date_com`), for the selected age and fiscal year, district `5406` only, whole fiscal year only. It fetches from `GET /api/opendata` only when expanded.
 - The panel shows the HDC figure alone. It computes no HDC − View 2 difference and no Coverage Goal comparison: `s_epi_complete` is a single all-or-nothing numerator/denominator under the Ministry's criteria, and the View 2 rules can differ from them (see #126), so a gap would mix different criteria with different data. In FY2569 its 3/5-year denominators also differed from the corresponding HDC dose reports; do not mix denominators across indicator families.
 - Validation follows the per-dose aggregation contract above, using the annual `target`/`result` columns: exact report `id` and `b_year`, district prefix `5406`, five-digit `hospcode` and eight-digit `areacode` strings, unique `(hospcode,areacode)`, one `date_com` round, non-negative integer counts with `result ≤ target` per row, and a positive total target. Any failure shows "ข้อมูล HDC ไม่ถูกต้อง"; no eligible row shows "ยังไม่มีข้อมูลจาก HDC"; a failed request shows its own error. None of these shows a number, and an EPI value never stands in.
 - The View 2 result is decided by the configured View 2 Vaccine Rules; the imported HDC `record.result` is supporting information and never changes it (ADR-0006, #101). Matching percentages with HDC are not independent evidence that the clinical validation algorithms are identical.

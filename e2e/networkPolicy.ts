@@ -4,9 +4,6 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const ALLOWED_NON_NETWORK_PROTOCOLS = new Set(['data:', 'blob:', 'about:']);
 const LOOPBACK_PROTOCOLS = new Set(['http:', 'https:']);
 
-/** On the app's own origin, because its Content Security Policy allows no other (playwright.config.ts). */
-export const SYNTHETIC_GAS_URL_PATTERN = /\/e2e-gas\?/;
-
 export function isLoopbackHostname(hostname: string): boolean {
   return LOOPBACK_HOSTS.has(hostname.toLowerCase());
 }

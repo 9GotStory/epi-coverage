@@ -28,6 +28,7 @@ import {
   type ImportUndoPreview,
   type TypedConfirmations,
 } from '@shared/imports';
+import { openDataAnswerSchema, type OpenDataTable } from '@shared/openData';
 import {
   registrationAnswerSchema,
   type RegistrationAnswer,
@@ -353,40 +354,13 @@ export async function suggestRuleSettings(rules: SuggestRules['rules']): Promise
   return checkAnswer(ruleSuggestionsAnswerSchema, answer).suggestions;
 }
 
-const GAS_URL = import.meta.env.VITE_GAS_API_URL;
-
 /**
- * The GAS backend, for features that are not ported to the Worker yet. It knows nothing of the Worker's
- * Session, so it refuses every action that needs one, and its 401 is not a Session End.
+ * Aggregate HDC OpenData (CONTEXT.md §15) of the district, as MOPH sent it; also for a visitor who is not
+ * signed in. It is empty while MOPH has nothing for the Fiscal Year or no sync has fetched it.
  */
-export async function fetchApi(action: string, payload: object = {}) {
-  if (!GAS_URL) {
-    throw new Error('VITE_GAS_API_URL is missing in .env');
-  }
-
-  try {
-    // text/plain avoids a CORS preflight, which GAS cannot answer
-    const response = await sendRequest(`${GAS_URL}?action=${action}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
-      },
-      body: JSON.stringify({ action, ...payload }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    const data = await response.json();
-
-    if (data.status && data.status !== 200) {
-      throw new ServerAnswerError(data.data?.error || `API returned status ${data.status}`);
-    }
-
-    return data;
-  } catch (error) {
-    console.error(`API Error (${action}):`, error);
-    throw error;
-  }
+export async function fetchOpenData(
+  fiscalYear: number,
+  table: OpenDataTable,
+): Promise<Record<string, unknown>[]> {
+  return (await readWorker(`/api/opendata/${fiscalYear}/${table}`, openDataAnswerSchema)).records;
 }

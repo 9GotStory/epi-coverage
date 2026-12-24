@@ -5,8 +5,6 @@ import { E2E_STATE_DIR, LOCAL_D1_ID } from './e2e/localWorker';
  * E2E against the local Worker and a local D1 with synthetic data (Issues #93, #239):
  * - the app specs run on the production build, so its Content Security Policy is in force;
  * - a spec signs in by seeding a Session in that database (e2e/localWorker.ts);
- * - features still on the GAS backend call `/e2e-gas` on the app's own origin, which `page.route`
- *   answers with fixtures;
  * - spec files end in .e2e.ts so that Vitest does not collect them.
  */
 export default defineConfig({
@@ -30,7 +28,7 @@ export default defineConfig({
       timeout: 120_000,
       // Always a fresh build and database: a server left running would test old code
       reuseExistingServer: false,
-      env: { VITE_GAS_API_URL: '/e2e-gas', E2E_STATE_DIR },
+      env: { E2E_STATE_DIR },
     },
     {
       // Only for dev-server-files.e2e.ts

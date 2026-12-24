@@ -1,4 +1,5 @@
 import type { DashboardSummary, SummaryPeriod } from '../src/shared/dashboardSummaries';
+import type { OpenDataTable } from '../src/shared/openData';
 import type { RuleAgeGroup } from '../src/shared/vaccineRules';
 import { seedRecords } from '../scripts/syntheticRecords';
 import {
@@ -58,6 +59,21 @@ export function seedDashboardSummary(
         JSON.stringify(summary),
         '2026-10-30T16:00:00.000Z',
       ],
+    },
+  ]);
+}
+
+/** Writes one record of aggregate HDC OpenData, as the daily sync does. */
+export function seedOpenData(
+  table: OpenDataTable,
+  fiscalYear: number,
+  record: { hospcode: string; areacode: string; [column: string]: unknown },
+) {
+  writeToLocalD1([
+    {
+      sql: `INSERT INTO opendata_cache (table_name, fiscal_year, hospcode, areacode, raw_json)
+            VALUES (?, ?, ?, ?, ?)`,
+      params: [table, String(fiscalYear), record.hospcode, record.areacode, JSON.stringify(record)],
     },
   ]);
 }

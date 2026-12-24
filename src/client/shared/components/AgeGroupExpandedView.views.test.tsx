@@ -7,7 +7,7 @@ import { AgeGroupExpandedView } from './AgeGroupExpandedView';
 import type { LegacyCompatibleGroupSummary } from '../utils/dashboardLogic';
 
 // The View 2 HDC panel (Issue #186) queries only when opened; these tests keep it collapsed.
-vi.mock('../lib/api', () => ({ fetchApi: vi.fn() }));
+vi.mock('../lib/api', () => ({ fetchOpenData: vi.fn() }));
 function render(ui: ReactElement) {
   return rtlRender(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
 }

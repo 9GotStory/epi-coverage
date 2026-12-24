@@ -2,8 +2,6 @@
 /**
  * The one module that talks to a backend. Issue #239: the Worker's API answers with real HTTP statuses.
  * A 401 is a Session End (CONTEXT.md §51); no answer is a Lost Response (§50) and never a Session End.
- * Until its last caller is ported, `fetchApi` still reaches the GAS backend, whose answers say nothing
- * about the User's Session.
  *
  * Seam: the exported functions with the global `fetch` stubbed, listening for `auth:unauthorized` on
  * `window`. All payloads are synthetic.
@@ -13,7 +11,6 @@ import { safePreflight, syncPreflight, writtenBatch } from '../test/importAnswer
 import {
   changeUser,
   confirmImport,
-  fetchApi,
   fetchAuditLog,
   fetchCoverageGoals,
   fetchDashboardSummaries,
@@ -21,6 +18,7 @@ import {
   fetchEpiRecords,
   fetchFacilities,
   fetchFiscalYears,
+  fetchOpenData,
   fetchRegistration,
   fetchSession,
   fetchUsers,
@@ -33,8 +31,6 @@ import {
   signOut,
   switchFacility,
 } from './api';
-
-vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
 
 const LOST_RESPONSE_MESSAGE = 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ — คำขออาจทำงานสำเร็จแล้ว โปรดตรวจสอบก่อนทำซ้ำ';
 
@@ -380,30 +376,16 @@ describe('Issue #247 — Import', () => {
   });
 });
 
-describe('fetchApi, the GAS backend until it is ported', () => {
-  it('a 200 resolves with the data', async () => {
-    answerWith(Response.json({ status: 200, data: { success: true } }));
-    await expect(fetchApi('getOpenData', {})).resolves.toEqual({
-      status: 200,
-      data: { success: true },
-    });
+describe('fetchOpenData, the aggregate HDC OpenData that the Worker keeps', () => {
+  it('asks this system for one dataset and Fiscal Year, and returns the records as they are', async () => {
+    const records = [{ hospcode: '06422', areacode: '54060101', target: 8, nested: { a: null } }];
+    const request = answerWith(Response.json({ records }));
+    await expect(fetchOpenData(2569, 's_epi1')).resolves.toEqual(records);
+    expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/opendata/2569/s_epi1']);
   });
 
-  it.each([401, 405, 500])(
-    "Issue #217: an error status %i is the server's answer; it never ends the Session (Issue #239)",
-    async (status) => {
-      answerWith(Response.json({ status, data: { error: 'Synthetic refusal' } }));
-      const error = await failureOf(fetchApi('getOpenData', {}));
-      expect(error).toBeInstanceOf(ServerAnswerError);
-      expect(error.message).toBe('Synthetic refusal');
-      expect(sessionEnds).toBe(0);
-    },
-  );
-
-  it('Issue #217: a request whose answer never arrived is a Lost Response', async () => {
-    answerWith(new TypeError('Failed to fetch'));
-    const error = await failureOf(fetchApi('getOpenData', {}));
-    expect(error).toBeInstanceOf(LostResponseError);
-    expect(sessionEnds).toBe(0);
+  it('an answer of another shape is a Lost Response, not an empty year', async () => {
+    answerWith(Response.json({ statusCode: 200, data: [] }));
+    expect(await failureOf(fetchOpenData(2569, 's_epi1'))).toBeInstanceOf(LostResponseError);
   });
 });

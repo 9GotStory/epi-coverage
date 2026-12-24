@@ -2,11 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fetchApi } from '../lib/api';
+import { fetchOpenData } from '../lib/api';
 import { AgeGroupExpandedView } from './AgeGroupExpandedView';
 import type { LegacyCompatibleGroupSummary } from '../utils/dashboardLogic';
 
-vi.mock('../lib/api', () => ({ fetchApi: vi.fn() }));
+vi.mock('../lib/api', () => ({ fetchOpenData: vi.fn() }));
 vi.mock('../hooks/useTargetSettings', () => ({
   useTargetSettings: () => ({ getTarget: () => undefined }),
 }));
@@ -59,8 +59,8 @@ function row(age: Age, over: Record<string, unknown> = {}): Record<string, unkno
   };
 }
 
-function respond(rows: unknown[]) {
-  vi.mocked(fetchApi).mockResolvedValue({ status: 200, data: { statusCode: 200, data: rows } });
+function respond(rows: Record<string, unknown>[]) {
+  vi.mocked(fetchOpenData).mockResolvedValue(rows);
 }
 
 function renderView(age: Age = '1yr', quarter: 'all' | 1 | 2 | 3 | 4 = 'all') {
@@ -91,13 +91,11 @@ describe('Issue #186 — View 2 shows HDC Coverage as a reference panel', () => 
     renderView('1yr');
     const toggle = screen.getByRole('button', { name: PANEL });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(fetchApi).not.toHaveBeenCalled();
+    expect(fetchOpenData).not.toHaveBeenCalled();
 
     const panel = openPanel();
     expect(await panel.findByText('75.0%')).toBeTruthy();
-    expect(fetchApi).toHaveBeenCalledWith('getOpenData', {
-      payload: { tableName: 's_epi_complete', year: '2569' },
-    });
+    expect(fetchOpenData).toHaveBeenCalledWith(2569, 's_epi_complete');
     expect(panel.getByText('6/8 คน')).toBeTruthy();
     expect(panel.getByText('ข้อมูล HDC ณ 31/10/2026 03:01')).toBeTruthy();
     expect(
@@ -174,17 +172,8 @@ describe('Issue #186 — View 2 shows HDC Coverage as a reference panel', () => 
     expect(panel.queryByText(/คน$/)).toBeNull();
   });
 
-  it.each([
-    [
-      'a non-200 envelope',
-      () =>
-        vi
-          .mocked(fetchApi)
-          .mockResolvedValue({ status: 200, data: { statusCode: 500, error: 'boom' } }),
-    ],
-    ['a rejected request', () => vi.mocked(fetchApi).mockRejectedValue(new Error('network down'))],
-  ])('reports %s as a request error, apart from invalid data', async (_case, arrange) => {
-    arrange();
+  it('reports a refused request as a request error, apart from invalid data', async () => {
+    vi.mocked(fetchOpenData).mockRejectedValue(new Error('network down'));
     renderView('1yr');
     const panel = openPanel();
     expect(await panel.findByText(/^ไม่สามารถดึงข้อมูล HDC ได้/)).toBeTruthy();

@@ -2,7 +2,7 @@
 
 ระบบติดตามและวิเคราะห์ความครอบคลุมการได้รับวัคซีนเด็ก สำหรับสนับสนุนการดำเนินงานระดับพื้นที่และสำนักงานสาธารณสุขอำเภอ
 
-EPI Coverage แสดงผลข้อมูลรายบุคคลจากแหล่งข้อมูล EPI ที่นำเข้า โดยประเมินตามเกณฑ์วัคซีนที่เจ้าหน้าที่ตั้งค่าใน `vaccine_rules` ส่วนข้อมูลสถิติรวมจาก MOPH/HDC OpenData จัดเก็บใน Backend cache แยกต่างหาก (ADR-0002) และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน GAS action `getOpenData` โดยไม่มีแท็บ OpenData บนหน้า EPI Tracking
+EPI Coverage แสดงผลข้อมูลรายบุคคลจากแหล่งข้อมูล EPI ที่นำเข้า โดยประเมินตามเกณฑ์วัคซีนที่เจ้าหน้าที่ตั้งค่าใน `vaccine_rules` ส่วนข้อมูลสถิติรวมจาก MOPH/HDC OpenData จัดเก็บใน Backend cache แยกต่างหาก (ADR-0002) และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน `GET /api/opendata` โดยไม่มีแท็บ OpenData บนหน้า EPI Tracking
 
 ---
 
@@ -12,7 +12,7 @@ EPI Coverage แสดงผลข้อมูลรายบุคคลจา�
 
 - ติดตามการได้รับวัคซีนรายบุคคล (View 1) ตามเกณฑ์ที่ตั้งค่าใน `vaccine_rules`;
 - ประเมินผล Fully Immunized (View 2) ตามเกณฑ์ View 2 ที่ตั้งค่าเป็นหลัก พร้อมแสดงค่า `result` ที่นำเข้าจาก HDC ประกอบและป้ายแจ้งผลไม่ตรงกับ HDC (ADR-0006);
-- ซิงค์และจัดเก็บข้อมูลสถิติรวมจาก MOPH/HDC OpenData ใน Backend cache แยกต่างหาก และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า `/dashboard` ผ่าน GAS action `getOpenData` (ADR-0002, ADR-0004, `docs/features.md` §3.5);
+- ซิงค์และจัดเก็บข้อมูลสถิติรวมจาก MOPH/HDC OpenData ใน Backend cache แยกต่างหาก และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า `/dashboard` ผ่าน `GET /api/opendata` (ADR-0002, ADR-0004, `docs/features.md` §3.5);
 - นำเข้าข้อมูล EPI ตามกลุ่มอายุ;
 - จัดการหน่วยบริการและผู้ใช้งาน;
 - จัดการเกณฑ์วัคซีนแบบ configurable;
@@ -34,7 +34,7 @@ EPI Coverage แสดงผลข้อมูลรายบุคคลจา�
 
 ใช้ข้อมูลรายบุคคลที่นำเข้า โดยตัดสินผล Fully Immunized ตามกฎ View 2 ที่เจ้าหน้าที่ตั้งค่าใน `vaccine_rules` เป็นหลัก (Accepted [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md)) และแสดงค่า `result` ที่นำเข้าจาก HDC ประกอบเคียงข้างพร้อมป้าย **“ผลไม่ตรงกับ HDC”** เมื่อคำตัดสินผ่าน/ไม่ผ่านขัดกัน เพื่อให้เจ้าหน้าที่ตรวจสอบ
 
-ข้อมูล MOPH/HDC OpenData เป็นข้อมูลรวม (aggregate) ที่ซิงค์และจัดเก็บใน Backend cache แยกต่างหาก (ADR-0002, ADR-0004) ไม่มีแท็บ OpenData / View 3 บนหน้า EPI Tracking แต่แสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน GAS action `getOpenData` (`docs/features.md` §3.5, `docs/spec.md` §3.1) โดยไม่เปลี่ยนแปลงผลประเมินรายบุคคลหรือคะแนน EPI
+ข้อมูล MOPH/HDC OpenData เป็นข้อมูลรวม (aggregate) ที่ซิงค์และจัดเก็บใน Backend cache แยกต่างหาก (ADR-0002, ADR-0004) ไม่มีแท็บ OpenData / View 3 บนหน้า EPI Tracking แต่แสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน `GET /api/opendata` (`docs/features.md` §3.5, `docs/spec.md` §3.1) โดยไม่เปลี่ยนแปลงผลประเมินรายบุคคลหรือคะแนน EPI
 
 รายละเอียด business behavior ที่เป็น canonical source ดูที่ `docs/features.md`
 
@@ -64,9 +64,9 @@ Google Apps Script
 - **Backend/API:** Google Apps Script
 - **Persistence:** Google Sheets
 - **Authentication:** Google OAuth ผ่าน Cloudflare Worker, Session อยู่ใน cookie ([ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md))
-- **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
+- **External aggregate data:** MOPH/HDC OpenData ซิงค์โดย Cloudflare Worker วันละครั้ง (ADR-0004) และอ่านบน `/dashboard` ผ่าน `GET /api/opendata` (`docs/spec.md` §3.1)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การคำนวณและอ่าน Dashboard Summary การอ่าน สร้างค่าเริ่มต้น คัดลอก บันทึก และแนะนำค่าของ Vaccine Rules การอ่านรายชื่อเด็กและรายการปีงบประมาณ และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การคำนวณและอ่าน Dashboard Summary การอ่าน สร้างค่าเริ่มต้น คัดลอก บันทึก และแนะนำค่าของ Vaccine Rules การอ่านรายชื่อเด็กและรายการปีงบประมาณ การอ่าน Audit Log และการซิงค์กับการอ่าน HDC OpenData แอปที่รันจาก `main` ไม่เรียก GAS แล้ว ส่วน Pages + GAS เดิมยังทำงานจนกว่าจะเลิกใช้
 
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 
@@ -176,8 +176,6 @@ Install the Playwright Chromium browser binary for E2E tests (online setup step,
 ```bash
 pnpm setup:browsers
 ```
-
-The app reads the GAS endpoint for features that are not ported yet from an untracked `.env` file at the repository root (`VITE_GAS_API_URL`).
 
 To sign in locally, put the Worker's secrets in an untracked `.dev.vars` file at the repository root. Sign-in is refused without the first two:
 
@@ -385,7 +383,7 @@ Complete ADR Index (`ADR-0001`–`ADR-0020`):
 - [ADR-0002](docs/adr/0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData (**Accepted**)
 - [ADR-0003](docs/adr/0003-centralize-config-driven-vaccine-rules.md) — Centralize configurable vaccine-rule ownership in the backend (**Accepted**)
 - [ADR-0004](docs/adr/0004-rate-limit-safe-moph-opendata-sync.md) — Use paced, bounded retries for MOPH OpenData synchronization (**Accepted**)
-- [ADR-0005](docs/adr/0005-route-opendata-through-external-relay.md) — Route OpenData acquisition through an external fetch relay (**Deprecated** — Workers runtime rejected at Issue #39 canary; acquisition is direct GAS → MOPH under ADR-0004)
+- [ADR-0005](docs/adr/0005-route-opendata-through-external-relay.md) — Route OpenData acquisition through an external fetch relay (**Deprecated** — Workers runtime rejected at Issue #39 canary; acquisition is direct from the backend to MOPH under ADR-0004)
 - [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md) — The staff-configured `vaccine_rules` sheet is the primary source for follow-up; rule evaluation is authoritative for View 2 (**Accepted**)
 - [ADR-0007](docs/adr/0007-mandatory-import-preflight.md) — Every EPI import runs a read-only, server-enforced preflight; risky imports need typed confirmation (**Accepted**)
 - [ADR-0008](docs/adr/0008-vaccine-rule-birth-window-keyed-on-birth-date.md) — A schedule change between cohorts is a per-rule Birth Window keyed on birth date (**Accepted**)

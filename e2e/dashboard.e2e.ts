@@ -3,11 +3,11 @@ import { thaiCalendarDay, thaiFiscalYear } from '../src/shared/vaccine/calendarD
 import { expect, test } from './test';
 import { signInAs } from './helpers';
 import { summaryFixture, syntheticUser } from './fixtures';
-import { seedCoverageGoal, seedDashboardSummary } from './localWorker';
+import { seedCoverageGoal, seedDashboardSummary, seedOpenData } from './localWorker';
 
 /**
  * The public Summary Dashboard and the year comparison, with Dashboard Summaries and Coverage Goals from the
- * real Worker and D1 (Issues #80, #200, #242, #251). All data is synthetic.
+ * real Worker and D1, and HDC OpenData beside them (Issues #80, #200, #242, #251, #253). All data is synthetic.
  */
 
 /** The page opens on the current Fiscal Year. */
@@ -18,6 +18,15 @@ test.beforeAll(() => {
   seedDashboardSummary('1yr', FISCAL_YEAR, summaryFixture());
   seedDashboardSummary('1yr', FISCAL_YEAR, summaryFixture({ total: 1, view2Coverage: 12.5 }), '1');
   seedDashboardSummary('1yr', FISCAL_YEAR - 1, summaryFixture({ view2Coverage: 44.44 }));
+  seedOpenData('s_epi_complete', FISCAL_YEAR, {
+    id: '28dd2c7955ce926456240b2ff0100bde', // the 1-year report
+    b_year: String(FISCAL_YEAR),
+    hospcode: '06422',
+    areacode: '54060101',
+    date_com: '202612010301',
+    target: 8,
+    result: 5,
+  });
   // Issue #80: an older summary without the fields that the cards need
   seedDashboardSummary('2yr', FISCAL_YEAR, { total: 9, view2Coverage: 77.77, view2Passed: 7 });
 });
@@ -61,6 +70,21 @@ test('a visitor sees district totals, vaccines and Coverage Goals, and no Facili
   await page.getByRole('combobox', { name: 'ปีงบประมาณ' }).click();
   await page.getByRole('option', { name: String(FISCAL_YEAR - 1) }).click();
   await expect(card.getByText('44.44%').first()).toBeVisible();
+});
+
+test('a visitor sees HDC Coverage, which comes from this system and never from MOPH', async ({
+  page,
+}) => {
+  // The network guard of every test refuses a request to MOPH
+  const { card } = await openDashboard(page);
+  await card.getByRole('button', { name: 'ดูรายละเอียดการประเมิน' }).click();
+  const answer = page.waitForResponse((response) => response.url().includes('/api/opendata/'));
+
+  await card.getByRole('button', { name: 'ความครอบคลุมตาม HDC (Fully Immunized)' }).click();
+
+  expect((await answer).status()).toBe(200);
+  await expect(card.getByText('62.5%')).toBeVisible();
+  await expect(card.getByText('5/8 คน')).toBeVisible();
 });
 
 test('a signed-in user sees every Facility, and both years in the comparison', async ({

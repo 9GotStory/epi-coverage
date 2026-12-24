@@ -1,5 +1,5 @@
 import { expect, test } from './test';
-import { mockGasApi, signInAs } from './helpers';
+import { signInAs } from './helpers';
 import { syntheticUser } from './fixtures';
 
 test.describe('หน้า login (ไม่มีตัวตน)', () => {
@@ -32,7 +32,6 @@ test.describe('Session จาก D1 ของ Worker ในเครื่อง
     await signInAs(context, syntheticUser({ id: 'e2e-sign-out', google_id: 'e2e-sign-out' }));
     const otherTab = await context.newPage();
     for (const tab of [page, otherTab]) {
-      await mockGasApi(tab, {});
       await tab.goto('/dashboard');
       await expect(tab.getByText('ผู้ทดสอบ จำลอง')).toBeVisible();
     }
