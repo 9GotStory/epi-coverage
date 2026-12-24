@@ -3,11 +3,14 @@ import {
   importHistoryAnswerSchema,
   type ImportMode,
   importPreflightSchema,
+  importUndoPreviewSchema,
+  importUndoSchema,
 } from '@shared/imports';
 import { env } from 'cloudflare:workers';
 import { expect } from 'vitest';
 import { utils, write } from 'xlsx';
-import { type Browser, signedInAs } from './signIn';
+import { givenRecord } from './epiRecords';
+import { type Browser, browser, signedInAs } from './signIn';
 
 /** HDC files, and how an administrator's browser imports them. All data is synthetic. */
 
@@ -117,3 +120,70 @@ export async function everythingStored() {
   );
   return results.map((result) => result.results);
 }
+
+/** What an Import Undo of the latest Batch would change, or why there is none. */
+export async function undoPreviewOf(tab: Browser, path = '2569/1yr') {
+  const response = await tab.get(`/api/imports/${path}/undo`);
+  expect(response.status, await response.clone().text()).toBe(200);
+  return importUndoPreviewSchema.parse(await response.json());
+}
+
+/** Asks for the Import Undo of a Batch, whether it can be undone or not. */
+export const sendUndo = (tab: Browser, batchId: string, path = '2569/1yr') =>
+  tab.post(`/api/imports/${path}/${batchId}/undo`, undefined);
+
+/** The way an administrator undoes: look at the preview, then confirm it. */
+export async function undoLatest(tab: Browser, path?: string) {
+  const { batch } = await undoPreviewOf(tab, path);
+  const response = await sendUndo(tab, batch!.batch_id, path);
+  expect(response.status, await response.clone().text()).toBe(200);
+  return importUndoSchema.parse(await response.json());
+}
+
+/** Everything the Audit Log holds about one action, also what its page does not show. */
+export const eventsOf = async (action: string) =>
+  (await env.DB.prepare('SELECT * FROM audit_logs WHERE action = ?').bind(action).all()).results;
+
+/** A record that is stored already and matches `child()`. */
+export const storedChild = (overrides: Parameters<typeof givenRecord>[0] = {}) =>
+  givenRecord({
+    fiscal_year: 2569,
+    hoscode: '00588',
+    pid: '1',
+    cid: '0000000000001',
+    sex: '',
+    birth: '2025-01-01',
+    check_vhid: '',
+    ...overrides,
+  });
+
+export const storedChildren = async (
+  count: number,
+  overrides: Parameters<typeof givenRecord>[0] = {},
+) => {
+  for (let i = 1; i <= count; i++) {
+    await storedChild({ pid: String(i), cid: String(i).padStart(13, '0'), ...overrides });
+  }
+};
+
+/**
+ * A browser of the same Session, for which `meanwhile` happens just before the write transaction: the
+ * second D1 batch of a confirmation, and the first one of an Import Undo.
+ */
+export const interrupted = (tab: Browser, meanwhile: () => Promise<unknown>, writing = 2) => {
+  let batches = 0;
+  const batch: D1Database['batch'] = async (statements) => {
+    if (++batches === writing) await meanwhile();
+    return env.DB.batch(statements);
+  };
+  const db = new Proxy(env.DB, {
+    get: (target, name) => {
+      if (name === 'batch') return batch;
+      const value = Reflect.get(target, name) as unknown;
+      return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+    },
+  });
+  const slow = browser(undefined, { ...env, DB: db } as typeof env);
+  for (const [name, value] of tab.cookies) slow.cookies.set(name, value);
+  return { slow, happened: () => batches === writing };
+};

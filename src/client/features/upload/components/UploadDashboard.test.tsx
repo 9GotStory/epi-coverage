@@ -17,6 +17,7 @@ import {
   safePreflight,
   syncPreflight,
   syntheticRow,
+  undoPreview,
   writtenBatch,
 } from '../../../shared/test/importAnswers';
 import { UploadDashboard } from './UploadDashboard';
@@ -25,6 +26,8 @@ const api = vi.hoisted(() => ({
   fetchApi: vi.fn(),
   preflightImport: vi.fn(),
   confirmImport: vi.fn(),
+  previewImportUndo: vi.fn(),
+  undoImport: vi.fn(),
 }));
 const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
 vi.mock('../../../shared/lib/api', async (importOriginal) => ({
@@ -260,29 +263,15 @@ describe('Issue #139 — Import Undo section', () => {
   it('has its own table and year with no defaults, previews once both are chosen and confirms with one click', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-12T09:00:00+07:00'));
-    api.fetchApi.mockImplementation(async (action: string) => {
-      if (action === 'previewEpiImportUndo')
-        return {
-          data: {
-            success: true,
-            eligible: true,
-            batchId: 'b1',
-            targetTable: 'Epi_2_Year',
-            fiscalYear: '2569',
-            mode: 'merge',
-            importedAt: '2026-11-11T03:00:00.000Z',
-            importedBy: 'admin@example.test',
-            wouldDeactivate: 4,
-            wouldReactivate: 0,
-            activeAfter: 0,
-            summariesWillBeRemoved: true,
-            byHoscode: [{ hoscode: '00001', wouldDeactivate: 4, wouldReactivate: 0 }],
-          },
-        };
-      if (action === 'undoEpiImport')
-        return { data: { success: true, deactivated: 4, reactivated: 0, summariesRemoved: true } };
-      return { data: { success: true } };
+    const batch = { ...undoPreview.batch, age_group: '2yr' as const };
+    api.previewImportUndo.mockResolvedValue({
+      ...undoPreview,
+      age_group: '2yr',
+      batch,
+      active_after: 0,
     });
+    api.undoImport.mockResolvedValue({});
+    api.fetchApi.mockResolvedValue({ data: [] });
     renderPage();
     const table = screen.getByRole('combobox', {
       name: 'กลุ่มอายุที่จะย้อนการนำเข้า',
@@ -294,18 +283,13 @@ describe('Issue #139 — Import Undo section', () => {
     fireEvent.change(table, { target: { value: 'Epi_2_Year' } });
     fireEvent.change(year, { target: { value: '2569' } });
     expect(await screen.findByRole('heading', { name: /เด็ก 2 ปี.*ปีงบประมาณ 2569/ })).toBeTruthy();
-    expect(api.fetchApi).toHaveBeenCalledWith('previewEpiImportUndo', {
-      targetTable: 'Epi_2_Year',
-      fiscalYear: '2569',
-    });
+    expect(api.previewImportUndo.mock.calls).toEqual([[2569, '2yr']]);
+    expect(api.undoImport).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /ยืนยันย้อนการนำเข้า/ }));
     expect(await screen.findByText(/ย้อนการนำเข้าล่าสุดของเด็ก 2 ปี ปีงบประมาณ 2569 แล้ว/)).toBeTruthy();
-    expect(api.fetchApi).toHaveBeenCalledWith('undoEpiImport', {
-      batchId: 'b1',
-      expected: { wouldDeactivate: 4, wouldReactivate: 0 },
-    });
-    await waitFor(() =>
-      expect(api.fetchApi).not.toHaveBeenCalledWith('saveDashboardSummary', expect.anything()),
-    );
+    expect(screen.getByText(/ปิดสถานะ 143 รายการ · เปิดสถานะคืน 181 รายการ/)).toBeTruthy();
+    expect(screen.getByText('ไม่ได้สร้างสรุปเพราะไม่มีรายการที่เปิดใช้งาน')).toBeTruthy();
+    expect(api.undoImport.mock.calls).toEqual([[batch]]);
+    expect(api.fetchApi).not.toHaveBeenCalledWith('saveDashboardSummary', expect.anything());
   });
 });

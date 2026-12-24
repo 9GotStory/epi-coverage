@@ -20,7 +20,8 @@ D1 (ADR-0016) runs the statements of one `batch()` as [one transaction](https://
 4. **A confirmation carries a command reference that the client makes up, and it becomes the Batch id.** The same reference with the same fingerprint answers the original outcome and writes nothing. With another fingerprint it is refused. After a Lost Response (`CONTEXT.md` §50) the client sends the same confirmation again.
 5. **Batches of one Fiscal Year and Age Group are numbered**, and the number is unique. A confirmation claims the number after the latest Batch it saw. Of two that were decided on the same records only one can commit.
    - **Amended 2026-12-24 (Issue #248):** the number no longer decides this, because it also refused Imports of other facilities and missed what happened between the Preflight and the confirmation. The Preflight now answers `progress`: how many Batches and Import Undos have touched its facilities in this Fiscal Year and Age Group. The confirmation brings it back. The statement that writes the Batch counts again inside the transaction and gives the Batch a number only when the count is the same. Without a number the Batch cannot be written, and everything is rolled back. This is how a Stale Preflight (`CONTEXT.md` §52) is refused.
-6. **Import Undo is one transaction too.** Undoing a Batch changes the records, marks the Batch and writes `undo_epi_import` together, or nothing. Issue #249 builds it.
+6. **Import Undo is one transaction too.** Undoing a Batch changes the records, marks the Batch and writes `undo_epi_import` together, or nothing.
+   - **Amended 2026-12-24 (Issue #249):** one condition decides whether a Batch can be undone (ADR-0009). The preview reads it, and the statement that marks the Batch reads it again inside the transaction. A Batch that cannot be undone any more loses its number, which the table refuses, so everything is rolled back. The condition also requires that the stored records match the counts of the Batch. The request therefore brings no numbers from the preview: what it undoes is always what the Batch did. It needs no command reference either, because a Batch is undone at most once.
 
 What the superseded ADRs protected still holds:
 
@@ -46,7 +47,7 @@ What the superseded ADRs protected still holds:
 - Reading a workbook takes CPU time in the Worker. The Workers Free plan allows [10 ms per request](https://developers.cloudflare.com/workers/platform/limits/#cpu-time), which is not enough for a district file; the plan of the account has to allow more before Import is used.
 - `upload_excel` and `confirm_epi_import` events are no longer written. The one event of the Batch holds their counts and typed numbers.
 - The Dashboard Summaries are still written after the Import by the client, until Issue #252.
-- An Unfinished Import Undo (`CONTEXT.md` §47) can only come from the old platform.
+- An unfinished Import Undo (ADR-0010) can only come from the old platform. The migration refuses to start while one exists (Issue #257).
 
 ## Alternatives Considered
 
@@ -58,6 +59,6 @@ What the superseded ADRs protected still holds:
 ## References
 
 - Issues #229, #247, #248, #249
-- `../../migrations/0007_create_import_batches.sql`, `../../migrations/0008_add_import_undone_at.sql`, `../../src/worker/imports.ts`, `../../src/worker/importPlan.ts`, `../../src/shared/import/`
+- `../../migrations/0007_create_import_batches.sql`, `../../migrations/0008_add_import_undone_at.sql`, `../../src/worker/imports.ts`, `../../src/worker/importPlan.ts`, `../../src/worker/importUndo.ts`, `../../src/shared/import/`
 - `../features.md` §2, `../schema.md` §2.2, `../spec.md` §3.1, `../../CONTEXT.md` §27, §28, §47, §48, §50, §52
 - ADR-0007, ADR-0009, ADR-0016, ADR-0018, ADR-0019

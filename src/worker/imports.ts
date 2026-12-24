@@ -4,6 +4,9 @@ import {
   type ImportMode,
   importModeSchema,
   type ImportPreflight,
+  type ImportUndo,
+  type ImportUndoPreview,
+  type ImportUndoRefusal,
   RISK_CONFIRMATIONS,
   type TypedConfirmations,
 } from '@shared/imports';
@@ -16,6 +19,7 @@ import { requireAdmin, requireUser } from './access';
 import { addressOf, NO_SUCH_ADDRESS, type Scope } from './address';
 import { auditEvent } from './auditLog';
 import type { AppEnv } from './env';
+import { BATCH_COLUMNS, type BatchRow, fromRow } from './importBatch';
 import {
   describeImport,
   type ImportPlan,
@@ -25,8 +29,12 @@ import {
   type StoredIdentity,
   toImportRow,
 } from './importPlan';
+import { judgeBatch, previewUndo, undoBatch } from './importUndo';
 
-/** Import (docs/features.md §2, ADR-0020): a Batch is written in one transaction or not at all. */
+/**
+ * Import and Import Undo (docs/features.md §2, ADR-0020): a Batch is written, and undone, in one transaction
+ * or not at all.
+ */
 
 /** Several times the largest file of the district. */
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -34,7 +42,7 @@ const MAX_BODY_BYTES = 10 * 1024 * 1024;
 /** Rows to a statement. D1 allows 2 MB in the one parameter that holds them. */
 const ROWS_PER_STATEMENT = 200;
 
-type RefusalStatus = 400 | 409 | 413 | 429;
+type RefusalStatus = 400 | 404 | 409 | 413 | 429;
 
 const refuse = (c: Context<AppEnv>, status: RefusalStatus, code: string, message: string) =>
   c.json({ error: { code, message } }, status);
@@ -121,13 +129,6 @@ async function examine(c: Context<AppEnv>, scope: Scope, { file, mode }: Upload)
     progress: (made!.results[0] as { progress: number }).progress,
   };
 }
-
-const BATCH_COLUMNS = `batch_id, fiscal_year, age_group, mode, inserted, updated, deactivated, hoscodes,
-  imported_at, imported_by`;
-
-type BatchRow = Omit<ImportBatch, 'hoscodes'> & { hoscodes: string };
-
-const fromRow = (row: BatchRow): ImportBatch => ({ ...row, hoscodes: JSON.parse(row.hoscodes) });
 
 /** The Batch that this command reference has written before, if any. */
 const writtenAs = (c: Context<AppEnv>, batchId: string) =>
@@ -340,5 +341,39 @@ imports.put('/:fiscalYear/:ageGroup/:batchId', async (c) => {
       .first<number>('progress');
     if (latest === progress) throw error;
     return refuseAsStale();
+  }
+});
+
+imports.get('/:fiscalYear/:ageGroup/undo', async (c) => {
+  const scope = addressOf(c);
+  if (!scope) return invalidRequest(c, NO_SUCH_ADDRESS);
+  return c.json<ImportUndoPreview>(await previewUndo(c, scope));
+});
+
+const UNDO_REFUSAL_MESSAGE: Record<ImportUndoRefusal, string> = {
+  NO_BATCH: 'There is no such Batch in this Fiscal Year and Age Group.',
+  ALREADY_UNDONE: 'This Batch has been undone.',
+  NEWER_IMPORT: 'This is not the latest Batch.',
+  UPDATED_EXISTING: 'This Batch updated stored records. Import the correct file again.',
+  RECORDS_DIFFER: 'The records are not what this Batch left behind. Import the correct file again.',
+};
+
+/** Needs no command reference: a Batch can be undone once, so the request sent again changes nothing. */
+imports.post('/:fiscalYear/:ageGroup/:batchId/undo', async (c) => {
+  const scope = addressOf(c);
+  if (!scope) return invalidRequest(c, NO_SUCH_ADDRESS);
+  const refuseUndo = (code: ImportUndoRefusal) =>
+    refuse(c, code === 'NO_BATCH' ? 404 : 409, code, UNDO_REFUSAL_MESSAGE[code]);
+
+  const batchId = c.req.param('batchId');
+  const found = await judgeBatch(c, scope, batchId);
+  if (!found) return refuseUndo('NO_BATCH');
+  if (found.refusal) return refuseUndo(found.refusal);
+  try {
+    return c.json<ImportUndo>(await undoBatch(c, found.batch));
+  } catch (error) {
+    const meanwhile = await judgeBatch(c, scope, batchId);
+    if (!meanwhile?.refusal) throw error;
+    return refuseUndo(meanwhile.refusal);
   }
 });

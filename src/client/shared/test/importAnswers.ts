@@ -1,4 +1,4 @@
-import type { ImportBatch, ImportPreflight } from '@shared/imports';
+import type { ImportBatch, ImportPreflight, ImportUndoPreview } from '@shared/imports';
 
 /** What the Worker answers about an Import. All data is synthetic. */
 
@@ -87,3 +87,39 @@ export const writtenBatch: ImportBatch = {
   imported_at: '2026-11-12T03:00:00.000Z',
   imported_by: 'admin@example.test',
 };
+
+/** A Full-File Sync of the wrong file: it matched nobody and deactivated everyone. */
+export const wrongBatch: ImportBatch = {
+  ...writtenBatch,
+  batch_id: '22222222-2222-4222-8222-222222222222',
+  mode: 'sync',
+  inserted: 143,
+  updated: 0,
+  deactivated: 181,
+  hoscodes: ['00001', '00002'],
+  imported_at: '2026-11-11T03:00:00.000Z',
+};
+
+export const undoPreview: Extract<ImportUndoPreview, { eligible: true }> = {
+  eligible: true,
+  fiscal_year: 2569,
+  age_group: '1yr',
+  batch: wrongBatch,
+  would_deactivate: 143,
+  would_reactivate: 181,
+  active_after: 181,
+  facilities: [
+    { hoscode: '00001', would_deactivate: 140, would_reactivate: 181 },
+    { hoscode: '00002', would_deactivate: 3, would_reactivate: 0 },
+  ],
+};
+
+export const undoRefusedAs = (
+  refusal: Extract<ImportUndoPreview, { eligible: false }>['refusal'],
+): ImportUndoPreview => ({
+  eligible: false,
+  fiscal_year: 2569,
+  age_group: '1yr',
+  batch: refusal === 'NO_BATCH' ? null : wrongBatch,
+  refusal,
+});
