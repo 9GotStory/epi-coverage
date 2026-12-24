@@ -26,6 +26,7 @@ import {
   type RuleSuggestion,
   type SeedRules,
   type StoredVaccineRule,
+  type SuggestRules,
 } from '@shared/vaccineRules';
 import type { z } from 'zod';
 
@@ -93,19 +94,16 @@ async function callWorker(
   throw new ServerAnswerError(refusal.data.error.message);
 }
 
-/**
- * Reads one resource, or asks a `question` that is too large for an address and changes nothing. An
- * answer of another shape is not the Worker's.
- */
-async function readWorker<Schema extends z.ZodType>(
-  path: string,
-  schema: Schema,
-  question?: object,
-): Promise<z.output<Schema>> {
-  const answer = schema.safeParse(await callWorker(question ? 'POST' : 'GET', path, question));
+/** An answer of another shape is not the Worker's. */
+function checkAnswer<Schema extends z.ZodType>(schema: Schema, body: unknown): z.output<Schema> {
+  const answer = schema.safeParse(body);
   if (!answer.success) throw new LostResponseError();
   return answer.data;
 }
+
+/** Reads one resource. */
+const readWorker = async <Schema extends z.ZodType>(path: string, schema: Schema) =>
+  checkAnswer(schema, await callWorker('GET', path));
 
 /** The signed-in User, or `null` when this browser holds no Session. */
 export async function fetchSession(): Promise<SessionUser | null> {
@@ -223,11 +221,10 @@ export async function saveVaccineRules(
  * Suggests a Target Age and Vaccine Date Checks for each of the given rules of one Age Group, in the same
  * order. They need not be stored, and nothing is stored.
  */
-export async function suggestRuleSettings(
-  rules: Pick<VaccineRule, 'rule_id' | 'required_fields' | 'branch_alt_fields'>[],
-): Promise<RuleSuggestion[]> {
-  const path = '/api/vaccine-rules/suggestions';
-  return (await readWorker(path, ruleSuggestionsAnswerSchema, { rules })).suggestions;
+export async function suggestRuleSettings(rules: SuggestRules['rules']): Promise<RuleSuggestion[]> {
+  const request: SuggestRules = { rules };
+  const answer = await callWorker('POST', '/api/vaccine-rules/suggestions', request);
+  return checkAnswer(ruleSuggestionsAnswerSchema, answer).suggestions;
 }
 
 const GAS_URL = import.meta.env.VITE_GAS_API_URL;

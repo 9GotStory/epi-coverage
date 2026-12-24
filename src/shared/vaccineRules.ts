@@ -78,7 +78,8 @@ export const suggestRulesSchema = z.object({
   ),
 });
 
-export type SuggestRules = z.infer<typeof suggestRulesSchema>;
+/** As the browser sends it. */
+export type SuggestRules = z.input<typeof suggestRulesSchema>;
 
 const ruleSuggestionSchema = z.object({
   rule_id: z.string(),

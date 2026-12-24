@@ -1,9 +1,4 @@
-import type {
-  RuleAgeGroup,
-  RuleSuggestion,
-  StoredVaccineRule,
-  SuggestRules,
-} from '@shared/vaccineRules';
+import type { RuleAgeGroup, RuleSuggestion, StoredVaccineRule } from '@shared/vaccineRules';
 
 /**
  * The Vaccine Rules a Fiscal Year starts from (docs/features.md §3.1). They are a starting point: once
@@ -222,7 +217,7 @@ function dateChecksOf(rule: DoseColumns, ageGroupFields: string[]) {
 const allFieldsOf = (rules: DoseColumns[]) => [...new Set(rules.flatMap(fieldsOf))];
 
 /** Suggests settings for the rules of one Age Group from their dose columns alone. */
-export function suggestSettings(rules: SuggestRules['rules']): RuleSuggestion[] {
+export function suggestSettings(rules: (DoseColumns & { rule_id: string })[]): RuleSuggestion[] {
   const fields = allFieldsOf(rules);
   return rules.map((rule) => ({
     rule_id: rule.rule_id,

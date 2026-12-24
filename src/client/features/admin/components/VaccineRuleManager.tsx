@@ -48,6 +48,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
+import type { RuleSuggestion } from '@shared/vaccineRules';
 import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
 import { useAvailableYears } from '../../../shared/hooks/useAvailableYears';
 import { useQueryClient } from '@tanstack/react-query';
@@ -254,72 +255,65 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
     setHasUnsavedChanges(true);
   };
 
-  const handleAutoSetTargetAge = async () => {
+  /** Puts one suggested setting of every rule into the draft. `changeOf` is `null` where a rule keeps its own. */
+  const applySuggestions = async (
+    changeOf: (rule: VaccineRule, suggestion: RuleSuggestion) => Partial<VaccineRule> | null,
+    messages: { applied: string; unchanged: string; failed: string },
+  ) => {
     const currentRules = draftRules || rules;
     if (!currentRules || currentRules.length === 0) return;
 
     try {
       setIsProcessing(true);
       const suggestions = await suggestRuleSettings(currentRules);
-      const byId = new Map(suggestions.map((s) => [s.rule_id, s.target_age_months]));
+      const byId = new Map(suggestions.map((s) => [s.rule_id, s]));
       let hasChanges = false;
       const newRules = currentRules.map((rule) => {
-        const suggested = byId.get(rule.rule_id);
-        // ไม่มีค่าเริ่มต้น (null) → ไม่แตะ ให้ Admin ตั้งค่าเองผ่านหน้าแก้ไข
-        if (suggested === null || suggested === undefined) return rule;
-        if (rule.target_age_months !== suggested) {
-          hasChanges = true;
-          return { ...rule, target_age_months: suggested };
-        }
-        return rule;
-      });
-
-      if (hasChanges) {
-        setDraftRules(newRules);
-        setHasUnsavedChanges(true);
-        toast.success('อัปเดตอายุเป้าหมายจากค่าเริ่มต้นสำเร็จ! โปรดกดยืนยันบันทึกเพื่อบันทึกลงฐานข้อมูล');
-      } else {
-        toast.info('อายุเป้าหมายทุกเกณฑ์ถูกตั้งค่าไว้ตรงกับค่าเริ่มต้นอยู่แล้ว');
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error('ดึงค่าเริ่มต้นอายุเป้าหมายไม่สำเร็จ: ' + errorMessage(err, 'Unknown error'));
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleAutoSetDateChecks = async () => {
-    const currentRules = draftRules || rules;
-    if (!currentRules || currentRules.length === 0) return;
-
-    try {
-      setIsProcessing(true);
-      const suggestions = await suggestRuleSettings(currentRules);
-      const byId = new Map(suggestions.map((s) => [s.rule_id, s.date_checks]));
-
-      let hasChanges = false;
-      const newRules = currentRules.map((rule): VaccineRule => {
-        const suggested = byId.get(rule.rule_id);
-        if (!suggested) return rule;
-        if (JSON.stringify(rule.date_checks) === JSON.stringify(suggested)) return rule;
+        const suggestion = byId.get(rule.rule_id);
+        const change = suggestion && changeOf(rule, suggestion);
+        if (!change) return rule;
         hasChanges = true;
-        return { ...rule, date_checks: suggested };
+        return { ...rule, ...change };
       });
 
       if (hasChanges) {
         setDraftRules(newRules);
         setHasUnsavedChanges(true);
-        toast.success('อัปเดตคู่เข็มตรวจวันที่จากค่าเริ่มต้นสำเร็จ! โปรดตรวจทาน diff และกดยืนยันบันทึก');
+        toast.success(messages.applied);
       } else {
-        toast.info('คู่เข็มตรวจวันที่ทุกเกณฑ์ตรงกับค่าเริ่มต้นอยู่แล้ว');
+        toast.info(messages.unchanged);
       }
     } catch (err) {
-      toast.error('แนะนำคู่เข็มไม่สำเร็จ: ' + errorMessage(err, 'Unknown error'));
+      toast.error(`${messages.failed}: ` + errorMessage(err, 'Unknown error'));
     } finally {
       setIsProcessing(false);
     }
   };
+
+  const handleAutoSetTargetAge = () =>
+    applySuggestions(
+      // ไม่มีค่าเริ่มต้น (null) → ไม่แตะ ให้ Admin ตั้งค่าเองผ่านหน้าแก้ไข
+      (rule, { target_age_months }) =>
+        target_age_months === null || rule.target_age_months === target_age_months
+          ? null
+          : { target_age_months },
+      {
+        applied: 'อัปเดตอายุเป้าหมายจากค่าเริ่มต้นสำเร็จ! โปรดกดยืนยันบันทึกเพื่อบันทึกลงฐานข้อมูล',
+        unchanged: 'อายุเป้าหมายทุกเกณฑ์ถูกตั้งค่าไว้ตรงกับค่าเริ่มต้นอยู่แล้ว',
+        failed: 'ดึงค่าเริ่มต้นอายุเป้าหมายไม่สำเร็จ',
+      },
+    );
+
+  const handleAutoSetDateChecks = () =>
+    applySuggestions(
+      (rule, { date_checks }) =>
+        JSON.stringify(rule.date_checks) === JSON.stringify(date_checks) ? null : { date_checks },
+      {
+        applied: 'อัปเดตคู่เข็มตรวจวันที่จากค่าเริ่มต้นสำเร็จ! โปรดตรวจทาน diff และกดยืนยันบันทึก',
+        unchanged: 'คู่เข็มตรวจวันที่ทุกเกณฑ์ตรงกับค่าเริ่มต้นอยู่แล้ว',
+        failed: 'แนะนำคู่เข็มไม่สำเร็จ',
+      },
+    );
 
   const handleBatchSaveClick = () => {
     setShowConfirmModal(true);
