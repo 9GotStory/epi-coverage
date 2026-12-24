@@ -76,11 +76,16 @@ export function browser(ip = nextAddress(), bindings = env) {
   const sendBody =
     (method: 'POST' | 'PUT' | 'PATCH') =>
     (url: string, body: unknown, origin = ORIGIN) =>
-      send(url, {
-        method,
-        headers: { 'Content-Type': 'application/json', Origin: origin },
-        body: typeof body === 'string' ? body : JSON.stringify(body),
-      });
+      send(
+        url,
+        body instanceof FormData
+          ? { method, headers: { Origin: origin }, body }
+          : {
+              method,
+              headers: { 'Content-Type': 'application/json', Origin: origin },
+              body: typeof body === 'string' ? body : JSON.stringify(body),
+            },
+      );
 
   return {
     cookies,

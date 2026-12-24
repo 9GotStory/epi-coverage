@@ -32,6 +32,19 @@ describe('cloudflare.config', () => {
     });
   });
 
+  it('counts every rate limit of every environment on its own', () => {
+    vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
+    vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);
+    const namespaces = ['staging', 'prod', undefined].flatMap((mode) => {
+      const { env } = (resolve(mode) as { worker: { env: Record<string, { namespace?: string }> } })
+        .worker;
+      return [env.SIGN_IN_LIMIT.namespace, env.IMPORT_LIMIT.namespace];
+    });
+
+    expect(namespaces.every((namespace) => /^\d+$/.test(namespace ?? ''))).toBe(true);
+    expect(new Set(namespaces).size).toBe(6);
+  });
+
   it.each(['staging', 'prod'])('records the commit a %s build was made from', (mode) => {
     vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
     vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);

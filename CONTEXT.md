@@ -552,7 +552,7 @@ Preferred examples:
 - Vaccine Rules Engine for the rule subsystem
 - Deactivate ("ปิดใช้งาน") for pausing a Vaccine Rule and delete ("ลบ") only for removing it from the fiscal year's configuration (§19); never "ลบ" for deactivating
 - Full-File Sync only for the explicit synchronization behavior
-- Finalize ("ปิดการนำเข้า") for finishing a Batch whose chunks are all written (§48), never "cleanup"
+- Finalize ("ปิดการนำเข้า") for the moment a Batch becomes complete (§48), never "cleanup"
 - Summary Regeneration for recomputing Dashboard Summaries, never "Sync Summaries" or "sync"
 - View 2 Pending for the record-level not-yet-due state, never bare "pending" (which is an Approval Status)
 - "ระงับสิทธิ์" for the Approval Status `rejected` (§34), never "suspended" as if it were a separate status and never "ไม่อนุมัติ" (which also describes `pending`)
@@ -696,13 +696,12 @@ Do not call it a "rollback" or "revert". It is not a Full-File Sync and not a Su
 
 ## 48. Finalize
 
-**Finalize** is the step that finishes a Batch (§28) of an Import (§27) once every chunk of it is written (Issue #144, Issue #146). Thai wording: "ปิดการนำเข้า".
+**Finalize** is the moment at which a Batch (§28) of an Import (§27) becomes complete. Everything about the Batch is written at that moment, all at once or not at all (Issue #247, ADR-0020), so it is not a step of its own and an unfinished Batch does not exist. Thai wording: "ปิดการนำเข้า".
 
-- In a Full-File Sync (§29) it deactivates the records absent from the Batch's scope. An Import in the default mode deactivates nothing.
-- A Batch counts as complete only once it is finalized, and only a finalized Batch can be undone (§47).
-- Each Finalize has exactly one Audit Log (§32) event, which names the admin who finalized the Batch. The As-of Date (§31) is the time of the latest Finalize in its Age Group and Fiscal Year.
+- In a Full-File Sync (§29) the records absent from the Batch's scope are deactivated with it. An Import in the default mode deactivates nothing.
+- Each Finalize has exactly one Audit Log (§32) event, which names the admin who confirmed the Import. The As-of Date (§31) is the time of the latest Finalize in its Age Group and Fiscal Year.
 
-Do not call it "cleanup". The name survives only in code identifiers (`cleanupEpiData`, `cleanup_epi_data`).
+Do not call it "cleanup". The name survives only in code identifiers (`cleanup_epi_data`).
 
 ---
 
@@ -725,7 +724,7 @@ Do not call the old regimen "OPV-only": it includes one IPV dose.
 A **Lost Response** is a request whose answer never reached the client. The server may have received and run it, so from the client's side the outcome is unknown (Issue #154). No HTTP status stands for it: any answer from the server, even a refusal, is not a Lost Response (ADR-0018). Thai UI wording: "ไม่ได้รับคำตอบจากเซิร์ฟเวอร์".
 
 - It is not a Session End (§51): the User (§33) stays signed in. After a Sign-out whose answer was lost, the client also treats the User as still signed in.
-- It is not a server failure: the request may have completed, for example a chunk of an Import (§27) may already be written and its Batch (§28) finalized (§48).
+- It is not a server failure: the request may have completed, for example an Import (§27) may already have written its whole Batch (§28).
 - How an Import checks its outcome after a Lost Response is defined in `docs/features.md`.
 
 Do not call it a "mangled request", "replayed GET", or "logout".

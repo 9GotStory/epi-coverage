@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { utils, write } from 'xlsx';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { parseHdcFile } from './parseHdcFile';
-import { type EpiAge, hdcSourceFields } from '@shared/vaccine/hdcSourceFields';
+import { HdcFileError, parseHdcFile } from './parseHdcFile';
+import { type EpiAge, hdcSourceFields } from '../vaccine/hdcSourceFields';
 
 const base = {
   hoscode: '00588',
@@ -50,7 +50,7 @@ describe('HDC parsing contract', () => {
     const file = new File([write(book, { type: 'array', bookType: 'xlsx' })], 'test.xlsx');
     const parsed = await parseHdcFile(file, 1);
     expect(parsed.columns).toContain('bcg_input_hosp');
-    expect(parsed.rows[0].bcg_input_hosp).toBeNull();
+    expect(parsed.rows[0]!.bcg_input_hosp).toBeNull();
     expect((await parseHdcFile(json([base]), 1)).rows[0]).not.toHaveProperty('bcg_input_hosp');
   });
   it('validates after row 50, rejects impossible dates, and rejects duplicate identities', async () => {
@@ -58,7 +58,7 @@ describe('HDC parsing contract', () => {
       ...base,
       cid: String(index).padStart(13, '0'),
     }));
-    rows[50].birth = '2025-02-30';
+    rows[50]!.birth = '2025-02-30';
     await expect(parseHdcFile(json(rows), 1)).rejects.toThrow('วันที่');
     await expect(parseHdcFile(json([base, base]), 1)).rejects.toThrow('ซ้ำ');
   });
@@ -73,7 +73,7 @@ describe('HDC parsing contract', () => {
   it('keeps frontend source allowlists exactly aligned with backend schemas', () => {
     const context: { getEpiSchemas?: () => Record<string, string[]> } = {};
     runInNewContext(
-      readFileSync(new URL('../../../../../backend/src/Setup.js', import.meta.url), 'utf8'),
+      readFileSync(`${import.meta.dirname}/../../../backend/src/Setup.js`, 'utf8'),
       context,
     );
     const system = [
@@ -89,7 +89,9 @@ describe('HDC parsing contract', () => {
     for (const age of [1, 2, 3, 5] as EpiAge[]) {
       // In the same order too: it is the order of the columns in an export (Issue #245)
       expect(hdcSourceFields(age)).toEqual(
-        [...context.getEpiSchemas!()[`Epi_${age}_Year`]].filter((field) => !system.includes(field)),
+        [...context.getEpiSchemas!()[`Epi_${age}_Year`]!].filter(
+          (field) => !system.includes(field),
+        ),
       );
     }
   });
@@ -114,4 +116,46 @@ it('allows same PID and CID with different sex, birth or village; rejects the fu
   ];
   expect((await parseHdcFile(json(variants), 1)).rows).toHaveLength(4);
   await expect(parseHdcFile(json([row, { ...row, sex: 1 }]), 1)).rejects.toThrow('ซ้ำ');
+});
+
+describe('Issue #247 — a file with the wrong structure is refused without showing what is in it', () => {
+  const refusalOf = async (file: File) => {
+    const refusal = await parseHdcFile(file, 1).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refusal).toBeInstanceOf(HdcFileError);
+    return (refusal as HdcFileError).message;
+  };
+  const NAME = 'สมชาย';
+  const CID = '1234567890123';
+
+  it('JSON that is cut short', async () => {
+    const message = await refusalOf(new File([`[{"name":"${NAME}","cid":"${CID}`], 'EPI.json'));
+    expect(message).toContain('JSON');
+    expect(message).not.toMatch(/สมชาย|1234/);
+  });
+
+  it('a sheet without a header row, whose first child stands where the column names belong', async () => {
+    const book = utils.book_new();
+    const sheet = utils.aoa_to_sheet([
+      ['00588', CID, NAME, 'จำลอง', '2025-01-01'],
+      ['00588', '0000000000002', 'ข้อมูล', 'จำลอง', '2025-01-01'],
+    ]);
+    utils.book_append_sheet(book, sheet, 'HDC');
+    const message = await refusalOf(
+      new File([write(book, { type: 'array', bookType: 'xlsx' })], 'EPI.xlsx'),
+    );
+    expect(message).toBe('ไม่พบคอลัมน์ที่จำเป็น: hoscode, cid, name, lname, birth');
+  });
+
+  it('a workbook that is no workbook', async () => {
+    const zipHeader = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]);
+    expect(await refusalOf(new File([zipHeader], 'EPI.xlsx'))).toMatch(/Excel/);
+  });
+
+  it('a value that is no text, number or truth value', async () => {
+    const message = await refusalOf(json([{ ...base, addr: '1', result: { note: NAME } }]));
+    expect(message).toBe('แถว 2: ค่าไม่ถูกต้องใน result');
+  });
 });

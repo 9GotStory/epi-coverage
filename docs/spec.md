@@ -7,7 +7,7 @@
 - **Database:** Google Sheets
 - **Hosting:** Cloudflare Pages (build ล่าสุดก่อนย้ายโครงสร้าง)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การอ่าน สร้างค่าเริ่มต้น คัดลอก บันทึก และแนะนำค่าของ Vaccine Rules การอ่านรายชื่อเด็กและรายการปีงบประมาณ และการอ่าน Audit Log (§3.1) จนกว่าจะย้ายการนำเข้า รายชื่อเด็กใน D1 มาจากข้อมูลสังเคราะห์ ([`deployment.md`](deployment.md)) งานอื่นทั้งหมดยังเรียก GAS ตามเอกสารนี้จนกว่า ticket ของงานนั้นจะย้าย GAS ไม่รู้จัก Session ของ Worker งานที่ต้องเข้าสู่ระบบและยังไม่ย้ายจึงใช้ไม่ได้ในแอปที่รันจาก `main` และ staging ส่วน Pages + GAS เดิมไม่ได้รับผลกระทบ
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การอ่าน สร้างค่าเริ่มต้น คัดลอก บันทึก และแนะนำค่าของ Vaccine Rules การนำเข้าในโหมดเติมข้อมูล การอ่านรายชื่อเด็กและรายการปีงบประมาณ และการอ่าน Audit Log (§3.1) งานอื่นทั้งหมดยังเรียก GAS ตามเอกสารนี้จนกว่า ticket ของงานนั้นจะย้าย GAS ไม่รู้จัก Session ของ Worker งานที่ต้องเข้าสู่ระบบและยังไม่ย้ายจึงใช้ไม่ได้ในแอปที่รันจาก `main` และ staging ส่วน Pages + GAS เดิมไม่ได้รับผลกระทบ
 
 ## 2. Technology Stack (Frontend)
 
@@ -16,7 +16,7 @@
 - **State Management & API Fetching:** `@tanstack/react-query` (ทำ Caching และ Auto-retry)
 - **Table Data:** `@tanstack/react-table` (รองรับ Virtualization ป้องกันเบราว์เซอร์ค้าง)
 - **Data Visualization:** `recharts` (สำหรับทำ Dashboard ระดับ สสอ.)
-- **Excel Parsing (Import):** `xlsx` (SheetJS) — อ่านไฟล์ฝั่ง Browser
+- **Excel Parsing (Import):** `xlsx` (SheetJS) — Worker อ่านไฟล์ที่นำเข้า browser ใช้โค้ดเดียวกัน (`src/shared/import/`) เพื่อแสดงตัวอย่างเท่านั้น
 - **Excel Export:** `xlsx` (SheetJS) — ใช้ไลบรารีเดียวกันในการ Export รายชื่อออกเป็นไฟล์ .xlsx
 - **PDF Export:** `jspdf` + `jspdf-autotable` — สร้าง PDF รายชื่อส่ง อสม.
 - **Authentication:** Google OAuth 2.0 (Authorization Code + PKCE) ที่ Worker ทำเองทั้งหมด ฝั่ง browser ไม่มีไลบรารีหรือ script ของ Google
@@ -37,6 +37,11 @@
 - **การบันทึก Vaccine Rules (Issue #244):** `PUT /api/vaccine-rules/:fiscalYear/:ageGroup` เฉพาะ `admin` และ `superadmin` รับ `{ "rules", "deleted_rule_ids" }` คือกฎทั้งชุดของปีและกลุ่มอายุตามที่จะเป็นหลังบันทึก และรหัสของกฎที่จะลบ ลบชุดเดิม เขียนชุดใหม่ตามลำดับในคำขอ และเขียนเหตุการณ์ `batch_save_rules` ใน transaction เดียว ใน transaction นั้นตรวจว่ากฎที่เก็บไว้ยังเหมือนตอนที่อ่านมาตัดสิน การตรวจและค่าที่คงไว้เมื่อไม่ส่งดู [`schema.md`](schema.md) §9 สำเร็จตอบ `204` ปฏิเสธทั้งคำขอด้วย `400` (`INVALID_VACCINE_RULES_REQUEST`) เมื่อค่าผิด หรือ `409` (`RULES_CHANGED`) เมื่อคำขอไม่รู้จักกฎที่คนอื่นเพิ่มหรือลบไปแล้ว หรือมีคนเขียนระหว่างที่ตัดสิน เหตุผลที่เกี่ยวกับกฎข้อเดียวระบุ `rule_id` ของกฎนั้น การแก้กฎเดิมที่คนอื่นบันทึกไว้หลังจากหน้านี้อ่านไม่ถูกตรวจ ค่าที่บันทึกทีหลังชนะเหมือน GAS
 - **การแนะนำค่าของ Vaccine Rules (Issue #246):** `POST /api/vaccine-rules/suggestions` เฉพาะ `admin` และ `superadmin` รับ `{ "rules": [{ "rule_id", "required_fields", "branch_alt_fields" }] }` ของกลุ่มอายุเดียว ซึ่งรวมฉบับร่างที่ยังไม่บันทึกได้ ตอบ `{ "suggestions" }` หนึ่งรายการต่อกฎตามลำดับเดิม มี `target_age_months` (`null` เมื่อไม่รู้จักคอลัมน์ใดเลย) และ `date_checks` คำนวณจากคอลัมน์เข็มของกฎในคำขอกับตารางอายุค่าเริ่มต้นใน `src/worker/defaultVaccineRules.ts` เท่านั้น เหมือน `suggestRuleTargetAges` และ `suggestRuleDateChecks` ของ GAS ยกเว้นอายุเป้าหมายของกฎที่มีทั้ง `je1_date` และ `je2_date` (Issue #281, [`features.md`](features.md) §3.6) ไม่ใช้รายชื่อเด็กหรือกฎที่เก็บไว้ และไม่เขียนอะไร เป็น `POST` ทั้งที่ไม่เปลี่ยนข้อมูล ต่างจาก [ADR-0018](adr/0018-rest-api.md) ข้อ 1 เพราะส่งกฎทั้งชุดในคำขอ คำขอที่อ่านไม่ได้ตอบ `400` (`INVALID_VACCINE_RULES_REQUEST`)
 - **รายชื่อเด็ก (Issue #245, [`CONTEXT.md`](../CONTEXT.md) §2, §30):** `GET /api/epi-records/:fiscalYear/:ageGroup` ตอบ `{ "records", "as_of" }` แก่ผู้ใช้ที่เข้าสู่ระบบทุก Role เฉพาะ Active Record ตามลำดับที่เก็บ `as_of` คือ As-of Date (§31) หรือ `null` ก่อนการนำเข้าครั้งแรก ขอบเขตหน่วยบริการตัดสินที่ Worker เท่านั้น: `admin`, `superadmin` และผู้ใช้ที่สังกัด `00588` เห็นทั้งอำเภอ หรือเฉพาะหน่วยบริการใน `?hoscode=` (`00588` คือทั้งอำเภอ) ผู้ใช้อื่นได้เฉพาะหน่วยบริการของตนเสมอไม่ว่าจะขออะไร ปฏิเสธด้วย `400` (`INVALID_EPI_RECORDS_REQUEST`) หรือ `403` (`NO_FACILITY`) เมื่อบัญชีไม่มีสังกัด หน้าเว็บส่งรหัสสังกัดของผู้ใช้เองเสมอ การประเมินตาม Vaccine Rules ทำใน browser
+- **การนำเข้า (Issue #247, [ADR-0020](adr/0020-import-and-import-undo-are-one-transaction.md)):** เฉพาะ `admin` และ `superadmin` จำกัด 20 คำขอต่อนาทีต่อผู้ใช้ (`429` `TOO_MANY_IMPORT_REQUESTS`) คำขอใหญ่ได้ไม่เกิน 10 MB (`413` `IMPORT_FILE_TOO_LARGE`) ทุกคำตอบ ข้อผิดพลาด และ log มีได้เฉพาะจำนวนและรหัสหน่วยบริการ
+  - `POST /api/imports/:fiscalYear/:ageGroup/preflight` รับ form ที่มี `file` ตอบผลตรวจและ `fingerprint` ไม่เขียนอะไร
+  - `PUT /api/imports/:fiscalYear/:ageGroup/:batchId` รับ form ที่มี `file`, `fingerprint` และตัวเลขที่พิมพ์ (`existing_children`, `outside_cohort`) `:batchId` คือ UUID ที่ browser สร้างเป็นรหัสอ้างอิง ตอบ Batch ที่เขียน หรือ Batch เดิมถ้ารหัสนี้เคยนำเข้าไฟล์นี้แล้ว
+  - `GET /api/imports/:fiscalYear/:ageGroup` ตอบประวัติ Batch ใหม่สุดก่อน
+  - ปฏิเสธด้วย `400` (`INVALID_IMPORT_REQUEST` หรือ `INVALID_IMPORT_FILE` ซึ่ง `message` เป็นเหตุผลภาษาไทยสำหรับผู้นำเข้า) หรือ `409` (`DIFFERENT_FILE`, `REFERENCE_USED`, `TYPED_NUMBER_MISMATCH`, `CHANGED_MEANWHILE`)
 - **รายการปีงบประมาณ (Issue #245):** `GET /api/fiscal-years` เป็น public เหมือน `getAvailableYears` ของ GAS ตอบปีงบประมาณปัจจุบันตามวันปฏิทินไทย รวมกับทุกปีที่มี Active Record หรือ Vaccine Rules เรียงใหม่ไปเก่า
 - **Secrets:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` และ `FIRST_SUPERADMIN_EMAIL` เป็น Worker secret ([`deployment.md`](deployment.md)) ในเครื่องอยู่ใน `.dev.vars` ส่วน URL ของ GAS อยู่ใน `.env` (`VITE_GAS_API_URL`) ห้าม hardcode และห้าม commit ทั้งสองไฟล์
 - **superadmin คนแรก:** ถ้าตาราง `users` ว่าง บัญชี Google ที่อีเมลยืนยันแล้วและตรงกับ `FIRST_SUPERADMIN_EMAIL` จะเป็น `superadmin` สถานะ `approved` สังกัด `00588` ตอนเข้าสู่ระบบ production ไม่มีค่านี้ เพราะผู้ใช้มาจากการย้ายข้อมูล
@@ -60,7 +65,7 @@
   - หลีกเลี่ยงการใช้ `setValue()` ภายในลูปเด็ดขาด เพื่อป้องกันปัญหา Time-out (เกิน 6 นาที)
 - **Data Formatting:**
   - การจัดการข้อมูลประเภท "รหัสสถานบริการ" (`hoscode`, `bcg_hospcode`, ฯลฯ) ที่มีเลข 0 นำหน้า
-  - ฝั่ง Frontend จะแปลงข้อมูลเป็น String ทันทีตอนอ่านจาก Excel
+  - แปลงเป็น String ทันทีที่อ่านจากไฟล์ (`src/shared/import/`) ก่อนตรวจหรือเขียน
   - ฝั่ง GAS จะใช้คำสั่ง `range.setNumberFormat("@")` (Plain Text format) ก่อน `setValues()` เสมอ เป็น Best Practice ของ Google API
 
 ### 3.3 โครงสร้างโค้ด (Code Structure)

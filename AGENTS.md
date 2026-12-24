@@ -31,7 +31,7 @@ Do not duplicate canonical information between documents. When sources appear to
 | Technical architecture & security     | `docs/spec.md`           | Frontend/backend architecture, integration boundaries, auth, deployment constraints                           |
 | Worker deployment & provisioning      | `docs/deployment.md`     | Staging and production workflows, provisioning wizard, where secrets live, deployed commit                    |
 | UI & design system                    | `DESIGN.md`              | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
-| Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0019` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
+| Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0020` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
 
 ### Required Reading Before Editing
 
@@ -64,7 +64,7 @@ backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour 
 docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, reading, seeding, cloning and saving Vaccine Rules, suggesting their settings, reading Individual EPI Records and the list of Fiscal Years, and reading the Audit Log. Until Import is ported, those records come from the synthetic seed (`pnpm seed`). Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
+The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, reading, seeding, cloning and saving Vaccine Rules, suggesting their settings, Import in the default mode, reading Individual EPI Records and the list of Fiscal Years, and reading the Audit Log. `pnpm seed` writes synthetic records. Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
 
 - **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
 - **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.
@@ -95,7 +95,7 @@ Healthcare facility codes (`hoscode`, `bcg_hospcode`, and similar identifiers) m
 
 - preserve them as strings at every layer;
 - never intentionally coerce them to numbers or strip leading zeroes;
-- convert to string immediately on frontend Excel import;
+- convert to string as soon as an imported file is read (`src/shared/import/`);
 - apply `range.setNumberFormat("@")` before `setValues()` when writing them to Google Sheets (`docs/schema.md`, `docs/spec.md` §3.2).
 
 Do not change field meaning, identifiers, mappings, or vaccine-field semantics without confirming `docs/schema.md`, `docs/features.md`, and tests.
@@ -109,11 +109,11 @@ Do not infer public-health business rules from general medical knowledge when re
 - **Birth Window (`ADR-0008`):** Schedule changes between cohorts are modeled as a per-rule Birth Window keyed on birth date.
 - **MOPH/HDC OpenData Sync & CORS Boundary (`ADR-0004`, `ADR-0005` Deprecated):** MOPH/HDC OpenData synchronization runs directly from GAS with sequential pacing and bounded transient retries (429/5xx). The browser reads aggregate OpenData strictly through GAS action `getOpenData` (never directly from MOPH). **Never revive the retired Cloudflare Worker Relay (`Issue #39` / `ADR-0005`).**
 
-### 5.4 Import Preflight, Undo, Finalize & Audit Integrity
+### 5.4 Import Preflight, Undo & Audit Integrity
 
-- **Mandatory Import Preflight (`ADR-0007`):** Every EPI import runs a read-only, server-enforced preflight; risky imports require typed confirmation.
-- **Exact-or-Refused & Resumable Import Undo (`ADR-0009`, `ADR-0010`):** Import Undo reverses only record activity, exact or refused (batches that updated existing records cannot be undone). Undo records an `undoing` plan first, becomes `undone` only when every step completes, and blocks new Imports into its table and Fiscal Year while unfinished.
-- **Last-Chunk Finalize & Receipt-Rebuilt Audit (`ADR-0011`, `ADR-0012`):** Writing the last missing chunk finalizes the Batch repeatably in the same request. Every finalized Batch yields exactly one `cleanup_epi_data` audit event, rebuilt from the `finalize` receipt marker's `actor` and `at`.
+- **Mandatory Import Preflight (`ADR-0007`):** Every EPI import runs a read-only, server-enforced preflight; risky imports require typed confirmation. The confirmation sends the file again with the fingerprint of its Preflight, and the Worker repeats the whole check.
+- **One Transaction (`ADR-0020`):** The Batch, every record change and exactly one `cleanup_epi_data` audit event commit in one D1 `batch()`, or nothing does. Never add a step between writing and finishing a Batch, or a status for an unfinished one. A confirmation carries a client-generated command reference; the same reference never writes twice.
+- **Exact-or-Refused Import Undo (`ADR-0009`, `ADR-0020`):** Import Undo reverses only record activity, exact or refused (batches that updated existing records cannot be undone), in one transaction. Until Issue #249 ports it, it exists only on GAS.
 
 ### 5.5 Authentication, RBAC, Public `/dashboard`, POST-Only API & Fail-Closed `doGet` 405
 

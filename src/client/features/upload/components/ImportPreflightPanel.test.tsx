@@ -7,101 +7,113 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ImportPreflightPanel } from './ImportPreflightPanel';
-import type { ImportPreflight } from '../hooks/useUploadManager';
+import type { ImportPreflight } from '@shared/imports';
 
 const risky: ImportPreflight = {
-  batchId: 'b1',
-  targetTable: 'Epi_1_Year',
-  fiscalYear: '2569',
+  fingerprint: 'synthetic',
+  age_group: '1yr',
+  fiscal_year: 2569,
   mode: 'sync',
   matched: 0,
-  newRows: 143,
-  wouldDeactivate: 181,
-  activeBefore: 181,
-  outsideCohort: 0,
-  byHoscode: [
+  new_records: 143,
+  would_deactivate: 181,
+  active_before: 181,
+  outside_cohort: 0,
+  facilities: [
     {
       hoscode: '00001',
-      activeBefore: 181,
+      active_before: 181,
       matched: 0,
-      newRows: 143,
-      wouldDeactivate: 181,
-      outsideCohort: 0,
+      new_records: 143,
+      would_deactivate: 181,
+      outside_cohort: 0,
     },
   ],
-  risk: { zeroMatchHoscodes: ['00001'], shrinkOverThreshold: true, outsideCohortBirthRange: false },
-  cohortBirthRange: { start: '2024-10-01', end: '2025-09-30' },
-  outsideCohortFiscalYear: null,
-  requiredConfirmations: { existingChildren: 181 },
-  shrinkThreshold: 0.2,
+  risk: {
+    zero_match_hoscodes: ['00001'],
+    shrink_over_threshold: true,
+    outside_cohort_birth_range: false,
+  },
+  cohort_birth_range: { start: '2024-10-01', end: '2025-09-30' },
+  outside_cohort_fiscal_year: null,
+  required_confirmations: { existing_children: 181 },
+  shrink_threshold: 0.2,
 };
 const safe: ImportPreflight = {
   ...risky,
   matched: 181,
-  newRows: 0,
-  wouldDeactivate: 0,
-  byHoscode: [
+  new_records: 0,
+  would_deactivate: 0,
+  facilities: [
     {
       hoscode: '00001',
-      activeBefore: 181,
+      active_before: 181,
       matched: 181,
-      newRows: 0,
-      wouldDeactivate: 0,
-      outsideCohort: 0,
+      new_records: 0,
+      would_deactivate: 0,
+      outside_cohort: 0,
     },
   ],
-  risk: { zeroMatchHoscodes: [], shrinkOverThreshold: false, outsideCohortBirthRange: false },
-  requiredConfirmations: null,
+  risk: {
+    zero_match_hoscodes: [],
+    shrink_over_threshold: false,
+    outside_cohort_birth_range: false,
+  },
+  required_confirmations: null,
 };
 /** The #136 incident: FY2569 2-year births synced into an empty FY2570. */
 const wrongYear: ImportPreflight = {
   ...safe,
-  targetTable: 'Epi_2_Year',
-  fiscalYear: '2570',
+  age_group: '2yr',
+  fiscal_year: 2570,
   matched: 0,
-  newRows: 203,
-  activeBefore: 0,
-  outsideCohort: 203,
-  cohortBirthRange: { start: '2024-10-01', end: '2025-09-30' },
-  outsideCohortFiscalYear: '2569',
-  byHoscode: [
+  new_records: 203,
+  active_before: 0,
+  outside_cohort: 203,
+  cohort_birth_range: { start: '2024-10-01', end: '2025-09-30' },
+  outside_cohort_fiscal_year: 2569,
+  facilities: [
     {
       hoscode: '00001',
-      activeBefore: 0,
+      active_before: 0,
       matched: 0,
-      newRows: 200,
-      wouldDeactivate: 0,
-      outsideCohort: 200,
+      new_records: 200,
+      would_deactivate: 0,
+      outside_cohort: 200,
     },
     {
       hoscode: '00002',
-      activeBefore: 0,
+      active_before: 0,
       matched: 0,
-      newRows: 3,
-      wouldDeactivate: 0,
-      outsideCohort: 3,
+      new_records: 3,
+      would_deactivate: 0,
+      outside_cohort: 3,
     },
   ],
-  risk: { zeroMatchHoscodes: [], shrinkOverThreshold: false, outsideCohortBirthRange: true },
-  requiredConfirmations: { outsideCohort: 203 },
+  risk: { zero_match_hoscodes: [], shrink_over_threshold: false, outside_cohort_birth_range: true },
+  required_confirmations: { outside_cohort: 203 },
 };
 /** A sync that shrinks the existing children and also carries 2 out-of-range births. */
 const twoRisks: ImportPreflight = {
   ...risky,
-  outsideCohort: 2,
-  outsideCohortFiscalYear: '2568',
-  byHoscode: [
+  outside_cohort: 2,
+  outside_cohort_fiscal_year: 2568,
+  facilities: [
     {
       hoscode: '00001',
-      activeBefore: 181,
+      active_before: 181,
       matched: 0,
-      newRows: 143,
-      wouldDeactivate: 181,
-      outsideCohort: 2,
+      new_records: 143,
+      would_deactivate: 181,
+      outside_cohort: 2,
     },
   ],
-  risk: { zeroMatchHoscodes: ['00001'], shrinkOverThreshold: true, outsideCohortBirthRange: true },
-  requiredConfirmations: { existingChildren: 181, outsideCohort: 2 },
+  risk: {
+    zero_match_hoscodes: ['00001'],
+    shrink_over_threshold: true,
+    outside_cohort_birth_range: true,
+  },
+  required_confirmations: { existing_children: 181, outside_cohort: 2 },
 };
 
 afterEach(() => {
@@ -142,7 +154,7 @@ describe('Issue #111 — ImportPreflightPanel', () => {
     fireEvent.change(input, { target: { value: '181' } });
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
-    expect(onConfirm).toHaveBeenCalledWith({ existingChildren: '181' });
+    expect(onConfirm).toHaveBeenCalledWith({ existing_children: '181' });
   });
 
   it('a safe import needs only the confirm click and offers no typed-number field', () => {
@@ -164,7 +176,7 @@ describe('Issue #111 — ImportPreflightPanel', () => {
   it('states the shrink threshold the server applied instead of a hardcoded one', () => {
     render(
       <ImportPreflightPanel
-        preflight={{ ...risky, shrinkThreshold: 0.25 }}
+        preflight={{ ...risky, shrink_threshold: 0.25 }}
         isBusy={false}
         errorMsg=""
         onConfirm={vi.fn()}
@@ -213,13 +225,13 @@ describe('Issue #136 — births outside the Cohort Birth Range (กลุ่ม�
     fireEvent.change(screen.getByLabelText(/พิมพ์ตัวเลข 203/), { target: { value: '203' } });
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
-    expect(onConfirm).toHaveBeenCalledWith({ outsideCohort: '203' });
+    expect(onConfirm).toHaveBeenCalledWith({ outside_cohort: '203' });
   });
 
   it('names no year when the out-of-range births match more than one', () => {
     render(
       <ImportPreflightPanel
-        preflight={{ ...wrongYear, outsideCohortFiscalYear: null }}
+        preflight={{ ...wrongYear, outside_cohort_fiscal_year: null }}
         isBusy={false}
         errorMsg=""
         onConfirm={vi.fn()}
@@ -273,6 +285,6 @@ describe('Issue #136 — births outside the Cohort Birth Range (กลุ่ม�
     fireEvent.change(screen.getByLabelText(/พิมพ์ตัวเลข 2 /), { target: { value: '2' } });
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
-    expect(onConfirm).toHaveBeenCalledWith({ existingChildren: '181', outsideCohort: '2' });
+    expect(onConfirm).toHaveBeenCalledWith({ existing_children: '181', outside_cohort: '2' });
   });
 });

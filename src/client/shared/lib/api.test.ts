@@ -9,8 +9,10 @@
  * `window`. All payloads are synthetic.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { safePreflight, writtenBatch } from '../test/importAnswers';
 import {
   changeUser,
+  confirmImport,
   fetchApi,
   fetchAuditLog,
   fetchCoverageGoals,
@@ -21,6 +23,7 @@ import {
   fetchSession,
   fetchUsers,
   LostResponseError,
+  preflightImport,
   register,
   saveFacility,
   ServerAnswerError,
@@ -253,12 +256,54 @@ describe('Issue #239 — the Worker API', () => {
   });
 });
 
+describe('Issue #247 — Import', () => {
+  const file = new File(['synthetic'], 'EPI.xlsx');
+  const sentForm = (fetchStub: ReturnType<typeof answerWith>) => {
+    const init = fetchStub.mock.calls[0][1]!;
+    // The browser writes the Content-Type, which has to name the boundary of the form
+    expect(init.headers).toBeUndefined();
+    return init.body as FormData;
+  };
+
+  it('sends the whole file to the Preflight', async () => {
+    const fetchStub = answerWith(Response.json(safePreflight));
+    await expect(preflightImport(2569, '1yr', file)).resolves.toEqual(safePreflight);
+    expect(fetchStub).toHaveBeenCalledWith(
+      '/api/imports/2569/1yr/preflight',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    const form = sentForm(fetchStub);
+    expect((form.get('file') as File).name).toBe('EPI.xlsx');
+  });
+
+  it('confirms with the file, its fingerprint and the typed numbers under a reference', async () => {
+    const fetchStub = answerWith(Response.json(writtenBatch));
+    const confirmation = { file, fingerprint: 'f', typed: { outside_cohort: '2' } };
+    await expect(confirmImport(2569, '1yr', 'ref-1', confirmation)).resolves.toEqual(writtenBatch);
+    expect(fetchStub).toHaveBeenCalledWith(
+      '/api/imports/2569/1yr/ref-1',
+      expect.objectContaining({ method: 'PUT' }),
+    );
+    const form = sentForm(fetchStub);
+    expect([...form.keys()]).toEqual(['file', 'fingerprint', 'outside_cohort']);
+    expect([form.get('fingerprint'), form.get('outside_cohort')]).toEqual(['f', '2']);
+  });
+
+  it('a refusal carries its code', async () => {
+    const error = { code: 'CHANGED_MEANWHILE', message: 'x' };
+    answerWith(Response.json({ error }, { status: 409 }));
+    const refusal = await failureOf(preflightImport(2569, '1yr', file));
+    expect(refusal).toBeInstanceOf(ServerAnswerError);
+    expect(refusal.code).toBe('CHANGED_MEANWHILE');
+  });
+});
+
 describe('fetchApi, the GAS backend until it is ported', () => {
   it('a 200 resolves with the data', async () => {
-    answerWith(Response.json({ status: 200, data: { success: true, inserted: 2 } }));
-    await expect(fetchApi('upsertEpiData', { chunk: [] })).resolves.toEqual({
+    answerWith(Response.json({ status: 200, data: { success: true } }));
+    await expect(fetchApi('getOpenData', {})).resolves.toEqual({
       status: 200,
-      data: { success: true, inserted: 2 },
+      data: { success: true },
     });
   });
 
@@ -266,7 +311,7 @@ describe('fetchApi, the GAS backend until it is ported', () => {
     "Issue #217: an error status %i is the server's answer; it never ends the Session (Issue #239)",
     async (status) => {
       answerWith(Response.json({ status, data: { error: 'Synthetic refusal' } }));
-      const error = await failureOf(fetchApi('upsertEpiData', { chunk: [] }));
+      const error = await failureOf(fetchApi('getOpenData', {}));
       expect(error).toBeInstanceOf(ServerAnswerError);
       expect(error.message).toBe('Synthetic refusal');
       expect(sessionEnds).toBe(0);
@@ -275,7 +320,7 @@ describe('fetchApi, the GAS backend until it is ported', () => {
 
   it('Issue #217: a request whose answer never arrived is a Lost Response', async () => {
     answerWith(new TypeError('Failed to fetch'));
-    const error = await failureOf(fetchApi('upsertEpiData', { chunk: [] }));
+    const error = await failureOf(fetchApi('getOpenData', {}));
     expect(error).toBeInstanceOf(LostResponseError);
     expect(sessionEnds).toBe(0);
   });

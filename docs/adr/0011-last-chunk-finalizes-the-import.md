@@ -1,10 +1,10 @@
 # ADR-0011: The Last Chunk Finalizes the Import
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-12
 - Recorded retrospectively: no
 - Supersedes: none
-- Superseded by: none
+- Superseded by: ADR-0020
 
 ## Context
 

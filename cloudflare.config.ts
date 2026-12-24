@@ -8,7 +8,8 @@ function worker(
   appEnv: 'local' | 'staging' | 'production',
   databaseId: string,
   commit: string,
-  rateLimitNamespace: string,
+  /** Environments share one account, so each counts its rate limits under numbers of its own. */
+  environment: 0 | 1 | 2,
 ) {
   return {
     worker: {
@@ -27,7 +28,12 @@ function worker(
         DB: bindings.d1({ name, id: databaseId }),
         // Counted per IP address. One sign-in makes two requests.
         SIGN_IN_LIMIT: bindings.rateLimit({
-          namespace: rateLimitNamespace,
+          namespace: `23900${environment}`,
+          simple: { limit: 20, period: 60 },
+        }),
+        // Counted per User. One Import makes two requests, each with a whole file to read.
+        IMPORT_LIMIT: bindings.rateLimit({
+          namespace: `24700${environment}`,
           simple: { limit: 20, period: 60 },
         }),
         GOOGLE_CLIENT_ID: bindings.secret(),
@@ -57,7 +63,7 @@ export default defineConfig(({ mode }) => {
         'staging',
         databaseIdFrom('STAGING_D1_DATABASE_ID'),
         commit,
-        '239001',
+        1,
       );
     // Named `prod` because Vite builds default to `production`, which must stay local.
     case 'prod':
@@ -66,13 +72,13 @@ export default defineConfig(({ mode }) => {
         'production',
         databaseIdFrom('PROD_D1_DATABASE_ID'),
         commit,
-        '239002',
+        2,
       );
     case undefined: // cf workers types
     case 'development': // vite dev
     case 'production': // vite build without --mode
     case 'test': // vitest
-      return worker('epi-coverage-local', 'local', LOCAL_D1_ID, 'local', '239000');
+      return worker('epi-coverage-local', 'local', LOCAL_D1_ID, 'local', 0);
     default:
       throw new Error(`Unknown mode "${mode}". Use "staging" or "prod", or no --mode for local.`);
   }

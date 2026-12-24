@@ -1,13 +1,14 @@
+import {
+  RISK_CONFIRMATIONS,
+  type ImportPreflight,
+  type RiskConfirmation,
+  type TypedConfirmations,
+} from '@shared/imports';
+import { AGE_OF } from '@shared/vaccine/hdcSourceFields';
 import { useState } from 'react';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import { Button } from '../../../shared/components/ui/button';
 import { formatDateStr } from '../../../shared/utils/dateUtils';
-import { TABLE_LABEL } from '../hooks/useUploadManager';
-import type {
-  ImportPreflight,
-  RiskConfirmation,
-  TypedConfirmations,
-} from '../hooks/useUploadManager';
 
 interface Props {
   preflight: ImportPreflight;
@@ -17,26 +18,24 @@ interface Props {
   onCancel: () => void;
 }
 
-/** The order the typed-number fields appear in, matching the order of the warnings. */
-const CONFIRMATION_ORDER: RiskConfirmation[] = ['existingChildren', 'outsideCohort'];
-
 /**
  * Issue #111: what the import will do, shown before any write; a risky import needs the exact number typed.
  * Issue #136: each fired risk condition has its own number, so one warning can never hide another.
  */
 export function ImportPreflightPanel({ preflight, isBusy, errorMsg, onConfirm, onCancel }: Props) {
   const [typed, setTyped] = useState<TypedConfirmations>({});
-  const required = preflight.requiredConfirmations;
-  const conditions = CONFIRMATION_ORDER.filter((name) => required?.[name] != null);
+  const required = preflight.required_confirmations;
+  const conditions = RISK_CONFIRMATIONS.filter((name) => required?.[name] != null);
+  const ageGroupLabel = `เด็ก ${AGE_OF[preflight.age_group]} ปี`;
   const isSync = preflight.mode === 'sync';
-  const showOutsideCohort = preflight.outsideCohort > 0;
+  const showOutsideCohort = preflight.outside_cohort > 0;
   const typedValue = (name: RiskConfirmation) => (typed[name] ?? '').trim();
   const canConfirm =
     !isBusy && conditions.every((name) => typedValue(name) === String(required?.[name]));
   // Thai for the Cohort Birth Range is "กลุ่มเกิดของปีงบประมาณ" (CONTEXT.md §46); bare "ช่วงวันเกิด" is the per-rule Birth Window.
   const confirmationLabel: Record<RiskConfirmation, string> = {
-    existingChildren: isSync ? 'จำนวนเด็กเดิมที่จะถูกปิดสถานะ' : 'จำนวนรายชื่อในไฟล์ที่ไม่ตรงกับเด็กที่เปิดใช้งานอยู่',
-    outsideCohort: 'จำนวนรายชื่อในไฟล์ที่ไม่อยู่ในกลุ่มเกิด',
+    existing_children: isSync ? 'จำนวนเด็กเดิมที่จะถูกปิดสถานะ' : 'จำนวนรายชื่อในไฟล์ที่ไม่ตรงกับเด็กที่เปิดใช้งานอยู่',
+    outside_cohort: 'จำนวนรายชื่อในไฟล์ที่ไม่อยู่ในกลุ่มเกิด',
   };
 
   return (
@@ -46,7 +45,7 @@ export function ImportPreflightPanel({ preflight, isBusy, errorMsg, onConfirm, o
           ตรวจสอบก่อนนำเข้า · {isSync ? 'ซิงค์ไฟล์เต็ม' : 'เติม / อัปเดตข้อมูล'}
         </p>
         <h3 className="text-[28px] font-semibold text-[#1d1d1f] tracking-[0.196px] mt-1">
-          {TABLE_LABEL[preflight.targetTable]} · ปีงบประมาณ {preflight.fiscalYear}
+          {ageGroupLabel} · ปีงบประมาณ {preflight.fiscal_year}
         </h3>
       </div>
 
@@ -64,16 +63,16 @@ export function ImportPreflightPanel({ preflight, isBusy, errorMsg, onConfirm, o
             เพิ่มเป็นรายชื่อใหม่
           </span>
           <span className="text-[28px] font-semibold text-[#1d1d1f] mt-1">
-            {preflight.newRows.toLocaleString()}
+            {preflight.new_records.toLocaleString()}
           </span>
         </div>
         {isSync && (
           <div className="bg-[#fafafc] p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
             <span className="text-[12px] text-[#7a7a7a] font-medium tracking-[0.231px]">
-              จะปิดสถานะ (จาก {preflight.activeBefore.toLocaleString()} คนเดิม)
+              จะปิดสถานะ (จาก {preflight.active_before.toLocaleString()} คนเดิม)
             </span>
             <span className="text-[28px] font-semibold text-[#1d1d1f] mt-1">
-              {preflight.wouldDeactivate.toLocaleString()}
+              {preflight.would_deactivate.toLocaleString()}
             </span>
           </div>
         )}
@@ -94,30 +93,32 @@ export function ImportPreflightPanel({ preflight, isBusy, errorMsg, onConfirm, o
             </tr>
           </thead>
           <tbody className="divide-y divide-[#f0f0f0] bg-white">
-            {preflight.byHoscode.map((row) => {
-              const zeroMatch = preflight.risk.zeroMatchHoscodes.includes(row.hoscode);
-              const hasOutsideCohort = row.outsideCohort > 0;
+            {preflight.facilities.map((row) => {
+              const zeroMatch = preflight.risk.zero_match_hoscodes.includes(row.hoscode);
+              const hasOutsideCohort = row.outside_cohort > 0;
               return (
                 <tr
                   key={row.hoscode}
                   className={zeroMatch || hasOutsideCohort ? 'bg-[#fff0f0]' : undefined}
                 >
                   <td className="px-4 py-3 font-mono text-[12px] text-[#1d1d1f]">{row.hoscode}</td>
-                  <td className="px-4 py-3 text-right">{row.activeBefore.toLocaleString()}</td>
+                  <td className="px-4 py-3 text-right">{row.active_before.toLocaleString()}</td>
                   <td
                     className={`px-4 py-3 text-right ${zeroMatch ? 'text-[#ff3b30] font-semibold' : ''}`}
                   >
                     {row.matched.toLocaleString()}
                   </td>
-                  <td className="px-4 py-3 text-right">{row.newRows.toLocaleString()}</td>
+                  <td className="px-4 py-3 text-right">{row.new_records.toLocaleString()}</td>
                   {isSync && (
-                    <td className="px-4 py-3 text-right">{row.wouldDeactivate.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-right">
+                      {row.would_deactivate.toLocaleString()}
+                    </td>
                   )}
                   {showOutsideCohort && (
                     <td
                       className={`px-4 py-3 text-right ${hasOutsideCohort ? 'text-[#ff3b30] font-semibold' : ''}`}
                     >
-                      {row.outsideCohort.toLocaleString()}
+                      {row.outside_cohort.toLocaleString()}
                     </td>
                   )}
                 </tr>
@@ -135,30 +136,30 @@ export function ImportPreflightPanel({ preflight, isBusy, errorMsg, onConfirm, o
               <p className="font-semibold text-[17px] tracking-[-0.374px]">
                 ไฟล์นี้อาจไม่ถูกต้อง โปรดตรวจสอบก่อนนำเข้า
               </p>
-              {preflight.risk.zeroMatchHoscodes.length > 0 && (
+              {preflight.risk.zero_match_hoscodes.length > 0 && (
                 <p>
-                  หน่วยบริการ {preflight.risk.zeroMatchHoscodes.join(', ')} มีเด็กเดิมอยู่
+                  หน่วยบริการ {preflight.risk.zero_match_hoscodes.join(', ')} มีเด็กเดิมอยู่
                   แต่ไม่มีรายชื่อในไฟล์ที่ตรงกับเด็กเดิมเลย
                 </p>
               )}
-              {preflight.risk.shrinkOverThreshold && (
+              {preflight.risk.shrink_over_threshold && (
                 <p>
-                  จะปิดสถานะเด็กเดิม {preflight.wouldDeactivate.toLocaleString()} จาก{' '}
-                  {preflight.activeBefore.toLocaleString()} คน (เกิน{' '}
-                  {Math.round(preflight.shrinkThreshold * 100)}%)
+                  จะปิดสถานะเด็กเดิม {preflight.would_deactivate.toLocaleString()} จาก{' '}
+                  {preflight.active_before.toLocaleString()} คน (เกิน{' '}
+                  {Math.round(preflight.shrink_threshold * 100)}%)
                 </p>
               )}
-              {preflight.risk.outsideCohortBirthRange && (
+              {preflight.risk.outside_cohort_birth_range && (
                 <>
                   <p>
-                    {preflight.outsideCohort.toLocaleString()} รายชื่อในไฟล์ไม่อยู่ในกลุ่มเกิดของ
-                    {TABLE_LABEL[preflight.targetTable]} ปีงบประมาณ {preflight.fiscalYear} (เกิด{' '}
-                    {formatDateStr(preflight.cohortBirthRange.start)} –{' '}
-                    {formatDateStr(preflight.cohortBirthRange.end)})
+                    {preflight.outside_cohort.toLocaleString()} รายชื่อในไฟล์ไม่อยู่ในกลุ่มเกิดของ
+                    {ageGroupLabel} ปีงบประมาณ {preflight.fiscal_year} (เกิด{' '}
+                    {formatDateStr(preflight.cohort_birth_range.start)} –{' '}
+                    {formatDateStr(preflight.cohort_birth_range.end)})
                   </p>
-                  {preflight.outsideCohortFiscalYear && (
+                  {preflight.outside_cohort_fiscal_year && (
                     <p className="font-semibold">
-                      วันเกิดตรงกับปีงบประมาณ {preflight.outsideCohortFiscalYear}{' '}
+                      วันเกิดตรงกับปีงบประมาณ {preflight.outside_cohort_fiscal_year}{' '}
                       โปรดตรวจสอบว่าเลือกปีงบประมาณถูกต้อง
                     </p>
                   )}

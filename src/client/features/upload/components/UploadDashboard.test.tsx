@@ -5,20 +5,33 @@
  * Issue #136 — the page preselects no Fiscal Year; nothing can start until the admin chooses one.
  *
  * Seam: the rendered page with the real `useUploadManager`; only external boundaries are mocked
- * (`fetchApi`, the file parser, `sonner`). All records are synthetic.
+ * (the API module, the file parser, `sonner`). All records are synthetic.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ServerAnswerError } from '../../../shared/lib/api';
+import {
+  parsedFile,
+  riskyPreflight,
+  safePreflight,
+  syntheticRow,
+  writtenBatch,
+} from '../../../shared/test/importAnswers';
 import { UploadDashboard } from './UploadDashboard';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchApi: vi.fn(),
+  preflightImport: vi.fn(),
+  confirmImport: vi.fn(),
+}));
 const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
-vi.mock('../../../shared/lib/api', () => ({
-  fetchApi: api.fetchApi,
+vi.mock('../../../shared/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...api,
   fetchVaccineRules: async () => [],
 }));
-vi.mock('../utils/parseHdcFile', () => ({ parseHdcFile: parser.parseHdcFile }));
+vi.mock('@shared/import/parseHdcFile', () => parser);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
 function renderPage() {
@@ -32,6 +45,8 @@ function renderPage() {
 
 beforeEach(() => {
   api.fetchApi.mockReset();
+  api.preflightImport.mockReset().mockResolvedValue(safePreflight);
+  api.confirmImport.mockReset().mockResolvedValue(writtenBatch);
   parser.parseHdcFile.mockReset();
 });
 afterEach(() => {
@@ -72,61 +87,10 @@ describe('Issue #134 — Summary Regeneration confirmation', () => {
 
 describe('Issue #134 — import result when no summary was created', () => {
   it('a successful import whose table has no Active Records left says no summary was created', async () => {
-    const rows = [
-      {
-        hoscode: '00001',
-        pid: '1',
-        cid: '0000000000001',
-        sex: '1',
-        birth: '2024-11-15',
-        check_vhid: '00000101',
-        name: 'สมมติ',
-        lname: 'ทดสอบ',
-      },
-    ];
-    parser.parseHdcFile.mockResolvedValue({ rows, columns: Object.keys(rows[0]) });
-    api.fetchApi.mockImplementation(async (action: string) => {
-      if (action === 'preflightEpiImport')
-        return {
-          data: {
-            success: true,
-            batchId: 'server-echo',
-            targetTable: 'Epi_1_Year',
-            fiscalYear: '2569',
-            mode: 'sync',
-            matched: 1,
-            newRows: 0,
-            wouldDeactivate: 0,
-            activeBefore: 1,
-            outsideCohort: 0,
-            byHoscode: [
-              {
-                hoscode: '00001',
-                activeBefore: 1,
-                matched: 1,
-                newRows: 0,
-                wouldDeactivate: 0,
-                outsideCohort: 0,
-              },
-            ],
-            risk: {
-              zeroMatchHoscodes: [],
-              shrinkOverThreshold: false,
-              outsideCohortBirthRange: false,
-            },
-            cohortBirthRange: { start: '2024-10-01', end: '2025-09-30' },
-            outsideCohortFiscalYear: null,
-            requiredConfirmations: null,
-            shrinkThreshold: 0.2,
-          },
-        };
-      if (action === 'upsertEpiData')
-        return {
-          data: { success: true, inserted: 0, updated: 1, finalized: true, deactivated: 0 },
-        }; // Issue #144: the last chunk finalizes
-      if (action === 'getEpiData') return { data: [] };
-      return { data: { success: true } };
-    });
+    parser.parseHdcFile.mockResolvedValue(parsedFile);
+    api.fetchApi.mockImplementation(async (action: string) => ({
+      data: action === 'getEpiData' ? [] : { success: true },
+    }));
     const { container } = renderPage();
     fireEvent.change(screen.getByRole('combobox', { name: 'ปีงบประมาณ' }), {
       target: { value: '2569' },
@@ -147,64 +111,12 @@ describe('Issue #134 — import result when no summary was created', () => {
   });
 });
 
-describe('Issue #217 — import result when the summary step fails after Finalize', () => {
+describe('Issue #217 — import result when the summary step fails after the Import', () => {
   it('says the records are imported and the summary needs regenerating, never that the Import failed', async () => {
-    const rows = [
-      {
-        hoscode: '00001',
-        pid: '1',
-        cid: '0000000000001',
-        sex: '1',
-        birth: '2024-11-15',
-        check_vhid: '00000101',
-        name: 'สมมติ',
-        lname: 'ทดสอบ',
-      },
-    ];
-    parser.parseHdcFile.mockResolvedValue({ rows, columns: Object.keys(rows[0]) });
+    parser.parseHdcFile.mockResolvedValue(parsedFile);
     api.fetchApi.mockImplementation(async (action: string) => {
-      if (action === 'preflightEpiImport')
-        return {
-          data: {
-            success: true,
-            batchId: 'server-echo',
-            targetTable: 'Epi_1_Year',
-            fiscalYear: '2569',
-            mode: 'merge',
-            matched: 0,
-            newRows: 1,
-            wouldDeactivate: 0,
-            activeBefore: 0,
-            outsideCohort: 0,
-            byHoscode: [
-              {
-                hoscode: '00001',
-                activeBefore: 0,
-                matched: 0,
-                newRows: 1,
-                wouldDeactivate: 0,
-                outsideCohort: 0,
-              },
-            ],
-            risk: {
-              zeroMatchHoscodes: [],
-              shrinkOverThreshold: false,
-              outsideCohortBirthRange: false,
-            },
-            cohortBirthRange: { start: '2024-10-01', end: '2025-09-30' },
-            outsideCohortFiscalYear: null,
-            requiredConfirmations: null,
-            shrinkThreshold: 0.2,
-          },
-        };
-      if (action === 'upsertEpiData')
-        return {
-          data: { success: true, inserted: 1, updated: 0, finalized: true, deactivated: 0 },
-        };
-      if (action === 'getEpiData') return { data: rows };
-      if (action === 'saveDashboardSummary')
-        return { data: { success: false, error: 'write failed' } };
-      return { data: { success: true } };
+      if (action === 'getEpiData') return { data: [syntheticRow] };
+      return { data: { success: false, error: 'write failed' } };
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = renderPage();
@@ -262,6 +174,66 @@ describe('Issue #136 — no default Fiscal Year on the upload page', () => {
     expect(regenerate.disabled).toBe(false);
     chooseFile(container);
     await waitFor(() => expect(parser.parseHdcFile).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('Issue #247 — one confirmation imports the whole file', () => {
+  async function openConfirmation() {
+    parser.parseHdcFile.mockResolvedValue(parsedFile);
+    api.fetchApi.mockResolvedValue({ data: [] });
+    const { container } = renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'ปีงบประมาณ' }), {
+      target: { value: '2569' },
+    });
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [new File(['x'], 'EPI-1YEAR.json', { type: 'application/json' })] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /ตรวจสอบก่อนนำเข้า/ }));
+    return (await screen.findByRole('button', { name: /ยืนยันนำเข้า/ })) as HTMLButtonElement;
+  }
+
+  it('sends the numbers that were typed and shows the counts of the server', async () => {
+    api.preflightImport.mockResolvedValue(riskyPreflight);
+    const confirm = await openConfirmation();
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/พิมพ์ตัวเลข 3 /), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText(/พิมพ์ตัวเลข 2 /), { target: { value: '2' } });
+    fireEvent.click(confirm);
+
+    const result = await screen.findByText('นำเข้าข้อมูลสำเร็จ');
+    expect(result.parentElement!.textContent).toMatch(/สำเร็จจำนวน 5 รายการ/);
+    expect(api.confirmImport.mock.calls[0][3].typed).toEqual({
+      existing_children: '3',
+      outside_cohort: '2',
+    });
+  });
+
+  it('says that the Import is running without a percentage it does not know', async () => {
+    api.confirmImport.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(await openConfirmation());
+    expect(await screen.findByText(/กำลังนำเข้าข้อมูล/)).toBeTruthy();
+    expect(screen.queryByText(/%/)).toBeNull();
+  });
+
+  it('after a refusal the file can be examined again without choosing it again', async () => {
+    api.confirmImport.mockRejectedValue(new ServerAnswerError('x', 'CHANGED_MEANWHILE'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fireEvent.click(await openConfirmation());
+    expect(await screen.findByText(/ข้อมูลเดิมเปลี่ยนไป/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /ตรวจสอบก่อนนำเข้า/ }));
+    await screen.findByRole('button', { name: /ยืนยันนำเข้า/ });
+    expect(api.preflightImport).toHaveBeenCalledTimes(2);
+    vi.restoreAllMocks();
+  });
+
+  it('offers only the default mode until Full-File Sync is ported (Issue #248)', () => {
+    renderPage();
+    const mode = screen.getByRole('combobox', { name: 'วิธีปรับปรุงข้อมูล' }) as HTMLSelectElement;
+    expect(mode.value).toBe('merge');
+    expect([...mode.options].map(({ value, disabled }) => [value, disabled])).toEqual([
+      ['merge', false],
+      ['sync', true],
+    ]);
   });
 });
 

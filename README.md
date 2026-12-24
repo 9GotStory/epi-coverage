@@ -129,7 +129,7 @@ epi-coverage/
 │   ├── features.md
 │   ├── schema.md
 │   ├── spec.md
-│   └── adr/              # ADR-0001 – ADR-0019
+│   └── adr/              # ADR-0001 – ADR-0020
 │
 ├── AGENTS.md             # Layer 2 canonical project agent rules (SSOT)
 ├── CLAUDE.md             # Single-line Claude adapter (@AGENTS.md)
@@ -379,7 +379,7 @@ Significant architectural decisions are recorded under:
 docs/adr/
 ```
 
-Complete ADR Index (`ADR-0001`–`ADR-0019`):
+Complete ADR Index (`ADR-0001`–`ADR-0020`):
 
 - [ADR-0001](docs/adr/0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend (**Superseded** by ADR-0016)
 - [ADR-0002](docs/adr/0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData (**Accepted**)
@@ -390,9 +390,9 @@ Complete ADR Index (`ADR-0001`–`ADR-0019`):
 - [ADR-0007](docs/adr/0007-mandatory-import-preflight.md) — Every EPI import runs a read-only, server-enforced preflight; risky imports need typed confirmation (**Accepted**)
 - [ADR-0008](docs/adr/0008-vaccine-rule-birth-window-keyed-on-birth-date.md) — A schedule change between cohorts is a per-rule Birth Window keyed on birth date (**Accepted**)
 - [ADR-0009](docs/adr/0009-import-undo-is-exact-or-refused.md) — Import Undo reverses only record activity, exact or refused (**Accepted**)
-- [ADR-0010](docs/adr/0010-import-undo-finishes-or-stays-unfinished.md) — Import Undo records an `undoing` plan first, becomes `undone` only when every step completes, and blocks Imports while unfinished (**Accepted**)
-- [ADR-0011](docs/adr/0011-last-chunk-finalizes-the-import.md) — Writing the last missing chunk finalizes the Batch in the same request (**Accepted**)
-- [ADR-0012](docs/adr/0012-finalize-audit-is-rebuilt-from-the-receipt.md) — Exactly one `cleanup_epi_data` audit event per finalized Batch, rebuilt from the `finalize` receipt marker (**Accepted**)
+- [ADR-0010](docs/adr/0010-import-undo-finishes-or-stays-unfinished.md) — Import Undo records an `undoing` plan first, becomes `undone` only when every step completes, and blocks Imports while unfinished (**Superseded** by ADR-0020)
+- [ADR-0011](docs/adr/0011-last-chunk-finalizes-the-import.md) — Writing the last missing chunk finalizes the Batch in the same request (**Superseded** by ADR-0020)
+- [ADR-0012](docs/adr/0012-finalize-audit-is-rebuilt-from-the-receipt.md) — Exactly one `cleanup_epi_data` audit event per finalized Batch, rebuilt from the `finalize` receipt marker (**Superseded** by ADR-0020)
 - [ADR-0013](docs/adr/0013-superadmin-alone-manages-roles.md) — Only `superadmin` changes a Role; `admin` changes only `user` rows; no one changes their own row (**Accepted**)
 - [ADR-0014](docs/adr/0014-facility-breakdown-is-not-public.md) — Facility Breakdown on `/dashboard` is returned only to authenticated callers; summary actions stay public and return 401 to rejected tokens (**Accepted**)
 - [ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md) — Adopt 3-layer Global-First multi-agent governance (`AGENTS.md`, single-line `CLAUDE.md`, read-on-demand `docs/agent-workflow.md`), retire bundled repository skills, align GitHub Issues as sole SSOT, and configure `.impeccable/` ignore hygiene (**Accepted**)
@@ -400,6 +400,7 @@ Complete ADR Index (`ADR-0001`–`ADR-0019`):
 - [ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md) — Sign-in is Authorization Code with PKCE handled by the Worker; the Session is an `HttpOnly` cookie stored only as a hash; state-changing requests must come from the app's own origin. (**Accepted**)
 - [ADR-0018](docs/adr/0018-rest-api.md) — REST resources with real HTTP status codes replace the POST-only rule; `401` means only Session End, and a Lost Response is the absence of an answer. (**Accepted**)
 - [ADR-0019](docs/adr/0019-epi-records-in-one-table-with-a-json-column.md) — One table for the Individual EPI Records of every Age Group, with the Record Identity in columns and every other source field in one JSON object, because D1 allows 100 columns per table. (**Accepted**)
+- [ADR-0020](docs/adr/0020-import-and-import-undo-are-one-transaction.md) — An Import, and an Import Undo, is one request and one D1 transaction (**Accepted**)
 
 See `docs/adr/README.md` for ADR policy, lifecycle, and full summaries.
 

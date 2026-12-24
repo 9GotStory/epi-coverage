@@ -23,7 +23,7 @@ const storedRecord = {
   deactivated_by_batch: null as string | null,
 };
 
-/** Writes a record straight to D1: Import is not ported yet (Issue #247). */
+/** Writes a record straight to D1, so that a test chooses every column, also those no Import can set. */
 export const givenRecord = (
   overrides: Partial<Record<keyof typeof storedRecord, unknown>> = {},
 ) => {
@@ -36,7 +36,7 @@ export const givenRecord = (
     .run();
 };
 
-/** Writes the Audit Log event of a Batch, as the Import will. */
+/** Writes the Audit Log event of a Batch, so that a test chooses its time and scope. */
 export const givenImportEvent = (
   timestamp: string,
   scope: { age_group: string | null; fiscal_year: number | null },
@@ -62,6 +62,8 @@ export const pidsSeenBy = async (tab: Browser, path?: string) =>
 export const resetRecords = async () => {
   await resetAccounts();
   await env.DB.batch(
-    ['epi_records', 'vaccine_rules'].map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
+    ['epi_records', 'import_batches', 'vaccine_rules'].map((table) =>
+      env.DB.prepare(`DELETE FROM ${table}`),
+    ),
   );
 };

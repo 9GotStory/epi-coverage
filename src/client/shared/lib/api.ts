@@ -11,6 +11,13 @@ import {
 } from '@shared/facilities';
 import { fiscalYearsAnswerSchema } from '@shared/fiscalYears';
 import {
+  importBatchSchema,
+  importPreflightSchema,
+  type ImportBatch,
+  type ImportPreflight,
+  type TypedConfirmations,
+} from '@shared/imports';
+import {
   registrationAnswerSchema,
   type RegistrationAnswer,
   type RegistrationRequest,
@@ -52,9 +59,13 @@ export class LostResponseError extends Error {
  * Any other failure means no answer from the server arrived.
  */
 export class ServerAnswerError extends Error {
-  constructor(message: string) {
+  /** Which refusal it is; only the Worker says. */
+  readonly code: string | undefined;
+
+  constructor(message: string, code?: string) {
     super(message);
     this.name = 'ServerAnswerError';
+    this.code = code;
   }
 }
 
@@ -74,10 +85,12 @@ async function callWorker(
 ): Promise<unknown> {
   const response = await sendRequest(path, {
     method,
-    ...(body && {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
+    ...(body instanceof FormData
+      ? { body } // the browser adds the Content-Type, with the boundary of the form
+      : body && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
   });
   if (response.status === 204) return undefined;
 
@@ -91,7 +104,7 @@ async function callWorker(
   if (!refusal.success) throw new LostResponseError();
   // Issue #239: the one status that means a Session End; AuthContext listens
   if (response.status === 401) window.dispatchEvent(new Event('auth:unauthorized'));
-  throw new ServerAnswerError(refusal.data.error.message);
+  throw new ServerAnswerError(refusal.data.error.message, refusal.data.error.code);
 }
 
 /** An answer of another shape is not the Worker's. */
@@ -170,6 +183,39 @@ export async function fetchEpiRecords(
     records: answer.records.map((record) => toEpiRecord(record, ageGroup)),
     asOfDate: answer.as_of,
   };
+}
+
+function formWith(file: File, fields: Record<string, string | undefined> = {}) {
+  const form = new FormData();
+  form.set('file', file);
+  for (const [name, value] of Object.entries(fields))
+    if (value !== undefined) form.set(name, value);
+  return form;
+}
+
+/** How a file would change the records of a Fiscal Year and Age Group. Nothing is written. */
+export async function preflightImport(
+  fiscalYear: number,
+  ageGroup: RuleAgeGroup,
+  file: File,
+): Promise<ImportPreflight> {
+  const path = `/api/imports/${fiscalYear}/${ageGroup}/preflight`;
+  return checkAnswer(importPreflightSchema, await callWorker('POST', path, formWith(file)));
+}
+
+/**
+ * Imports the preflighted file, all or nothing. `reference` is a UUID made up for this Import: sent again
+ * with the same file, it answers the original outcome and imports nothing.
+ */
+export async function confirmImport(
+  fiscalYear: number,
+  ageGroup: RuleAgeGroup,
+  reference: string,
+  { file, fingerprint, typed }: { file: File; fingerprint: string; typed: TypedConfirmations },
+): Promise<ImportBatch> {
+  const path = `/api/imports/${fiscalYear}/${ageGroup}/${reference}`;
+  const form = formWith(file, { fingerprint, ...typed });
+  return checkAnswer(importBatchSchema, await callWorker('PUT', path, form));
 }
 
 /** The Fiscal Years to choose from, newest first; also for a visitor who is not signed in. */
