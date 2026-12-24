@@ -29,7 +29,8 @@
     "test:e2e": "playwright test",
     "verify": "node scripts/verify.mjs",
     "setup:browsers": "playwright install chromium",
-    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local"
+    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+    "session": "node scripts/session.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

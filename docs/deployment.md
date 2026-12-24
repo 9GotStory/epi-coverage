@@ -71,6 +71,35 @@ Both workflows run the same steps and stop at the first failure: the Verificatio
 
 Migrations run before the new code is live, so the old code must keep working with the new schema: add first, and remove in a later release. If the deployment fails after the migrations, they stay applied.
 
+## Sign in without a Google account
+
+To check a screen as any Role, let a command sign a synthetic User in and put its cookie in your browser:
+
+```bash
+pnpm session --role admin             # local database
+pnpm session --role user --staging    # staging database
+```
+
+The Role is `user`, `admin` or `superadmin`. Add `--facility` for a Facility Code other than `06422`. The Session lasts 1 hour. Each Role and Facility Code has one User, for example `synthetic-admin-06422@example.test`, which is how the User list and the Audit Log show it. Running the command again resets that User and changes no other. It does not add the Facility: do that under **สถานบริการ** on `/admin`.
+
+- **Local** needs an up-to-date database: `pnpm db:migrate:local`.
+- **Staging** uses your own Cloudflare sign-in (`pnpm exec cf auth login`). That sign-in may also reach production, so the command writes only to a database named `epi-coverage-staging`, and only if it already has a User ([why](#worker-secrets)). There is no option for production. Without access to Cloudflare, sign in with Google and ask for approval.
+
+The command shows the cookie once. Anyone who has it is signed in as that User, so do not share it.
+
+To put it in Chrome or Edge, use a private window, so that your own sign-in stays as it is:
+
+1. Open the app and, in DevTools, go to **Application → Cookies** and select its address.
+2. Double-click the empty row under **Name**. Enter `x` as the name and the value the command showed. The browser refuses the real name until step 4.
+3. Double-click the cell under **Secure**, tick the box and press Enter. Do the same under **HttpOnly**.
+4. Double-click `x`, replace it with `__Host-epi_session`, press Enter and reload the page.
+
+To change to another User later, replace only the value. With `playwright-cli`, one command does it all:
+
+```bash
+playwright-cli cookie-set __Host-epi_session "<value>" --secure --httpOnly
+```
+
 ## Which commit is deployed
 
 Ask the running Worker. `/api/health` reports the commit it was built from:
