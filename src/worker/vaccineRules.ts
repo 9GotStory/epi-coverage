@@ -1,18 +1,17 @@
 import {
   cloneRulesSchema,
-  fiscalYearSchema,
   type RuleAgeGroup,
-  ruleAgeGroupSchema,
   seedRulesSchema,
   type StoredVaccineRule,
   type VaccineRulesAnswer,
 } from '@shared/vaccineRules';
 import { type Context, Hono } from 'hono';
 import { requireAdmin, requireUser } from './access';
+import { addressOf, NO_SUCH_ADDRESS, yearOf } from './address';
 import { auditEvent, type Condition } from './auditLog';
 import { DEFAULT_VACCINE_RULES } from './defaultVaccineRules';
 import type { AppEnv } from './env';
-import { CHANGED_MEANWHILE, decideSave, type RuleScope, type SaveRefusal } from './ruleSave';
+import { CHANGED_MEANWHILE, decideSave, type SaveRefusal } from './ruleSave';
 
 /** The columns that make up a rule, apart from who changed it and when. */
 const COLUMNS = [
@@ -158,21 +157,8 @@ const rulesExist = (c: Context<AppEnv>, fiscalYear: number) =>
     409,
   );
 
-const yearOf = (c: Context<AppEnv>) =>
-  fiscalYearSchema.safeParse(Number(c.req.param('fiscalYear')));
-
 const invalidRequest = (c: Context<AppEnv>, message: string) =>
   c.json({ error: { code: 'INVALID_VACCINE_RULES_REQUEST', message } }, 400);
-
-/** The Fiscal Year and Age Group in the address, or `null` when one of them does not exist. */
-function addressOf(c: Context<AppEnv>): RuleScope | null {
-  const fiscalYear = yearOf(c);
-  const ageGroup = ruleAgeGroupSchema.safeParse(c.req.param('ageGroup'));
-  if (!fiscalYear.success || !ageGroup.success) return null;
-  return { fiscal_year: fiscalYear.data, age_group: ageGroup.data };
-}
-
-const NO_SUCH_ADDRESS = 'No such Fiscal Year or Age Group.';
 
 /** Vaccine Rules (docs/features.md §3.1). */
 export const vaccineRules = new Hono<AppEnv>();

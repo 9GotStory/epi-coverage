@@ -96,6 +96,21 @@ To put it in Chrome or Edge, use a private window, so that your own sign-in stay
 
 To change to another User later, replace only the value.
 
+## Synthetic records
+
+Import still runs on GAS, so a local or staging database has no Individual EPI Records. This command writes synthetic ones:
+
+```bash
+pnpm seed              # local database
+pnpm seed --staging    # staging database
+```
+
+It writes 8 or 9 children for each Age Group, for the current Fiscal Year and the one before it, together with the As-of Date and, if they do not exist, the Facilities `06422` and `00002`. For another pair of years add `--fiscal-year`, which names the later one. The family name of a child says what the child stands for, such as `ขาดเข็ม` (a missing dose) or `ผลขัดกัน` (an HDC Result Mismatch). Running the command again replaces its own children and changes no other record.
+
+The pages also need Vaccine Rules: as an `admin`, choose the year under **จัดการเกณฑ์วัคซีน** on `/admin` and create the default rules.
+
+The command reaches staging in the same way as `pnpm session`, and there is no option for production. Apply the migrations first: `pnpm db:migrate:local`, or a deployment to staging.
+
 ## Which commit is deployed
 
 Ask the running Worker. `/api/health` reports the commit it was built from:

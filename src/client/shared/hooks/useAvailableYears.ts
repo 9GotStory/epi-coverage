@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchApi } from '../lib/api';
+import { fetchFiscalYears } from '../lib/api';
 import { getCurrentFiscalYear } from '../utils/dateUtils';
 
+/** The Fiscal Years to choose from, newest first. Until they are known: the current one. */
 export function useAvailableYears() {
   const {
     data: years,
@@ -9,20 +10,7 @@ export function useAvailableYears() {
     error,
   } = useQuery({
     queryKey: ['availableYears'],
-    queryFn: async () => {
-      const currentYear = getCurrentFiscalYear();
-      const res = await fetchApi('getAvailableYears', {});
-
-      if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-        const fetchedYears = new Set<number>(res.data);
-        // Ensure current year is always available as fallback
-        fetchedYears.add(currentYear);
-
-        // Sort descending
-        return Array.from(fetchedYears).sort((a: number, b: number) => b - a);
-      }
-      return [currentYear];
-    },
+    queryFn: fetchFiscalYears,
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   });
 

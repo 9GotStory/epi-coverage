@@ -470,7 +470,7 @@ Preserve the project's soft-deactivation semantics.
 
 The **As-of Date** communicates when the relevant source data was last updated or imported for operational interpretation.
 
-It is derived from repository-defined audit/import information.
+It belongs to one Age Group and Fiscal Year: the time of the latest `cleanup_epi_data` Audit Log event for them. Before the first Import there is none.
 
 It is not automatically the current browser time.
 

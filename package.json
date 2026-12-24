@@ -30,7 +30,8 @@
     "verify": "node scripts/verify.mjs",
     "setup:browsers": "playwright install chromium",
     "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
-    "session": "node scripts/session.ts"
+    "session": "node scripts/session.ts",
+    "seed": "node scripts/seed.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

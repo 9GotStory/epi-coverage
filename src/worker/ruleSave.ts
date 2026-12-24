@@ -27,7 +27,7 @@ type RuleEdit = {
 export type SaveRefusal = { status: 400 | 409; code: string; message: string };
 type Refused = { refusal: SaveRefusal };
 
-export type RuleScope = Pick<StoredVaccineRule, 'fiscal_year' | 'age_group'>;
+type RuleScope = Pick<StoredVaccineRule, 'fiscal_year' | 'age_group'>;
 
 const invalid = (message: string): Refused => ({
   refusal: { status: 400, code: 'INVALID_VACCINE_RULES_REQUEST', message },

@@ -18,7 +18,12 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+
+    /* Path Aliases */
+    "paths": {
+      "@shared/*": ["./src/shared/*"]
+    }
   },
   "include": ["*.config.ts", "cloudflare.config.test.ts", "scripts/**/*.ts"]
 }

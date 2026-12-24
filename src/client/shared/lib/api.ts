@@ -2,12 +2,14 @@ import { apiErrorSchema } from '@shared/apiError';
 import { auditLogAnswerSchema, type AuditEvent } from '@shared/auditLog';
 import { sessionAnswerSchema, type SessionUser } from '@shared/auth';
 import { coverageGoalsAnswerSchema, type CoverageGoal } from '@shared/coverageGoals';
+import { epiRecordsAnswerSchema, toEpiRecord } from '@shared/epiRecords';
 import {
   facilitiesAnswerSchema,
   type Facility,
   type FacilityEntry,
   type FacilitySwitch,
 } from '@shared/facilities';
+import { fiscalYearsAnswerSchema } from '@shared/fiscalYears';
 import {
   registrationAnswerSchema,
   type RegistrationAnswer,
@@ -15,9 +17,11 @@ import {
 } from '@shared/registration';
 import { usersAnswerSchema, type UserAccount, type UserChange } from '@shared/users';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
+import type { EpiRecord } from '@shared/vaccine/types';
 import {
   vaccineRulesAnswerSchema,
   type CloneRules,
+  type RuleAgeGroup,
   type SeedRules,
   type StoredVaccineRule,
 } from '@shared/vaccineRules';
@@ -145,6 +149,28 @@ export async function saveFacility(hoscode: string, hosname: string): Promise<vo
 export async function switchFacility(hoscode: string, isActive: boolean): Promise<void> {
   const change: FacilitySwitch = { is_active: isActive };
   await callWorker('PATCH', `/api/facilities/${encodeURIComponent(hoscode)}`, change);
+}
+
+/**
+ * The Active Records of a Fiscal Year and Age Group, and their As-of Date. The server alone decides which
+ * Facilities the User may see; `hoscode` narrows that down where the User may choose.
+ */
+export async function fetchEpiRecords(
+  fiscalYear: number,
+  ageGroup: RuleAgeGroup,
+  hoscode: string,
+): Promise<{ records: EpiRecord[]; asOfDate: string | null }> {
+  const path = `/api/epi-records/${fiscalYear}/${ageGroup}?hoscode=${encodeURIComponent(hoscode)}`;
+  const answer = await readWorker(path, epiRecordsAnswerSchema);
+  return {
+    records: answer.records.map((record) => toEpiRecord(record, ageGroup)),
+    asOfDate: answer.as_of,
+  };
+}
+
+/** The Fiscal Years to choose from, newest first; also for a visitor who is not signed in. */
+export async function fetchFiscalYears(): Promise<number[]> {
+  return (await readWorker('/api/fiscal-years', fiscalYearsAnswerSchema)).fiscal_years;
 }
 
 /** Every Coverage Goal; also for a visitor who is not signed in. */

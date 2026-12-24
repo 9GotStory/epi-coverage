@@ -4,7 +4,7 @@ import { utils, write } from 'xlsx';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { parseHdcFile } from './parseHdcFile';
-import { hdcSourceFields } from '../../../shared/utils/vaccine/hdcSchema';
+import { hdcSourceFields } from '@shared/vaccine/hdcSourceFields';
 import type { EpiAge } from '../../../shared/types/hdc';
 
 const base = {
@@ -88,10 +88,9 @@ describe('HDC parsing contract', () => {
       'deactivated_by_batch',
     ];
     for (const age of [1, 2, 3, 5] as EpiAge[]) {
-      expect(hdcSourceFields(age).sort()).toEqual(
-        context.getEpiSchemas!()
-          [`Epi_${age}_Year`].filter((field) => !system.includes(field))
-          .sort(),
+      // In the same order too: it is the order of the columns in an export (Issue #245)
+      expect(hdcSourceFields(age)).toEqual(
+        [...context.getEpiSchemas!()[`Epi_${age}_Year`]].filter((field) => !system.includes(field)),
       );
     }
   });

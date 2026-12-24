@@ -1,6 +1,10 @@
+import type { SessionUser } from '@shared/auth';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AppEnv } from './env';
 import { readSession } from './session';
+
+/** The District Office Facility Code (`CONTEXT.md` §8). It stands for every Facility. */
+export const DISTRICT_OFFICE = '00588';
 
 /** The one meaning of `401` (ADR-0018). */
 export function sessionEnded(c: Context<AppEnv>) {
@@ -21,10 +25,20 @@ export const requireUser: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
+const isAdmin = ({ role }: SessionUser) => role === 'admin' || role === 'superadmin';
+
+/**
+ * The Facility whose individual-level data a User gets, `DISTRICT_OFFICE` for all of them, or `''` for
+ * none. Only administrators and the District Office may choose; for anyone else `requested` is ignored.
+ */
+export function visibleFacility(user: SessionUser, requested: string | undefined): string {
+  const seesDistrict = isAdmin(user) || user.hoscode === DISTRICT_OFFICE;
+  return seesDistrict ? requested || DISTRICT_OFFICE : user.hoscode;
+}
+
 /** Runs after `requireUser`. */
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const { role } = c.var.user;
-  if (role !== 'admin' && role !== 'superadmin') {
+  if (!isAdmin(c.var.user)) {
     return c.json({ error: { code: 'FORBIDDEN', message: 'Admin access required.' } }, 403);
   }
   await next();

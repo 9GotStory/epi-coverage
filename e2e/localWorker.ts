@@ -1,3 +1,5 @@
+import type { RuleAgeGroup } from '../src/shared/vaccineRules';
+import { seedRecords } from '../scripts/syntheticRecords';
 import {
   type D1Target,
   LOCAL_D1_ID,
@@ -37,16 +39,32 @@ export function seedCoverageGoal({ quarter, percent }: { quarter: number; percen
   ]);
 }
 
-/** Writes one Vaccine Rule, its columns as text: `cf` accepts nothing else and D1 converts them. */
-export function seedVaccineRule(rule: Record<string, string>) {
-  const columns = Object.keys(rule);
-  writeToLocalD1([
-    {
-      sql: `INSERT OR REPLACE INTO vaccine_rules (${columns.join(', ')})
-            VALUES (${columns.map(() => '?').join(', ')})`,
-      params: Object.values(rule),
+/** Writes the synthetic children of an Age Group (scripts/syntheticRecords.ts). */
+export function seedEpiRecords(ageGroup: RuleAgeGroup, fiscalYear: number, importedAt?: string) {
+  writeToLocalD1(seedRecords(ageGroup, fiscalYear, importedAt));
+}
+
+/** Gives a Fiscal Year the default Vaccine Rules, the way an admin does. */
+export async function seedDefaultVaccineRules(baseURL: string, fiscalYear: number) {
+  const id = seedSession({
+    id: 'e2e-rule-seeder',
+    google_id: 'e2e-rule-seeder',
+    email: 'e2e-rule-seeder@example.test',
+    name: 'ผู้ดูแล จำลอง',
+    hoscode: '00588',
+    role: 'admin',
+    status: 'approved',
+  });
+  const response = await fetch(`${baseURL}/api/vaccine-rules/${fiscalYear}/defaults`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: `__Host-epi_session=${id}`,
+      Origin: baseURL,
     },
-  ]);
+    body: JSON.stringify({ replace: true }),
+  });
+  if (!response.ok) throw new Error(`The default Vaccine Rules were refused: ${response.status}`);
 }
 
 /**
