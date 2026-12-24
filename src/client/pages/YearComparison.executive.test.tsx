@@ -90,7 +90,10 @@ vi.mock('../widgets/layout/SubNav', () => ({
 }));
 
 vi.mock('../shared/lib/api', () => ({
-  fetchApi: vi.fn(async () => {
+  fetchDashboardSummaries: vi.fn(async () => {
+    throw new Error('network is disabled in YearComparison executive tests');
+  }),
+  fetchDashboardSummaryYears: vi.fn(async () => {
     throw new Error('network is disabled in YearComparison executive tests');
   }),
   fetchCoverageGoals: vi.fn(async () => {
@@ -108,7 +111,6 @@ const summary = (
   fiscalYear: number,
   s: Partial<DashboardSummaryRow['summaryData']>,
 ): DashboardSummaryRow => ({
-  id: `Epi_1_Year_${fiscalYear}_all`,
   targetTable: 'Epi_1_Year',
   fiscalYear,
   updated_at: '2026-09-01T10:00:00.000Z',

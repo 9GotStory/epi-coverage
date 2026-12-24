@@ -343,9 +343,8 @@ export function Dashboard() {
   const targetView2 = getTarget(targetQuarter, 2, undefined, fiscalYear);
 
   const getSummary = (table: string) => {
-    // Backend owns canonical annual precedence (_all over legacy, Issue #22).
-    // Issue #80: a parseable-but-fieldless summaryData row is NOT renderable —
-    // treat it as no summary instead of crashing on `view2Coverage.toFixed`.
+    // Issue #80: an older summary may lack the View 1 fields the cards need — treat it as no
+    // summary instead of crashing on `view1Coverage.toFixed`.
     const found = summaries.find(
       (s) => s.targetTable === table && isRenderableGroupSummary(s.summaryData),
     );

@@ -2,6 +2,10 @@ import { apiErrorSchema } from '@shared/apiError';
 import { auditLogAnswerSchema, type AuditEvent } from '@shared/auditLog';
 import { sessionAnswerSchema, type SessionUser } from '@shared/auth';
 import { coverageGoalsAnswerSchema, type CoverageGoal } from '@shared/coverageGoals';
+import {
+  dashboardSummariesAnswerSchema,
+  summaryYearsAnswerSchema,
+} from '@shared/dashboardSummaries';
 import { epiRecordsAnswerSchema, toEpiRecord } from '@shared/epiRecords';
 import {
   facilitiesAnswerSchema,
@@ -41,6 +45,7 @@ import {
   type SuggestRules,
 } from '@shared/vaccineRules';
 import type { z } from 'zod';
+import type { DashboardSummaryRow, EpiTargetTable } from '../types/dashboardSummary';
 
 /** The only module that talks to a backend. */
 
@@ -254,6 +259,42 @@ export async function fetchFiscalYears(): Promise<number[]> {
 /** Every Coverage Goal; also for a visitor who is not signed in. */
 export async function fetchCoverageGoals(): Promise<CoverageGoal[]> {
   return (await readWorker('/api/coverage-goals', coverageGoalsAnswerSchema)).goals;
+}
+
+const TABLE_OF: Record<RuleAgeGroup, EpiTargetTable> = {
+  '1yr': 'Epi_1_Year',
+  '2yr': 'Epi_2_Year',
+  '3yr': 'Epi_3_Year',
+  '5yr': 'Epi_5_Year',
+};
+
+/**
+ * The Dashboard Summaries of these Fiscal Years, each for the whole year or for one quarter; also for a
+ * visitor who is not signed in, who gets them without the Facility Breakdown (ADR-0014).
+ */
+export async function fetchDashboardSummaries(
+  fiscalYears: number[],
+  quarter: number | 'all' = 'all',
+): Promise<DashboardSummaryRow[]> {
+  const path = `/api/dashboard-summaries?fiscal_years=${fiscalYears.join(',')}&period=${quarter}`;
+  const { summaries } = await readWorker(path, dashboardSummariesAnswerSchema);
+  return summaries.map((row) => ({
+    targetTable: TABLE_OF[row.age_group],
+    fiscalYear: row.fiscal_year,
+    summaryData: row.summary,
+    updated_at: row.computed_at,
+  }));
+}
+
+/** The Fiscal Years with a whole-year summary, oldest first; also for a visitor who is not signed in. */
+export async function fetchDashboardSummaryYears(): Promise<Record<EpiTargetTable, number[]>> {
+  const { years } = await readWorker('/api/dashboard-summaries/years', summaryYearsAnswerSchema);
+  return {
+    Epi_1_Year: years['1yr'],
+    Epi_2_Year: years['2yr'],
+    Epi_3_Year: years['3yr'],
+    Epi_5_Year: years['5yr'],
+  };
 }
 
 /** The Vaccine Rules of a Fiscal Year and Age Group; also for a visitor who is not signed in. */

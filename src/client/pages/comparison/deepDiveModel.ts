@@ -8,7 +8,7 @@ import type { ComparisonView } from './model';
 
 /**
  * Read-only data preparation for the secondary annual Comparison drill-down.
- * The backend has already resolved canonical annual (_all > legacy) precedence.
+ * The Worker answers at most one annual snapshot per Age Group and Fiscal Year.
  * No person-level records, evaluation rules, API calls, or snapshot writes here.
  */
 export type DeepDiveKind = 'facility' | 'vaccine';

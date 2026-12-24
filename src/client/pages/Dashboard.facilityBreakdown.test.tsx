@@ -19,13 +19,13 @@ import { MemoryRouter } from 'react-router';
 import { Dashboard } from './Dashboard';
 import { AuthContext, AuthProvider, useAuth } from '../shared/contexts/AuthContext';
 import { fakeWorkerSession, syntheticUser } from '../shared/testing/fakeWorkerSession';
-import { fetchApi } from '../shared/lib/api';
+import { fetchDashboardSummaries } from '../shared/lib/api';
 import { getCurrentFiscalYear } from '../shared/utils/dateUtils';
 import type { DashboardSummaryData, DashboardSummaryRow } from '../shared/types/dashboardSummary';
 
 vi.mock('../shared/lib/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  fetchApi: vi.fn(async () => {
+  fetchDashboardSummaries: vi.fn(async () => {
     throw new Error('Unexpected network call in Dashboard contract test');
   }),
 }));
@@ -82,8 +82,7 @@ const facilityBreakdown = {
   ],
 };
 
-const row = (quarter: string, summaryData: DashboardSummaryData): DashboardSummaryRow => ({
-  id: `Epi_1_Year_${currentYear}_${quarter}`,
+const row = (summaryData: DashboardSummaryData): DashboardSummaryRow => ({
   targetTable: 'Epi_1_Year',
   fiscalYear: currentYear,
   updated_at: '2026-11-01T00:00:00.000Z',
@@ -98,8 +97,8 @@ function renderDashboard(signedIn: boolean, summaryData: DashboardSummaryData) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['dashboardSummaryYears'], { Epi_1_Year: [currentYear] });
   client.setQueryData(['coverageGoals'], []);
-  client.setQueryData(['dashboardSummaries', currentYear, 'all'], [row('all', summaryData)]);
-  client.setQueryData(['dashboardSummaries', currentYear, 1], [row('1', summaryData)]);
+  client.setQueryData(['dashboardSummaries', currentYear, 'all'], [row(summaryData)]);
+  client.setQueryData(['dashboardSummaries', currentYear, 1], [row(summaryData)]);
   const auth = {
     user: signedIn ? { role: 'user', hoscode: '00001' } : null,
   } as unknown as React.ContextType<typeof AuthContext>;
@@ -197,19 +196,15 @@ function SignOutButton() {
 describe('Issue #200 — Sign-out on an open dashboard', () => {
   it('fetches the summaries again without a Session and shows no Facility rows', async () => {
     const worker = fakeWorkerSession(syntheticUser);
-    const calls: { action: string; signedIn: boolean }[] = [];
-    vi.mocked(fetchApi).mockImplementation(async (action: string) => {
-      calls.push({ action, signedIn: worker.session !== null });
-      if (action === 'getDashboardSummaries')
-        return { data: { success: true, summaries: [row('all', anonymous)] } };
-      if (action === 'getDashboardSummaryYears')
-        return { data: { success: true, tables: { Epi_1_Year: [currentYear] } } };
-      return { data: { success: true } };
+    const readsWhileSignedIn: boolean[] = [];
+    vi.mocked(fetchDashboardSummaries).mockImplementation(async () => {
+      readsWhileSignedIn.push(worker.session !== null);
+      return [row(anonymous)];
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(['dashboardSummaryYears'], { Epi_1_Year: [currentYear] });
     client.setQueryData(['coverageGoals'], []);
-    client.setQueryData(['dashboardSummaries', currentYear, 'all'], [row('all', signedInShape)]);
+    client.setQueryData(['dashboardSummaries', currentYear, 'all'], [row(signedInShape)]);
     render(
       <QueryClientProvider client={client}>
         <AuthProvider>
@@ -225,19 +220,14 @@ describe('Issue #200 — Sign-out on an open dashboard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'sign out' }));
 
-    await waitFor(() =>
-      expect(calls).toContainEqual({ action: 'getDashboardSummaries', signedIn: false }),
-    );
-    expect(
-      calls.filter((call) => call.action === 'getDashboardSummaries' && call.signedIn),
-    ).toEqual([]);
+    await waitFor(() => expect(readsWhileSignedIn).toEqual([false]));
     const card = await waitFor(() => {
       const section = screen.getByText('ภาพรวมเด็กอายุครบ 1 ปี').closest('section')!;
       expect(within(section).getByText('85.70')).toBeTruthy();
       return section;
     });
     expect(client.getQueryData(['dashboardSummaries', currentYear, 'all'])).toEqual([
-      row('all', anonymous),
+      row(anonymous),
     ]);
     expect(within(card).queryByText('(2/3)')).toBeNull();
   });

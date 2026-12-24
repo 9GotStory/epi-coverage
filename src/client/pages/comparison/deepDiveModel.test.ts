@@ -18,7 +18,6 @@ function summary(
   overrides: Partial<DashboardSummaryData> = {},
 ): DashboardSummaryRow {
   return {
-    id: ageGroup + '_' + fiscalYear + '_all',
     targetTable: ageGroup,
     fiscalYear,
     updated_at: '2026-09-' + (fiscalYear - 2550) + 'T12:00:00.000Z',
@@ -223,7 +222,7 @@ describe('Ticket #53: historical integrity and invalid data', () => {
     prepare(rows, years);
     expect(rows).toEqual(before);
     expect(years).toEqual([2569, 2568]);
-    expect(() => prepare([...rows, { ...rows[0], id: 'legacy' }], [2569])).toThrow();
+    expect(() => prepare([...rows, { ...rows[0] }], [2569])).toThrow();
     expect(() =>
       prepare(
         [

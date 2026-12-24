@@ -17,7 +17,11 @@ import type {
 import { YearComparison } from './YearComparison';
 import { goal } from '../shared/testing/coverageGoal';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchCoverageGoals: vi.fn(),
+  fetchDashboardSummaries: vi.fn(),
+  fetchDashboardSummaryYears: vi.fn(),
+}));
 const charts = vi.hoisted(() => ({
   rendered: [] as Array<
     Array<{ fiscalYear: string; coverage: number | null; target: number | null }>
@@ -89,7 +93,6 @@ const row = (
   fiscalYear: number,
   extra: Partial<DashboardSummaryRow['summaryData']> = {},
 ): DashboardSummaryRow => ({
-  id: `${targetTable}_${fiscalYear}_all`,
   targetTable,
   fiscalYear,
   updated_at: fiscalYear === 2568 ? '2026-06-01T09:00:00.000Z' : '2026-09-21T09:00:00.000Z',
@@ -170,17 +173,10 @@ function mount({
     goal({ fiscal_year: 2569, view: 2, percent: 90 }),
     goal({ fiscal_year: 2569, vaccine_group: 'dtp', percent: 93 }),
   ]);
-  api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
-    if (action === 'getDashboardSummaryYears') return { data: { success: true, tables: years } };
-    if (action === 'getDashboardSummariesMultiYear')
-      return {
-        data: {
-          success: true,
-          summaries: summaries.filter((r) => (payload?.fiscalYears ?? []).includes(r.fiscalYear)),
-        },
-      };
-    return { data: {} };
-  });
+  api.fetchDashboardSummaryYears.mockResolvedValue(years);
+  api.fetchDashboardSummaries.mockImplementation(async (fiscalYears: number[]) =>
+    summaries.filter((r) => fiscalYears.includes(r.fiscalYear)),
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -200,9 +196,7 @@ async function expand() {
 const clickWithin = (region: HTMLElement, name: string) =>
   fireEvent.click(within(region).getByRole('button', { name }));
 const requestYears = () =>
-  api.fetchApi.mock.calls
-    .filter((x) => x[0] === 'getDashboardSummariesMultiYear')
-    .map((x) => (x[1] as { fiscalYears: number[] }).fiscalYears);
+  api.fetchDashboardSummaries.mock.calls.map(([fiscalYears]) => fiscalYears as number[]);
 
 // Issue #132: the route's first render in a file is a one-time cold cost (~0.6 s alone, 1–5 s when
 // the machine is under load), longer than findBy's 1 s default. Pay it once here so each test's
@@ -213,7 +207,8 @@ beforeAll(async () => {
   cleanup();
 }, 15_000);
 beforeEach(() => {
-  api.fetchApi.mockReset();
+  api.fetchDashboardSummaries.mockReset();
+  api.fetchDashboardSummaryYears.mockReset();
   charts.rendered.length = 0;
 });
 afterEach(() => cleanup());

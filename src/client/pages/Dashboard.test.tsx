@@ -28,7 +28,10 @@ import { getCurrentFiscalYear } from '../shared/utils/dateUtils';
 import type { DashboardSummaryData, DashboardSummaryRow } from '../shared/types/dashboardSummary';
 
 vi.mock('../shared/lib/api', () => ({
-  fetchApi: vi.fn(async () => {
+  fetchDashboardSummaries: vi.fn(async () => {
+    throw new Error('network is disabled in Dashboard contract tests');
+  }),
+  fetchDashboardSummaryYears: vi.fn(async () => {
     throw new Error('network is disabled in Dashboard contract tests');
   }),
   fetchCoverageGoals: vi.fn(async () => {
@@ -49,7 +52,6 @@ const missedValuesFrom = (html: string): string[] =>
 const renderDashboardWith = (summaryData: DashboardSummaryData): string => {
   const client = new QueryClient();
   const row: DashboardSummaryRow = {
-    id: `Epi_1_Year_${currentYear}_all`,
     targetTable: 'Epi_1_Year',
     fiscalYear: currentYear,
     summaryData,

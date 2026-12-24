@@ -1,3 +1,4 @@
+import type { DashboardSummary, SummaryPeriod } from '../src/shared/dashboardSummaries';
 import type { RuleAgeGroup } from '../src/shared/vaccineRules';
 import { seedRecords } from '../scripts/syntheticRecords';
 import {
@@ -35,6 +36,28 @@ export function seedCoverageGoal({ quarter, percent }: { quarter: number; percen
     {
       sql: 'INSERT OR REPLACE INTO coverage_goals (quarter, percent) VALUES (?, ?)',
       params: [String(quarter), String(percent)], // `cf` accepts text only; D1 converts it
+    },
+  ]);
+}
+
+/** Writes the Dashboard Summary of a whole Fiscal Year, or of one quarter, in place of the one before. */
+export function seedDashboardSummary(
+  ageGroup: RuleAgeGroup,
+  fiscalYear: number,
+  summary: DashboardSummary,
+  period: SummaryPeriod = 'all',
+) {
+  writeToLocalD1([
+    {
+      sql: `INSERT OR REPLACE INTO dashboard_summaries
+              (age_group, fiscal_year, period, summary, computed_at) VALUES (?, ?, ?, ?, ?)`,
+      params: [
+        ageGroup,
+        String(fiscalYear),
+        period,
+        JSON.stringify(summary),
+        '2026-10-30T16:00:00.000Z',
+      ],
     },
   ]);
 }

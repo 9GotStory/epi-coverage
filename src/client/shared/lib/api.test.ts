@@ -16,6 +16,8 @@ import {
   fetchApi,
   fetchAuditLog,
   fetchCoverageGoals,
+  fetchDashboardSummaries,
+  fetchDashboardSummaryYears,
   fetchEpiRecords,
   fetchFacilities,
   fetchFiscalYears,
@@ -220,6 +222,65 @@ describe('Issue #239 — the Worker API', () => {
     const goal = { fiscal_year: null, quarter: 4, view: null, vaccine_group: null };
     answerWith(Response.json({ goals: [{ ...goal, percent: 'ร้อยละ 95' }] }));
     expect(await failureOf(fetchCoverageGoals())).toBeInstanceOf(LostResponseError);
+  });
+
+  it('reads the Dashboard Summaries of several Fiscal Years, under the table names of the pages', async () => {
+    const summary = {
+      total: 3,
+      view2Coverage: 66.67,
+      view2Passed: 2,
+      facilityBreakdownV2: [
+        { hoscode: '07002', hosname: 'รพ.สต. จำลอง', total: 3, passed: 2, coverage: 66.67 },
+      ],
+    };
+    const computed_at = '2026-11-01T00:00:00.000Z';
+    const fetchStub = answerWith(
+      Response.json({
+        summaries: [{ age_group: '5yr', fiscal_year: 2569, computed_at, summary }],
+      }),
+    );
+    await expect(fetchDashboardSummaries([2568, 2569])).resolves.toEqual([
+      {
+        targetTable: 'Epi_5_Year',
+        fiscalYear: 2569,
+        summaryData: summary,
+        updated_at: computed_at,
+      },
+    ]);
+    expect(fetchStub.mock.calls[0]![0]).toBe(
+      '/api/dashboard-summaries?fiscal_years=2568,2569&period=all',
+    );
+  });
+
+  it('reads the Dashboard Summaries of one quarter', async () => {
+    const fetchStub = answerWith(Response.json({ summaries: [] }));
+    await expect(fetchDashboardSummaries([2569], 2)).resolves.toEqual([]);
+    expect(fetchStub.mock.calls[0]![0]).toBe('/api/dashboard-summaries?fiscal_years=2569&period=2');
+  });
+
+  it('a summary whose Facility Code is a number is not the answer of the Worker', async () => {
+    const facility = { hoscode: 7002, hosname: 'x', total: 3, passed: 2, coverage: 66.67 };
+    const summary = {
+      total: 3,
+      view2Coverage: 66.67,
+      view2Passed: 2,
+      facilityBreakdownV2: [facility],
+    };
+    const row = { age_group: '1yr', fiscal_year: 2569, computed_at: '2026-11-01', summary };
+    answerWith(Response.json({ summaries: [row] }));
+    expect(await failureOf(fetchDashboardSummaries([2569]))).toBeInstanceOf(LostResponseError);
+  });
+
+  it('reads the Fiscal Years with summaries, under the table names of the pages', async () => {
+    answerWith(
+      Response.json({ years: { '1yr': [2568, 2569], '2yr': [2569], '3yr': [], '5yr': [2567] } }),
+    );
+    await expect(fetchDashboardSummaryYears()).resolves.toEqual({
+      Epi_1_Year: [2568, 2569],
+      Epi_2_Year: [2569],
+      Epi_3_Year: [],
+      Epi_5_Year: [2567],
+    });
   });
 
   it('a 401 is a Session End, and an answer from the server', async () => {
