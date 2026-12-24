@@ -9,26 +9,30 @@ import { TARGET_AGE_OF_FIELD } from './defaultVaccineRules';
  */
 export type SaveDecision =
   | { rules: StoredVaccineRule[]; added: StoredVaccineRule[]; deleted: StoredVaccineRule[] }
-  | { refusal: SaveRefusal };
+  | Refused;
 
 export type SaveRefusal = { status: 400 | 409; code: string; message: string };
+type Refused = { refusal: SaveRefusal };
 
-type RuleScope = Pick<StoredVaccineRule, 'fiscal_year' | 'age_group'>;
+export type RuleScope = Pick<StoredVaccineRule, 'fiscal_year' | 'age_group'>;
 
-const invalid = (message: string): SaveDecision => ({
+const invalid = (message: string): Refused => ({
   refusal: { status: 400, code: 'INVALID_VACCINE_RULES_REQUEST', message },
 });
 
 /** The request was made for other rules than the stored ones, so somebody changed them since. */
-const outdated = (message: string): SaveRefusal => ({
-  status: 409,
-  code: 'RULES_CHANGED',
-  message: `${message} Nothing was saved. Reload the page to see the rules as they are now.`,
+const outdated = (message: string): Refused => ({
+  refusal: {
+    status: 409,
+    code: 'RULES_CHANGED',
+    message: `${message} Nothing was saved. Reload the page to see the rules as they are now.`,
+  },
 });
 
 /** Somebody else wrote between the reading of the stored rules and the save. */
-export const CHANGED_MEANWHILE = outdated('The Vaccine Rules changed at the same time.');
+export const CHANGED_MEANWHILE = outdated('The Vaccine Rules changed at the same time.').refusal;
 
+const WINDOW_DATES = 'the Birth Window must be of calendar dates yyyy-MM-dd';
 const COLUMN = 'column names such as mmr1_date';
 const REQUIREMENTS: Record<string, string> = {
   rule_id: 'rule_id is required',
@@ -40,8 +44,8 @@ const REQUIREMENTS: Record<string, string> = {
   branch_alt_fields: `branch_alt_fields must be a list of ${COLUMN}, and a BRANCH rule needs at least one`,
   target_age_months: 'target_age_months must be a non-negative whole number',
   date_checks: 'date_checks could not be read',
-  born_on_or_after: 'the Birth Window must be of calendar dates yyyy-MM-dd',
-  born_before: 'the Birth Window must be of calendar dates yyyy-MM-dd',
+  born_on_or_after: WINDOW_DATES,
+  born_before: WINDOW_DATES,
 };
 
 /** Reads the request, or says which field of which rule is wrong. */
@@ -108,7 +112,7 @@ function dateCheckProblem(rule: StoredVaccineRule, knownColumns: Set<string>) {
 
 function birthWindowProblem({ born_on_or_after, born_before }: StoredVaccineRule) {
   if ([born_on_or_after, born_before].some((side) => side && !isIsoCalendarDate(side))) {
-    return REQUIREMENTS.born_before;
+    return WINDOW_DATES;
   }
   if (born_on_or_after && born_before && born_on_or_after >= born_before) {
     return 'the Birth Window must begin before it ends';
@@ -136,12 +140,11 @@ export function decideSave(
   // Every rule that goes is named: none disappears because a page did not know it
   const unknown = deletedIds.find((id) => !storedById.has(id));
   if (unknown !== undefined) {
-    const refusal = outdated(`Rule ${unknown} is not a rule of this Fiscal Year and Age Group.`);
-    return { refusal };
+    return outdated(`Rule ${unknown} is not a rule of this Fiscal Year and Age Group.`);
   }
   const unnamed = stored.find(({ rule_id }) => !ids.has(rule_id) && !deletedIds.includes(rule_id));
   if (unnamed) {
-    return { refusal: outdated(`The stored rule ${unnamed.rule_id} is missing from the request.`) };
+    return outdated(`The stored rule ${unnamed.rule_id} is missing from the request.`);
   }
   if (entries.length === 0) {
     return invalid('an Age Group cannot be left with no rules; deactivate a rule instead');
@@ -152,9 +155,7 @@ export function decideSave(
     if (metric_key === undefined || metric_key === before?.metric_key) continue;
     // Deleting a rule ends its metric, so a page that still has the rule cannot bring it back
     if (!before) {
-      return {
-        refusal: outdated(`Rule ${rule_id} is not stored, so it cannot have a metric_key.`),
-      };
+      return outdated(`Rule ${rule_id} is not stored, so it cannot have a metric_key.`);
     }
     return invalid(`rule ${rule_id}: metric_key cannot be changed`);
   }
@@ -172,7 +173,9 @@ export function decideSave(
     // Results are keyed by display_name, so the second rule would be counted twice (Issue #80)
     const name = rule.display_name.trim();
     if (activeNames.has(`${rule.view_type}|${name}`)) {
-      return invalid(`view ${rule.view_type} has two active rules named "${name}"`);
+      return invalid(
+        `rule ${rule.rule_id}: view ${rule.view_type} has another active rule named "${name}"`,
+      );
     }
     activeNames.add(`${rule.view_type}|${name}`);
   }

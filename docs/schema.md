@@ -194,6 +194,8 @@ _ใน D1 มีตาราง `audit_logs` คอลัมน์เดีย�
 
 บันทึก `batch_save_rules` ใน `audit_logs` มีจำนวนกฎ ปีงบประมาณ กลุ่มอายุ และ `added=`/`deleted=` เป็น JSON ของ `{rule_id, display_name}` ของกฎที่เพิ่มและลบ เป็นข้อมูลการตั้งค่าเท่านั้น ไม่มีข้อมูลรายบุคคล
 
+ช่องที่คำขอไม่ส่ง: `metric_key`, `date_checks` และแต่ละด้านของ Birth Window คงค่าที่เก็บไว้ ส่วน `target_age_months` ที่ไม่ส่งหรือว่างหมายถึงกฎไม่มีอายุเป้าหมาย
+
 คอลัมน์ `date_checks` เก็บ JSON: `before_birth` (Boolean), `allow_on_birth` (Boolean), `same_day_pairs` และ `ordered_pairs` (รายการ `{field, other_field}`)
 
 - `same_day_pairs`: คู่คอลัมน์ที่ห้ามมีวันฉีดเดียวกัน

@@ -1,6 +1,7 @@
 /** Issue #244 — saving the Vaccine Rules of a Fiscal Year and Age Group over HTTP. All data is synthetic. */
 import { apiErrorSchema } from '@shared/apiError';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { env } from 'cloudflare:workers';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Browser, browser, signedInAs } from './test/signIn';
 import {
   admin,
@@ -219,6 +220,7 @@ describe('what a saved Vaccine Rule must be', () => {
     const twin = newRule({ display_name: ' Rota เข็ม 1 ' });
     const refusal = await refusalOf([...(await rulesOf(2569, '1yr')), twin]);
     expect(refusal.status).toBe(400);
+    expect(refusal.message).toContain(newRule().rule_id);
     expect(refusal.message).toContain('Rota เข็ม 1');
   });
 
@@ -239,6 +241,18 @@ describe('what a saved Vaccine Rule must be', () => {
     ];
     expect((await save(await admin(), swapped)).status).toBe(204);
     expect(await rulesOf(2569, '1yr')).toEqual(swapped);
+  });
+
+  it('refuses every save while a stored rule is malformed, until that rule is deleted', async () => {
+    // The database does not check column names, so a migrated rule may be like this
+    await givenRule({ rule_id: 'broken', display_name: 'กฎเสีย', required_fields: '["mmr1"]' });
+    const rules = await rulesOf(2569, '1yr');
+    expect((await refusalOf(rules)).message).toContain('broken');
+
+    const others = rules.filter((rule) => rule.rule_id !== 'broken');
+    const tab = await signedInAs({ id: 'U-2', google_id: 'synthetic-sub-2', role: 'admin' });
+    expect((await save(tab, others, ['broken'])).status).toBe(204);
+    expect(await rulesOf(2569, '1yr')).toEqual(others);
   });
 
   it('takes back every default rule set unchanged', async () => {
@@ -400,6 +414,25 @@ describe('the Vaccine Date Checks of a saved rule', () => {
     await save(tab, [...(await rulesOf(2569, '1yr')), newRule({ date_checks: undefined })]);
     expect((await rulesOf(2569, '1yr')).at(-1)).not.toHaveProperty('date_checks');
   });
+});
+
+it('keeps every stored rule when the database fails in the middle of a save', async () => {
+  const rules = await rulesOf(2569, '1yr');
+  const tab = await admin();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await env.DB.prepare(
+    `CREATE TRIGGER synthetic_failure BEFORE INSERT ON vaccine_rules
+     WHEN NEW.rule_id = 'bcg' BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END`,
+  ).run();
+  try {
+    const response = await save(tab, [...rules.slice(0, 2), newRule()], ['old-opv']);
+    expect(response.status).toBe(500);
+  } finally {
+    await env.DB.prepare('DROP TRIGGER synthetic_failure').run();
+    vi.restoreAllMocks();
+  }
+  expect(await rulesOf(2569, '1yr')).toEqual(rules);
+  expect(await eventsSeenBy(tab)).toEqual([]);
 });
 
 describe('two saves at the same moment', () => {

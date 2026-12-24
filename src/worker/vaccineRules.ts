@@ -12,7 +12,7 @@ import { requireAdmin, requireUser } from './access';
 import { auditEvent, type Condition } from './auditLog';
 import { DEFAULT_VACCINE_RULES } from './defaultVaccineRules';
 import type { AppEnv } from './env';
-import { CHANGED_MEANWHILE, decideSave, type SaveRefusal } from './ruleSave';
+import { CHANGED_MEANWHILE, decideSave, type RuleScope, type SaveRefusal } from './ruleSave';
 
 /** The columns that make up a rule, apart from who changed it and when. */
 const COLUMNS = [
@@ -164,37 +164,39 @@ const yearOf = (c: Context<AppEnv>) =>
 const invalidRequest = (c: Context<AppEnv>, message: string) =>
   c.json({ error: { code: 'INVALID_VACCINE_RULES_REQUEST', message } }, 400);
 
+/** The Fiscal Year and Age Group in the address, or `null` when one of them does not exist. */
+function addressOf(c: Context<AppEnv>): RuleScope | null {
+  const fiscalYear = yearOf(c);
+  const ageGroup = ruleAgeGroupSchema.safeParse(c.req.param('ageGroup'));
+  if (!fiscalYear.success || !ageGroup.success) return null;
+  return { fiscal_year: fiscalYear.data, age_group: ageGroup.data };
+}
+
+const NO_SUCH_ADDRESS = 'No such Fiscal Year or Age Group.';
+
 /** Vaccine Rules (docs/features.md §3.1). */
 export const vaccineRules = new Hono<AppEnv>();
 
 /** Public, as on the GAS backend; so it does not say who changed a rule. */
 vaccineRules.get('/:fiscalYear/:ageGroup', async (c) => {
-  const fiscalYear = yearOf(c);
-  const ageGroup = ruleAgeGroupSchema.safeParse(c.req.param('ageGroup'));
-  if (!fiscalYear.success || !ageGroup.success) {
-    return invalidRequest(c, 'No such Fiscal Year or Age Group.');
-  }
-  const rules = await storedRules(c, scopeOf(fiscalYear.data, ageGroup.data));
+  const address = addressOf(c);
+  if (!address) return invalidRequest(c, NO_SUCH_ADDRESS);
+  const rules = await storedRules(c, scopeOf(address.fiscal_year, address.age_group));
   return c.json<VaccineRulesAnswer>({ rules });
 });
 
 vaccineRules.put('/:fiscalYear/:ageGroup', requireUser, requireAdmin, async (c) => {
-  const fiscalYear = yearOf(c);
-  const ageGroup = ruleAgeGroupSchema.safeParse(c.req.param('ageGroup'));
-  if (!fiscalYear.success || !ageGroup.success) {
-    return invalidRequest(c, 'No such Fiscal Year or Age Group.');
-  }
-  const scope = scopeOf(fiscalYear.data, ageGroup.data);
+  const address = addressOf(c);
+  if (!address) return invalidRequest(c, NO_SUCH_ADDRESS);
+  const scope = scopeOf(address.fiscal_year, address.age_group);
   const body: unknown = await c.req.json().catch(() => null);
 
-  const [found, before] = await c.env.DB.batch([
+  const [found, fingerprint] = await c.env.DB.batch([
     selectRules(c, scope),
     c.env.DB.prepare(`SELECT ${contentOf(scope)} AS content`).bind(...scope.params),
   ]);
-  const decision = decideSave(body, (found!.results as RuleRow[]).map(fromRow), {
-    fiscal_year: fiscalYear.data,
-    age_group: ageGroup.data,
-  });
+  const stored = (found!.results as RuleRow[]).map(fromRow);
+  const decision = decideSave(body, stored, address);
   const refuse = ({ status, code, message }: SaveRefusal) =>
     c.json({ error: { code, message } }, status);
   if ('refusal' in decision) return refuse(decision.refusal);
@@ -222,13 +224,13 @@ vaccineRules.put('/:fiscalYear/:ageGroup', requireUser, requireAdmin, async (c) 
     {
       action: 'batch_save_rules',
       details:
-        `Batch saved ${rules.length} rules for fiscal_year=${fiscalYear.data}, age_group=${ageGroup.data}; ` +
+        `Batch saved ${rules.length} rules for fiscal_year=${address.fiscal_year}, age_group=${address.age_group}; ` +
         `added=${named(added)}; deleted=${named(deleted)}`,
     },
     // The decision holds only for the rules it was made about
     {
       sql: `${contentOf(scope)} = ?`,
-      params: [...scope.params, (before!.results[0] as { content: string }).content],
+      params: [...scope.params, (fingerprint!.results[0] as { content: string }).content],
     },
   );
   return written ? c.body(null, 204) : refuse(CHANGED_MEANWHILE);

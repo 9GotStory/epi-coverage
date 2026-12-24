@@ -74,24 +74,16 @@ function describeDateChecks(rule: VaccineRule, rules: VaccineRule[]) {
   ].join('; ');
 }
 
-/** What staff can change of a rule, as one comparable text. */
+/** What the server or the page adds to a rule; staff change everything else. */
+const NOT_SETTINGS = new Set(['rule_id', 'fiscal_year', 'age_group', 'metric_key', 'source_aware']);
+
+/** The settings of a rule as one comparable text. An empty setting equals one that is absent. */
 const settingsOf = (rule: VaccineRule) =>
-  JSON.stringify([
-    rule.display_name,
-    rule.vaccine_group,
-    rule.hdc_code,
-    rule.view_type,
-    rule.logic_type,
-    rule.required_fields,
-    rule.branch_alt_fields ?? [],
-    rule.is_active,
-    rule.is_required_for_v2,
-    rule.target_age_months ?? null,
-    rule.date_checks ?? null,
-    rule.note ?? '',
-    rule.born_on_or_after ?? '',
-    rule.born_before ?? '',
-  ]);
+  JSON.stringify(
+    Object.entries(rule)
+      .filter(([key, value]) => !NOT_SETTINGS.has(key) && value !== undefined && value !== '')
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
 
 /** What saving the draft would change of the stored rules. */
 function changesOf(stored: VaccineRule[], draft: VaccineRule[], deletedRuleIds: string[]) {
