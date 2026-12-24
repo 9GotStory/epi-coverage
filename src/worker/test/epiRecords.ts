@@ -62,7 +62,7 @@ export const pidsSeenBy = async (tab: Browser, path?: string) =>
 export const resetRecords = async () => {
   await resetAccounts();
   await env.DB.batch(
-    ['epi_records', 'import_batches', 'vaccine_rules'].map((table) =>
+    ['epi_records', 'import_batches', 'vaccine_rules', 'dashboard_summaries'].map((table) =>
       env.DB.prepare(`DELETE FROM ${table}`),
     ),
   );

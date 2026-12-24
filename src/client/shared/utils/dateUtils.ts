@@ -4,6 +4,8 @@ import {
   thaiCalendarDay,
   thaiFiscalYear,
 } from '@shared/vaccine/calendarDay';
+import type { SummaryPeriod } from '@shared/dashboardSummaries';
+import { cohortBirthRange } from '@shared/vaccine/cohortBirthRange';
 import { isValid } from 'date-fns';
 
 /** By the calendar day in Thailand, as the Worker reckons it, whatever the time zone of the browser. */
@@ -59,51 +61,12 @@ export function formatDateTimeStr(dateStr: Date | string | null | undefined): st
   );
 }
 
-/**
- * คำนวณช่วงวันเกิด (Cohort) ของเด็ก จากปีงบประมาณและไตรมาสที่เลือก
- * @param fiscalYear ปีงบประมาณ (พ.ศ.) เช่น 2567
- * @param quarter ไตรมาสที่รายงาน (1, 2, 3, 4)
- * @param targetAge อายุเด็ก (ค่าเริ่มต้นคือ 1 ปี)
- * @returns { start: Date, end: Date }
- */
+/** The births that a whole Fiscal Year (`'all'`) or one quarter (1–4) reports on, as moments in UTC. */
 export function getBirthDateRangeForQuarter(
   fiscalYear: number,
   quarter: number | 'all',
   targetAge: number = 1,
 ): { start: Date; end: Date } {
-  // ปีงบประมาณ 2567 = ตุลาคม 2566 ถึง กันยายน 2567
-  // เด็ก 1 ปี คือเด็กที่เกิดเมื่อ 1 ปีที่แล้ว, เด็ก 2 ปี เกิดเมื่อ 2 ปีที่แล้ว
-
-  const calYearForQuarter1 = fiscalYear - 1 - 543; // ปีปฏิทินของไตรมาส 1 (ต.ค. - ธ.ค. ปีก่อนหน้า)
-  const calYearForOtherQuarters = fiscalYear - 543; // ปีปฏิทินของไตรมาส 2,3,4 (ม.ค. - ก.ย. ปีปัจจุบัน)
-
-  let startStr = '';
-  let endStr = '';
-
-  if (quarter === 'all') {
-    // ตลอดทั้งปีงบประมาณ
-    startStr = `${calYearForQuarter1 - targetAge}-10-01`;
-    endStr = `${calYearForOtherQuarters - targetAge}-09-30`;
-  } else if (quarter === 1) {
-    // ตุลาคม - ธันวาคม
-    startStr = `${calYearForQuarter1 - targetAge}-10-01`;
-    endStr = `${calYearForQuarter1 - targetAge}-12-31`;
-  } else if (quarter === 2) {
-    // มกราคม - มีนาคม
-    startStr = `${calYearForOtherQuarters - targetAge}-01-01`;
-    endStr = `${calYearForOtherQuarters - targetAge}-03-31`;
-  } else if (quarter === 3) {
-    // เมษายน - มิถุนายน
-    startStr = `${calYearForOtherQuarters - targetAge}-04-01`;
-    endStr = `${calYearForOtherQuarters - targetAge}-06-30`;
-  } else if (quarter === 4) {
-    // กรกฎาคม - กันยายน
-    startStr = `${calYearForOtherQuarters - targetAge}-07-01`;
-    endStr = `${calYearForOtherQuarters - targetAge}-09-30`;
-  }
-
-  return {
-    start: new Date(startStr),
-    end: new Date(`${endStr}T23:59:59.999Z`),
-  };
+  const { start, end } = cohortBirthRange(fiscalYear, targetAge, String(quarter) as SummaryPeriod);
+  return { start: new Date(start), end: new Date(`${end}T23:59:59.999Z`) };
 }

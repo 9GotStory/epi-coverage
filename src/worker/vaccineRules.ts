@@ -91,21 +91,21 @@ const selectRules = (c: Context<AppEnv>, scope: Condition) =>
     `SELECT ${COLUMNS.join(', ')} FROM vaccine_rules WHERE ${scope.sql} ORDER BY rowid`,
   ).bind(...scope.params);
 
-const storedRules = async (c: Context<AppEnv>, scope: Condition) =>
+export const storedRules = async (c: Context<AppEnv>, scope: Condition) =>
   (await selectRules(c, scope).all<RuleRow>()).results.map(fromRow);
 
 /** SQL for everything stored about the rules of a scope as one text, which any change of them changes. */
-const contentOf = (scope: Condition) =>
+export const contentOf = (scope: Condition) =>
   `(SELECT json_group_array(json_array(${COLUMNS.join(', ')}, updated_at))
     FROM (SELECT * FROM vaccine_rules WHERE ${scope.sql} ORDER BY rowid))`;
 
 /** Rules that are written together: those of a Fiscal Year, or of one Age Group in it. */
-const scopeOf = (fiscalYear: number, ageGroup?: RuleAgeGroup): Condition =>
+export const scopeOf = (fiscalYear: number, ageGroup?: RuleAgeGroup): Condition =>
   ageGroup
     ? { sql: 'fiscal_year = ? AND age_group = ?', params: [String(fiscalYear), ageGroup] }
     : { sql: 'fiscal_year = ?', params: [String(fiscalYear)] };
 
-const ALWAYS: Condition = { sql: 'TRUE', params: [] };
+export const ALWAYS: Condition = { sql: 'TRUE', params: [] };
 
 /**
  * Writes the whole set of rules of a scope and its Audit Log event, or nothing when the scope has rules

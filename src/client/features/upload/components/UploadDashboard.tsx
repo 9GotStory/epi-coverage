@@ -42,8 +42,6 @@ export function UploadDashboard() {
     status,
     errorMsg,
     results,
-    summarySkipped,
-    summaryFailed,
     isSyncing,
     handleDrop,
     handleUpload,
@@ -240,18 +238,6 @@ export function UploadDashboard() {
                 {results.inserted + results.updated}
               </strong>{' '}
               รายการ
-              {summarySkipped && (
-                <p role="status" className="mt-2 text-[#1d1d1f]">
-                  ไม่ได้สร้างสรุปเพราะไม่มีรายการที่เปิดใช้งาน
-                </p>
-              )}
-              {/* Issue #217: the Batch is written; only the summary step failed, and Summary Regeneration retries it. */}
-              {summaryFailed && (
-                <p role="status" className="mt-2 text-[#ff3b30]">
-                  นำเข้าข้อมูลแล้ว แต่สร้างสรุป Dashboard ไม่สำเร็จ Dashboard จึงยังไม่อัปเดต โปรดกด "ประมวลผล
-                  Dashboard ใหม่" ด้านล่าง ไม่ต้องนำเข้าไฟล์ซ้ำ
-                </p>
-              )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
                 <div className="bg-white p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
                   <span className="text-[12px] text-[#7a7a7a] font-medium uppercase tracking-[0.231px]">
@@ -367,11 +353,7 @@ export function UploadDashboard() {
                     aria-hidden
                     className="h-5 w-5 text-[#0066cc] animate-spin motion-reduce:animate-none"
                   />
-                  {status === 'preflighting'
-                    ? 'กำลังตรวจสอบไฟล์กับข้อมูลเดิม...'
-                    : status === 'generating_summary'
-                      ? 'กำลังประมวลผลข้อมูลภาพรวม Dashboard...'
-                      : 'กำลังนำเข้าข้อมูล...'}
+                  {status === 'preflighting' ? 'กำลังตรวจสอบไฟล์กับข้อมูลเดิม...' : 'กำลังนำเข้าข้อมูล...'}
                 </p>
               ) : (
                 <div className="animate-in fade-in duration-500">
@@ -545,12 +527,7 @@ export function UploadDashboard() {
                 ปิดสถานะ {undoResult.deactivated.toLocaleString()} รายการ · เปิดสถานะคืน{' '}
                 {undoResult.reactivated.toLocaleString()} รายการ
               </p>
-              {undoResult.summarySkipped && <p>ไม่ได้สร้างสรุปเพราะไม่มีรายการที่เปิดใช้งาน</p>}
-              {undoResult.summaryFailed && (
-                <p className="text-[#ff3b30]">
-                  สร้างสรุป Dashboard ไม่สำเร็จ โปรดกด "ประมวลผล Dashboard ใหม่" ด้านล่าง
-                </p>
-              )}
+              {undoResult.summaryRemoved && <p>ไม่มีรายการที่เปิดใช้งานเหลือ จึงไม่มีสรุป Dashboard</p>}
             </div>
           )}
         </section>
@@ -568,7 +545,7 @@ export function UploadDashboard() {
           {/* Issue #134: the year and the four Age Groups are named before anything is written. */}
           <ConfirmModal
             title={`ประมวลผล Dashboard ใหม่ · ปีงบประมาณ ${fiscalYear}`}
-            description={`ระบบจะคำนวณสรุป Dashboard ของปีงบประมาณ ${fiscalYear} ใหม่ สำหรับ ${SUMMARY_REGENERATION_TABLES.length} กลุ่มอายุ: ${SUMMARY_REGENERATION_TABLES.map((table) => TABLE_LABEL[table]).join(', ')} กลุ่มอายุที่ไม่มีข้อมูลในปีนี้จะถูกข้ามและไม่บันทึกสรุป การประมวลผลอาจใช้เวลาสักครู่ ต้องการดำเนินการต่อหรือไม่?`}
+            description={`ระบบจะคำนวณสรุป Dashboard ของปีงบประมาณ ${fiscalYear} ใหม่ สำหรับ ${SUMMARY_REGENERATION_TABLES.length} กลุ่มอายุ: ${SUMMARY_REGENERATION_TABLES.map((table) => TABLE_LABEL[table]).join(', ')} หากกลุ่มอายุใดไม่มีข้อมูลในปีนี้ ระบบจะลบสรุปของกลุ่มนั้น การประมวลผลอาจใช้เวลาสักครู่ ต้องการดำเนินการต่อหรือไม่?`}
             onConfirm={handleSyncAll}
             confirmText="ประมวลผล"
           >

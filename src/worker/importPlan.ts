@@ -4,7 +4,9 @@ import {
   RISK_CONFIRMATIONS,
   type TypedConfirmations,
 } from '@shared/imports';
+import type { StoredEpiRecord } from '@shared/epiRecords';
 import { HdcFileError, recordIdentityKey } from '@shared/import/parseHdcFile';
+import { cohortBirthRange } from '@shared/vaccine/cohortBirthRange';
 import { AGE_OF } from '@shared/vaccine/hdcSourceFields';
 import type { Scope } from './address';
 
@@ -51,12 +53,6 @@ export function toImportRow(row: Record<string, unknown>): ImportRow {
 /** The share of Active Records that a Full-File Sync may deactivate before a number has to be typed. */
 const SHRINK_THRESHOLD = 0.2;
 
-/** The Cohort Birth Range (`CONTEXT.md` §46): 1 October to 30 September, both inclusive. */
-function cohortBirthRange({ fiscal_year, age_group }: Scope) {
-  const endYear = fiscal_year - 543 - AGE_OF[age_group];
-  return { start: `${endYear - 1}-10-01`, end: `${endYear}-09-30` };
-}
-
 /** The Fiscal Year whose Cohort Birth Range for the same Age Group holds this birth. */
 function cohortFiscalYear(birth: string, { age_group }: Scope) {
   const startsNext = Number(birth.slice(5, 7)) >= 10 ? 1 : 0;
@@ -92,7 +88,7 @@ export function planImport(
     if (is_active) facilities.get(hoscode)!.active_before++;
   }
 
-  const range = cohortBirthRange(scope);
+  const range = cohortBirthRange(scope.fiscal_year, AGE_OF[scope.age_group]);
   const outsideYears = new Set<number>();
   const currentMatches = new Map<string, number>();
   for (const [index, row] of rows.entries()) {
@@ -156,6 +152,28 @@ export function planImport(
     outside_cohort_fiscal_year: outsideYears.size === 1 ? [...outsideYears][0]! : null,
     required_confirmations: Object.keys(required).length > 0 ? required : null,
   };
+}
+
+/**
+ * The Active Records that the Import leaves in its scope, in stored order: what `writeRows` and
+ * `deactivateAbsent` (imports.ts) do to the records, for the Dashboard Summaries that are written with them.
+ * `stored` has every Active Record of the scope and every record of the Facilities in the file.
+ */
+export function recordsAfter(
+  { mode, facilities }: Pick<ImportPlan, 'mode' | 'facilities'>,
+  rows: ImportRow[],
+  stored: (StoredEpiRecord & Pick<StoredIdentity, 'is_active'>)[],
+): StoredEpiRecord[] {
+  const added = new Map(rows.map((row) => [recordIdentityKey(row), row]));
+  const synced = new Set(mode === 'sync' ? facilities.map(({ hoscode }) => hoscode) : []);
+  const kept = stored.flatMap((record) => {
+    const key = recordIdentityKey(record);
+    const row = added.get(key);
+    if (!row) return record.is_active && !synced.has(record.hoscode) ? [record] : [];
+    added.delete(key);
+    return [{ ...record, ...row, fields: { ...record.fields, ...row.fields } }];
+  });
+  return [...kept, ...added.values()];
 }
 
 /** Whether the administrator typed every number that the plan asks for. */

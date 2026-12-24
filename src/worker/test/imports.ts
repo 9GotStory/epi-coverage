@@ -114,7 +114,7 @@ export async function historyOf(tab: Browser, path = '2569/1yr') {
 
 /** Everything an Import may write, to prove that nothing of one is there. */
 export async function everythingStored() {
-  const tables = ['epi_records', 'import_batches', 'audit_logs'];
+  const tables = ['epi_records', 'import_batches', 'audit_logs', 'dashboard_summaries'];
   const results = await env.DB.batch(
     tables.map((table) => env.DB.prepare(`SELECT * FROM ${table} ORDER BY rowid`)),
   );
@@ -185,5 +185,5 @@ export const interrupted = (tab: Browser, meanwhile: () => Promise<unknown>, wri
   });
   const slow = browser(undefined, { ...env, DB: db } as typeof env);
   for (const [name, value] of tab.cookies) slow.cookies.set(name, value);
-  return { slow, happened: () => batches === writing };
+  return { slow, happened: () => batches >= writing };
 };

@@ -6,34 +6,21 @@ import type {
   ImportUndoRefusal,
   TypedConfirmations,
 } from '@shared/imports';
-import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { useState, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 import {
   confirmImport,
-  fetchApi,
-  fetchVaccineRules,
   LostResponseError,
   preflightImport,
   previewImportUndo,
+  regenerateSummaries,
   ServerAnswerError,
   undoImport,
 } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
-import { calcGroupSummary } from '../../../shared/utils/dashboardLogic';
-
-import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
 import { getAgeGroupFromTable, getAgeFromTable } from '../utils/uploadHelpers';
-import { getBirthDateRangeForQuarter } from '../../../shared/utils/dateUtils';
-import type { EpiRecord } from '../../../shared/types';
-
-async function saveSummary(payload: Record<string, unknown>) {
-  const response = await fetchApi('saveDashboardSummary', payload);
-  if (response.data?.error || response.data?.success === false)
-    throw new Error(response.data.error || 'บันทึกสรุปไม่สำเร็จ');
-}
 
 export type TargetTable = 'Epi_1_Year' | 'Epi_2_Year' | 'Epi_3_Year' | 'Epi_5_Year';
 
@@ -52,76 +39,8 @@ export const SUMMARY_REGENERATION_TABLES: readonly TargetTable[] = [
   'Epi_5_Year',
 ];
 
-/**
- * Issue #134: writes the Dashboard Summaries (`_all` + Q1–Q4) of one table and Fiscal Year from its
- * Active Records, for both Summary Regeneration and the post-import step. A table with no Active Records
- * gets no summary at all and its existing rows are left untouched (CONTEXT.md §44). An empty cohort or
- * quarter inside a table with records is still a real 0. Returns false when the table was skipped.
- * Issue #238: `evaluationDay` is the Thai calendar day the whole operation evaluates on.
- */
-async function writeTableSummaries(
-  targetTable: TargetTable,
-  fiscalYear: string,
-  evaluationDay: string,
-): Promise<boolean> {
-  const fullDataRes = await fetchApi('getEpiData', {
-    targetTable,
-    fiscalYear: Number(fiscalYear),
-    hoscode: '00588',
-  });
-  const fullData = fullDataRes.data; // getEpiData คืน array ตรงๆ (ถ้าไม่มี sheet คืน [])
-  if (!Array.isArray(fullData)) throw new Error('รูปแบบข้อมูล EPI ไม่ถูกต้อง (ต้องเป็น array)');
-  if (fullData.length === 0) return false;
-
-  // ดึง Rules จาก Database สำหรับปีงบประมาณและกลุ่มอายุนี้
-  const ageGroup = getAgeGroupFromTable(targetTable);
-  const rules = await fetchVaccineRules(Number(fiscalYear), ageGroup);
-
-  // View 1 ใช้ rules จากฐานข้อมูล (view_type=1) ร่วมกับหน้ารายบุคคล; View 2 ใช้ view_type=2
-  const dbRules = markSourceAware(rules);
-  const evalV1 = (r: EpiRecord) => evaluateDynamicV1(r, dbRules, evaluationDay);
-  const evalV2 = (r: EpiRecord) => evaluateDynamicV2(r, dbRules, evaluationDay);
-
-  const targetAge = getAgeFromTable(targetTable);
-  const rangeAll = getBirthDateRangeForQuarter(Number(fiscalYear), 'all', targetAge);
-  const cohortAll = fullData.filter(
-    (record: EpiRecord) =>
-      new Date(record.birth) >= rangeAll.start && new Date(record.birth) <= rangeAll.end,
-  );
-  const summaryAll = calcGroupSummary(cohortAll, evalV1, evalV2, Number(fiscalYear), dbRules);
-  await saveSummary({
-    targetTable,
-    fiscalYear: Number(fiscalYear),
-    quarter: 'all',
-    summaryData: JSON.stringify(summaryAll),
-  });
-
-  for (const q of [1, 2, 3, 4] as const) {
-    const { start, end } = getBirthDateRangeForQuarter(Number(fiscalYear), q, targetAge);
-    const quarterData = fullData.filter((record: EpiRecord) => {
-      if (!record.birth) return false;
-      const bDate = new Date(record.birth);
-      return bDate >= start && bDate <= end;
-    });
-    const summaryQ = calcGroupSummary(quarterData, evalV1, evalV2, Number(fiscalYear), dbRules);
-    await saveSummary({
-      targetTable,
-      fiscalYear: Number(fiscalYear),
-      quarter: q,
-      summaryData: JSON.stringify(summaryQ),
-    });
-  }
-  return true;
-}
 export type UploadStatus =
-  | 'idle'
-  | 'parsing'
-  | 'preflighting'
-  | 'confirming'
-  | 'importing'
-  | 'generating_summary'
-  | 'success'
-  | 'error';
+  'idle' | 'parsing' | 'preflighting' | 'confirming' | 'importing' | 'success' | 'error';
 
 const EXAMINE_AGAIN =
   'ข้อมูลเดิมเปลี่ยนไปหลังจากตรวจสอบไฟล์ ยังไม่ได้นำเข้าข้อมูล โปรดกด "ตรวจสอบก่อนนำเข้า" อีกครั้ง';
@@ -181,9 +100,8 @@ export interface ImportUndoResult {
   fiscalYear: string;
   deactivated: number;
   reactivated: number;
-  /** No Active Records are left, so there is no Dashboard Summary to write (CONTEXT.md §44). */
-  summarySkipped: boolean;
-  summaryFailed: boolean;
+  /** No Active Records are left, so there is no Dashboard Summary any more (CONTEXT.md §44). */
+  summaryRemoved: boolean;
 }
 
 /** The columns of a parsed, validated row that the preview table shows. */
@@ -226,10 +144,6 @@ export function useUploadManager() {
     deactivated: number;
   }>({ inserted: 0, updated: 0, deactivated: 0 });
   const [isSyncing, setIsSyncing] = useState(false);
-  /** Issue #134: the last import wrote no Dashboard Summary because its table has no Active Records left. */
-  const [summarySkipped, setSummarySkipped] = useState(false);
-  /** Issue #217: the last import is written, but its Dashboard Summary step failed; Summary Regeneration retries it. */
-  const [summaryFailed, setSummaryFailed] = useState(false);
   const [preflight, setPreflight] = useState<ImportPreflight | null>(null);
   /** What the shown Preflight was about. Confirming sends exactly this, however often it is pressed. */
   const pendingRef = useRef<{
@@ -357,18 +271,6 @@ export function useUploadManager() {
         return;
       }
 
-      setStatus('generating_summary');
-      setSummarySkipped(false);
-      setSummaryFailed(false);
-      // Issue #217: the Batch is written, so a failure from here on is a failed summary step, never a failed Import.
-      try {
-        const evaluationDay = thaiCalendarDay(new Date());
-        // Issue #134: without Active Records there is no summary.
-        setSummarySkipped(!(await writeTableSummaries(targetTable, fiscalYear, evaluationDay)));
-      } catch (err) {
-        console.error(err);
-        setSummaryFailed(true);
-      }
       pendingRef.current = null;
       setPreflight(null);
       setStatus('success');
@@ -396,49 +298,44 @@ export function useUploadManager() {
     setTotalRows(0);
     setStatus('idle');
     setErrorMsg('');
-    setSummarySkipped(false);
-    setSummaryFailed(false);
   }, []);
 
   const handleSyncAll = useCallback(async () => {
     if (!fiscalYear) return; // Issue #136: never regenerate a year the admin did not choose
     setIsSyncing(true);
-    // Issue #134: refresh unless the run certainly wrote nothing; a failure part-way may follow saved tables.
     let wroteNothing = false;
     try {
-      const evaluationDay = thaiCalendarDay(new Date());
-      const skippedLabels: string[] = [];
-      for (const table of SUMMARY_REGENERATION_TABLES) {
-        if (!(await writeTableSummaries(table, fiscalYear, evaluationDay)))
-          skippedLabels.push(TABLE_LABEL[table]);
-      }
-      if (skippedLabels.length === SUMMARY_REGENERATION_TABLES.length) {
-        wroteNothing = true;
-        toast.error(`ไม่มีข้อมูลปีงบประมาณ ${fiscalYear} ในทุกกลุ่มอายุ — ไม่ได้บันทึกสรุป`);
-      } else if (skippedLabels.length > 0) {
-        const regeneratedCount = SUMMARY_REGENERATION_TABLES.length - skippedLabels.length;
+      const { age_groups } = await regenerateSummaries(Number(fiscalYear));
+      const emptyLabels = SUMMARY_REGENERATION_TABLES.filter(
+        (table) => !age_groups.includes(getAgeGroupFromTable(table)),
+      ).map((table) => TABLE_LABEL[table]);
+      if (age_groups.length === 0) {
+        toast.error(`ไม่มีข้อมูลปีงบประมาณ ${fiscalYear} ในทุกกลุ่มอายุ — ปีนี้จึงไม่มีสรุป Dashboard`);
+      } else if (emptyLabels.length > 0) {
         toast.warning(
-          `ประมวลผลปีงบประมาณ ${fiscalYear} แล้ว ${regeneratedCount} กลุ่มอายุ · ข้าม${skippedLabels.join(', ')} (ไม่มีข้อมูลปีนี้)`,
+          `ประมวลผลปีงบประมาณ ${fiscalYear} แล้ว ${age_groups.length} กลุ่มอายุ · ${emptyLabels.join(', ')} ไม่มีข้อมูลปีนี้ จึงไม่มีสรุป`,
         );
       } else {
         toast.success('ประมวลผล Dashboard สำหรับทุกกลุ่มอายุเรียบร้อยแล้ว!');
       }
     } catch (error) {
       console.error(error);
-      toast.error('เกิดข้อผิดพลาดในการประมวลผล: ' + errorMessage(error, 'Unknown error'));
-    } finally {
-      if (!wroteNothing) {
-        // Invalidate relevant queries to force dashboard and rules refresh
-        queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
-        // Issue #22: Comparison reads must refresh too (separate query family), plus
-        // the summary-derived usable comparison years.
-        queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
-        queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
-        queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
-        queryClient.invalidateQueries({ queryKey: ['epiData'] });
-      }
-      setIsSyncing(false);
+      // The Worker writes all summaries or none, so a refusal changed nothing
+      wroteNothing = error instanceof ServerAnswerError;
+      toast.error(
+        wroteNothing
+          ? 'ประมวลผลไม่สำเร็จ สรุป Dashboard ยังเป็นชุดเดิม โปรดลองใหม่อีกครั้ง'
+          : 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ สรุป Dashboard อาจประมวลผลแล้ว กดประมวลผลอีกครั้งได้',
+      );
     }
+    if (!wroteNothing) {
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
+      // Issue #22: Comparison reads must refresh too (separate query family), plus
+      // the summary-derived usable comparison years.
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
+    }
+    setIsSyncing(false);
   }, [fiscalYear, queryClient]);
 
   const loadUndoPreview = useCallback(async (table: TargetTable | '', year: string) => {
@@ -480,7 +377,7 @@ export function useUploadManager() {
     [selectUndoScope, undoTable],
   );
 
-  /** One confirm click: the server checks again that the Batch can be undone, then the summaries follow. */
+  /** One confirm click: the server checks again that the Batch can be undone. */
   const confirmUndo = useCallback(async () => {
     if (!undoPreview?.eligible || !undoTable || isUndoing) return;
     const { fiscal_year, age_group, batch } = undoPreview;
@@ -503,7 +400,7 @@ export function useUploadManager() {
       const current = await previewImportUndo(fiscal_year, age_group).catch(() => null);
       const isSameBatch = current?.batch?.batch_id === batch.batch_id;
       // The Batch itself tells the outcome, whatever went wrong: an earlier request whose answer was lost
-      // may have undone it (CONTEXT.md §50), and then the summaries still have to follow
+      // may have undone it (CONTEXT.md §50)
       const isUndone =
         isSameBatch && current?.eligible === false && current.refusal === 'ALREADY_UNDONE';
       if (!isUndone) {
@@ -524,24 +421,13 @@ export function useUploadManager() {
       }
     }
 
-    let summarySkipped = false;
-    let summaryFailed = false;
-    try {
-      const evaluationDay = thaiCalendarDay(new Date());
-      summarySkipped = !(await writeTableSummaries(undoTable, fiscalYear, evaluationDay));
-    } catch (err) {
-      console.error(err);
-      summaryFailed = true;
-      toast.error('ย้อนการนำเข้าแล้ว แต่สร้างสรุป Dashboard ไม่สำเร็จ โปรดกด "ประมวลผล Dashboard ใหม่"');
-    }
     setUndoResult({
       targetTable: undoTable,
       fiscalYear,
       // An Import Undo changes exactly what its preview showed, or nothing (ADR-0009)
       deactivated: undoPreview.would_deactivate,
       reactivated: undoPreview.would_reactivate,
-      summarySkipped,
-      summaryFailed,
+      summaryRemoved: undoPreview.active_after === 0,
     });
     setUndoPreview(null);
     refreshQueries();
@@ -563,8 +449,6 @@ export function useUploadManager() {
     status,
     errorMsg,
     results,
-    summarySkipped,
-    summaryFailed,
     isSyncing,
     handleDrop,
     handleUpload,

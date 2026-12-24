@@ -12,10 +12,10 @@
  * All fixtures are synthetic. No real health data, CID, identifiers, or secrets.
  */
 import { describe, expect, it } from 'vitest';
-import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, evaluateDynamicV2 } from '@shared/vaccine/ruleEngine';
-import type { VaccineRule } from '@shared/vaccine/ruleEngine';
-import type { EpiRecord } from '../types';
+import { calcGroupSummary } from './groupSummary';
+import { evaluateDynamicV1, evaluateDynamicV2 } from './ruleEngine';
+import type { VaccineRule } from './ruleEngine';
+import type { EpiRecord } from './types';
 
 const noChecks = {
   before_birth: true,

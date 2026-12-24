@@ -10,9 +10,9 @@
  * All fixtures are synthetic. No real health data, CID, identifiers, or secrets.
  */
 import { describe, expect, it } from 'vitest';
-import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
-import type { EpiRecord, VaccineStatus } from '../types';
+import { calcGroupSummary } from './groupSummary';
+import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from './ruleEngine';
+import type { EpiRecord, VaccineStatus } from './types';
 
 /** Fixed, so no expectation depends on the day the tests run. */
 const EVALUATION_DAY = '2026-12-23';

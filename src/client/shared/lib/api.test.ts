@@ -26,6 +26,7 @@ import {
   fetchUsers,
   LostResponseError,
   preflightImport,
+  regenerateSummaries,
   register,
   saveFacility,
   ServerAnswerError,
@@ -315,6 +316,19 @@ describe('Issue #239 — the Worker API', () => {
     expect(error.message).toBe(LOST_RESPONSE_MESSAGE);
     expect(sessionEnds).toBe(0);
   });
+});
+
+it('Issue #252 — Summary Regeneration names only the Fiscal Year and sends no numbers', async () => {
+  const answer = {
+    fiscal_year: 2569,
+    age_groups: ['1yr'],
+    computed_at: '2025-12-09T18:30:00.000Z',
+  };
+  const fetchStub = answerWith(Response.json(answer));
+  await expect(regenerateSummaries(2569)).resolves.toEqual(answer);
+  expect(fetchStub.mock.calls).toEqual([
+    ['/api/dashboard-summaries/2569/regenerate', { method: 'POST' }],
+  ]);
 });
 
 describe('Issue #247 — Import', () => {

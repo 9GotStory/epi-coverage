@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Issues #139, #249 — Import Undo on the Upload page: the admin picks an Age Group and Fiscal Year, sees
- * the server-computed preview, confirms once, and the Dashboard Summaries follow the Active Records.
+ * the server-computed preview, and confirms once. The Worker writes the Dashboard Summaries with it.
  *
  * Seam: `useUploadManager` with only external boundaries mocked (the API module, `sonner`); the real
  * errors of the API module are kept. Synthetic counts only.
@@ -11,10 +11,8 @@ import { cleanup, renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
-import { toast } from 'sonner';
 import { LostResponseError, ServerAnswerError } from '../../../shared/lib/api';
 import {
-  syntheticRow,
   undoPreview,
   undoRefusedAs,
   wrongBatch,
@@ -22,17 +20,11 @@ import {
 } from '../../../shared/test/importAnswers';
 import { useUploadManager } from './useUploadManager';
 
-const api = vi.hoisted(() => ({
-  fetchApi: vi.fn(),
-  previewImportUndo: vi.fn(),
-  undoImport: vi.fn(),
-}));
+const api = vi.hoisted(() => ({ previewImportUndo: vi.fn(), undoImport: vi.fn() }));
 vi.mock('../../../shared/lib/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...api,
-  fetchVaccineRules: async () => [],
 }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
 const REFRESHED = [
   'epiData',
@@ -41,16 +33,6 @@ const REFRESHED = [
   'dashboardSummariesMultiYear',
   'dashboardSummaryYears',
 ];
-
-/** GAS still keeps the Dashboard Summaries (Issue #252). */
-const givenGas = ({ records = [syntheticRow] as unknown[], saved = true } = {}) =>
-  api.fetchApi.mockImplementation(async (action: string) => ({
-    data: action === 'getEpiData' ? records : { success: saved },
-  }));
-const savedQuarters = () =>
-  api.fetchApi.mock.calls
-    .filter(([action]) => action === 'saveDashboardSummary')
-    .map(([, payload]) => (payload as { quarter: unknown }).quarter);
 
 async function hookWithPreview() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -69,11 +51,8 @@ const confirm = (result: Awaited<ReturnType<typeof hookWithPreview>>['result']) 
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  api.fetchApi.mockReset();
-  givenGas();
   api.previewImportUndo.mockReset().mockResolvedValue(undoPreview);
   api.undoImport.mockReset().mockResolvedValue({});
-  vi.mocked(toast.error).mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -88,42 +67,28 @@ describe('Import Undo in useUploadManager', () => {
     expect(api.undoImport).not.toHaveBeenCalled();
   });
 
-  it('undoes the previewed Batch, then rewrites the summaries and refreshes the pages', async () => {
+  it('undoes the previewed Batch, then refreshes the pages', async () => {
     const { result, refreshed } = await hookWithPreview();
     await confirm(result);
 
     expect(api.undoImport.mock.calls).toEqual([[wrongBatch]]);
-    expect(savedQuarters()).toEqual(['all', 1, 2, 3, 4]);
     expect(refreshed()).toEqual(REFRESHED);
     expect(result.current.undoResult).toEqual({
       targetTable: 'Epi_1_Year',
       fiscalYear: '2569',
       deactivated: 143,
       reactivated: 181,
-      summarySkipped: false,
-      summaryFailed: false,
+      summaryRemoved: false,
     });
     expect(result.current.undoPreview).toBeNull();
     expect(result.current.isUndoing).toBe(false);
   });
 
-  it('writes no summary when no Active Records are left', async () => {
-    givenGas({ records: [] });
+  it('says that no summary is left when no Active Records are', async () => {
+    api.previewImportUndo.mockResolvedValue({ ...undoPreview, active_after: 0 });
     const { result } = await hookWithPreview();
     await confirm(result);
-    expect(savedQuarters()).toEqual([]);
-    expect(result.current.undoResult).toMatchObject({ summarySkipped: true, summaryFailed: false });
-  });
-
-  it('tells the admin to run Summary Regeneration when the summary step fails after the undo', async () => {
-    givenGas({ saved: false });
-    const { result, refreshed } = await hookWithPreview();
-    await confirm(result);
-    expect(result.current.undoResult).toMatchObject({ deactivated: 143, summaryFailed: true });
-    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
-      expect.stringContaining('ประมวลผล Dashboard ใหม่'),
-    );
-    expect(refreshed()).toEqual(REFRESHED);
+    expect(result.current.undoResult).toMatchObject({ deactivated: 143, summaryRemoved: true });
   });
 
   it('sends nothing when the admin cancels the preview', async () => {
@@ -134,7 +99,7 @@ describe('Import Undo in useUploadManager', () => {
     expect(api.undoImport).not.toHaveBeenCalled();
   });
 
-  it('a refused undo writes no summary, says why and shows what the server sees now', async () => {
+  it('a refused undo says why and shows what the server sees now', async () => {
     const { result, refreshed } = await hookWithPreview();
     const newer = { ...undoPreview, batch: writtenBatch };
     api.previewImportUndo.mockResolvedValue(newer);
@@ -144,7 +109,6 @@ describe('Import Undo in useUploadManager', () => {
     expect(result.current.undoError).toMatch(/ย้อนการนำเข้าไม่สำเร็จ: มีการนำเข้าที่ใหม่กว่า/);
     expect(result.current.undoPreview).toEqual(newer);
     expect(result.current.undoResult).toBeNull();
-    expect(savedQuarters()).toEqual([]);
     expect(refreshed()).toEqual([]);
     expect(result.current.isUndoing).toBe(false);
   });
@@ -173,7 +137,6 @@ describe('a Lost Response to the undo', () => {
     expect(result.current.undoError).toBe('');
     expect(result.current.undoPreview).toBeNull();
     expect(result.current.undoResult).toMatchObject({ deactivated: 143, reactivated: 181 });
-    expect(savedQuarters()).toHaveLength(5);
   });
 
   it('counts as undone when confirming again is refused because the first request undid it after all', async () => {
@@ -182,13 +145,11 @@ describe('a Lost Response to the undo', () => {
       .mockRejectedValueOnce(new LostResponseError())
       .mockRejectedValueOnce(new ServerAnswerError('x', 'ALREADY_UNDONE'));
     await confirm(result); // the preview still says that it can be undone
-    expect(savedQuarters()).toEqual([]);
     api.previewImportUndo.mockResolvedValue(undoRefusedAs('ALREADY_UNDONE'));
     await confirm(result);
 
     expect(result.current.undoError).toBe('');
     expect(result.current.undoResult).toMatchObject({ deactivated: 143, reactivated: 181 });
-    expect(savedQuarters()).toHaveLength(5);
     expect(refreshed()).toEqual([...REFRESHED, ...REFRESHED]);
   });
 
