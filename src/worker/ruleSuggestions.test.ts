@@ -34,6 +34,7 @@ describe('POST /api/vaccine-rules/suggestions', () => {
       ['je1_date', 'je2_date'],
       12,
     ],
+    ['that keeps je2 after a je1 in another rule', ['je2_date'], [], 13],
     ['by age and not by column number: hbv3 is the dose at 6 months', ['hbv3_date'], [], 6],
     ['by age and not by column number: hbv4 is the dose at 4 months', ['hbv4_date'], [], 4],
     ['of the columns it knows', ['newvac1_date', 'dtp4_date'], [], 18],
