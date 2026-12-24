@@ -64,7 +64,7 @@ Google Apps Script
 - **Backend/API:** Google Apps Script
 - **Persistence:** Google Sheets
 - **Authentication:** Google OAuth ผ่าน Cloudflare Worker, Session อยู่ใน cookie ([ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md))
-- **External aggregate data:** MOPH/HDC OpenData ซิงค์โดย Cloudflare Worker วันละครั้ง (ADR-0004) และอ่านบน `/dashboard` ผ่าน `GET /api/opendata` (`docs/spec.md` §3.1)
+- **External aggregate data:** MOPH/HDC OpenData ซิงค์โดย Cloudflare Worker วันละครั้งหรือเมื่อ superadmin สั่ง (ADR-0004) และอ่านบน `/dashboard` ผ่าน `GET /api/opendata` (`docs/spec.md` §3.1)
 
 ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การคำนวณและอ่าน Dashboard Summary การอ่าน สร้างค่าเริ่มต้น คัดลอก บันทึก และแนะนำค่าของ Vaccine Rules การอ่านรายชื่อเด็กและรายการปีงบประมาณ การอ่าน Audit Log และการซิงค์กับการอ่าน HDC OpenData แอปที่รันจาก `main` ไม่เรียก GAS แล้ว ส่วน Pages + GAS เดิมยังทำงานจนกว่าจะเลิกใช้
 

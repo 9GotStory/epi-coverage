@@ -1,22 +1,30 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { AuditEvent } from '@shared/auditLog';
 import { fetchAuditLog } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { DataTable } from './data-table';
 import { auditColumns } from './columns-audit';
+import { OpenDataSyncControl } from './OpenDataSyncControl';
 import { ScrollText } from 'lucide-react';
 
-export function AuditLogsTab() {
+export function AuditLogsTab({ canSyncOpenData = false }: { canSyncOpenData?: boolean }) {
   const [logs, setLogs] = useState<AuditEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadLogs = useCallback(() => {
     fetchAuditLog()
-      .then(setLogs)
+      .then((events) => {
+        setLogs(events);
+        setError(null);
+      })
       .catch((err) => setError(errorMessage(err, 'Failed to load audit logs')))
       .finally(() => setIsLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
 
   return (
     <div className="space-y-4">
@@ -29,6 +37,8 @@ export function AuditLogsTab() {
           <p className="text-sm text-slate-500 mt-1">ตรวจสอบประวัติการแก้ไขข้อมูลและการกระทำของแอดมิน</p>
         </div>
       </div>
+
+      {canSyncOpenData && <OpenDataSyncControl onFinished={loadLogs} />}
 
       {error && (
         <div className="bg-red-50 border border-red-100 text-red-600 p-4 rounded-xl text-sm font-medium">

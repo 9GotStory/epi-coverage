@@ -133,7 +133,7 @@ _ใน D1 คือตาราง `facilities` (`migrations/0001_create_facili
 
 ## 6. `audit_logs` (บันทึกการทำงาน)
 
-_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility`, `update_facility`, `seed_vaccine_rules`, `clone_vaccine_rules`, `batch_save_rules` (§9), `cleanup_epi_data` (การนำเข้า) `undo_epi_import` (การย้อนการนำเข้า) และ `sync_opendata` (การซิงค์ HDC OpenData ซึ่ง `user_id` เป็น `SYSTEM` และ `email` เป็น `Cron`) ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
+_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility`, `update_facility`, `seed_vaccine_rules`, `clone_vaccine_rules`, `batch_save_rules` (§9), `cleanup_epi_data` (การนำเข้า) `undo_epi_import` (การย้อนการนำเข้า) `sync_opendata` (ผลการซิงค์ HDC OpenData รอบประจำวันมี `user_id` เป็น `SYSTEM` และ `email` เป็น `Cron` รอบที่สั่งเองเป็นผู้สั่ง) และ `start_opendata_sync` (superadmin สั่งซิงค์) ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
 
 ใน D1 มี `age_group` (`1yr`, `2yr`, `3yr`, `5yr`) และ `fiscal_year` (Integer) เพิ่มด้วย เหตุการณ์ `cleanup_epi_data` ต้องระบุทั้งสองช่อง เพราะ As-of Date ([`CONTEXT.md`](../CONTEXT.md) §31) อ่านจากเหตุการณ์ล่าสุดของกลุ่มอายุและปีนั้น เหตุการณ์ที่ไม่ระบุจะไม่ถูกนับ เหตุการณ์อื่นเป็น `NULL` `details` ของ Worker บอก Batch ขอบเขต จำนวน รหัสหน่วยบริการ และตัวเลขที่พิมพ์ยืนยัน ไม่มีข้อมูลรายบุคคล ส่วน `details` ในชีตบอกเพียง Batch การย้ายข้อมูลจากชีตจึงต้องหาขอบเขตจาก receipt ของ Batch นั้น
 
@@ -267,7 +267,7 @@ _ใน D1 มีตาราง `audit_logs` คอลัมน์เดีย�
 
 ## `opendata_cache` ใน D1 (ข้อมูลรวม HDC OpenData)
 
-ตารางใน D1 (`migrations/0010_create_opendata_cache.sql`) แทนชีต `opendata_cache` หนึ่งแถวต่อหนึ่งรายการของ MOPH เฉพาะอำเภอสอง (`areacode` ขึ้นต้น `5406`) เป็นข้อมูลรวม ไม่ใช่ข้อมูลรายบุคคล ([ADR-0002](adr/0002-separate-individual-and-aggregate-epi-data.md)) ผู้เขียนมีที่เดียวคือการซิงค์ประจำวัน ([`spec.md`](spec.md) §3.1)
+ตารางใน D1 (`migrations/0010_create_opendata_cache.sql`) แทนชีต `opendata_cache` หนึ่งแถวต่อหนึ่งรายการของ MOPH เฉพาะอำเภอสอง (`areacode` ขึ้นต้น `5406`) เป็นข้อมูลรวม ไม่ใช่ข้อมูลรายบุคคล ([ADR-0002](adr/0002-separate-individual-and-aggregate-epi-data.md)) ผู้เขียนมีที่เดียวคือการซิงค์ ทั้งรอบประจำวันและรอบที่ superadmin สั่ง ([`spec.md`](spec.md) §3.1)
 
 | Column        | Type        | Description                                                                           |
 | :------------ | :---------- | :------------------------------------------------------------------------------------ |

@@ -37,6 +37,14 @@ export function visibleFacility(user: SessionUser, requested: string | undefined
 }
 
 /** Runs after `requireUser`. */
+export const requireSuperadmin: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.var.user.role !== 'superadmin') {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'Superadmin access required.' } }, 403);
+  }
+  await next();
+};
+
+/** Runs after `requireUser`. */
 export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (!isAdmin(c.var.user)) {
     return c.json({ error: { code: 'FORBIDDEN', message: 'Admin access required.' } }, 403);
