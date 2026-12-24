@@ -16,7 +16,10 @@ import type { DashboardSummaryRow } from '../shared/types/dashboardSummary';
 import { goal } from '../shared/testing/coverageGoal';
 
 vi.mock('../shared/lib/api', () => ({
-  fetchApi: vi.fn(async () => {
+  fetchDashboardSummaries: vi.fn(async () => {
+    throw new Error('Unexpected network call in Dashboard contract test');
+  }),
+  fetchDashboardSummaryYears: vi.fn(async () => {
     throw new Error('Unexpected network call in Dashboard contract test');
   }),
   fetchCoverageGoals: vi.fn(async () => {
@@ -66,7 +69,6 @@ const makeRow = (
   coverage = 60,
   extra?: Partial<NonNullable<DashboardSummaryRow['summaryData']>>,
 ): DashboardSummaryRow => ({
-  id: `${table}_${year}_all`,
   targetTable: table as DashboardSummaryRow['targetTable'],
   fiscalYear: year,
   updated_at: '2026-09-23T05:00:00.000Z',

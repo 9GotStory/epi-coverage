@@ -56,7 +56,6 @@ function snapshot(
   overrides: Partial<DashboardSummaryRow['summaryData']> = {},
 ): DashboardSummaryRow {
   return {
-    id: targetTable + '_' + fiscalYear + '_all',
     targetTable,
     fiscalYear,
     updated_at: '2026-09-23T12:22:00.000Z',

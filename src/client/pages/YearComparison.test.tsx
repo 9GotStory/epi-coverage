@@ -39,7 +39,10 @@ vi.mock('recharts', () => ({
 }));
 
 vi.mock('../shared/lib/api', () => ({
-  fetchApi: vi.fn(async () => {
+  fetchDashboardSummaries: vi.fn(async () => {
+    throw new Error('network is disabled in YearComparison contract tests');
+  }),
+  fetchDashboardSummaryYears: vi.fn(async () => {
     throw new Error('network is disabled in YearComparison contract tests');
   }),
   fetchCoverageGoals: vi.fn(async () => {
@@ -53,7 +56,6 @@ const previousYear = currentYear - 1;
 /** A synthetic, structurally valid multi-year summary row. */
 function makeSummary(fiscalYear: number, payload: Record<string, unknown>) {
   return {
-    id: `Epi_1_Year_${fiscalYear}_all`,
     targetTable: 'Epi_1_Year',
     fiscalYear,
     summaryData: payload,

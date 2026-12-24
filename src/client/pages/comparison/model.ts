@@ -2,7 +2,7 @@ import type { DashboardSummaryRow, EpiTargetTable } from '../../shared/types/das
 
 /**
  * Ticket #46 — pure annual comparison data model for the four age-group overview.
- * Backend already chooses the canonical annual snapshot (_all before legacy).
+ * The Worker answers at most one annual snapshot per Age Group and Fiscal Year.
  * This module never requests data, evaluates vaccines, or changes stored snapshots.
  */
 export const COMPARISON_AGE_GROUPS = [
@@ -44,7 +44,7 @@ export interface AnnualComparisonPoint {
   notEvaluable: number | null;
   /** Annual, per-FY and per-view configuration; null means not configured. */
   target: number | null;
-  /** Dashboard_Summaries.updated_at — last summary computation, not upload time. */
+  /** When the summary was computed, not upload time. */
   updatedAt: string | null;
   delta: AnnualPointDelta | null;
 }

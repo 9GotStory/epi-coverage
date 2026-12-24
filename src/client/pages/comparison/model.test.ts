@@ -14,7 +14,7 @@ import {
 /**
  * Ticket #46 — test-first pure annual-dashboard comparison contract.
  * Fixtures are entirely synthetic aggregate snapshots. No persons or real datasets.
- * The existing backend remains the authority for _all > legacy annual row precedence.
+ * The Worker answers at most one annual snapshot per Age Group and Fiscal Year.
  */
 function annualRow(
   targetTable: EpiTargetTable,
@@ -22,7 +22,6 @@ function annualRow(
   data: Partial<DashboardSummaryData> = {},
 ): DashboardSummaryRow {
   return {
-    id: targetTable + '_' + fiscalYear + '_all',
     targetTable,
     fiscalYear,
     updated_at: '2026-09-20T14:30:00.000Z',
@@ -303,7 +302,7 @@ describe('Ticket #46 — change detection, provenance and safety', () => {
 
   it('T11 fails closed if the backend unexpectedly returns two annual rows for one group/FY', () => {
     const one = annualRow('Epi_1_Year', 2569);
-    const two = { ...one, id: 'Epi_1_Year_2569_legacy' };
+    const two = { ...one };
     expect(() => buildAnnualComparisonModel([one, two], [2569], () => 90)).toThrow();
   });
 

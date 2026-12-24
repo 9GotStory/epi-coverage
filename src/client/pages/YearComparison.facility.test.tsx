@@ -6,7 +6,7 @@
  * and a real per-test QueryClient (jsdom environment; the #24 interaction harness is
  * now canonical). All facility data is served through the existing annual-summary
  * API surface (`facilityBreakdownV1` / `facilityBreakdownV2` inside
- * `getDashboardSummariesMultiYear`) — Issue #25 must consume stored snapshots only.
+ * `fetchDashboardSummaries`) — Issue #25 must consume stored snapshots only.
  *
  * Expected values are worked-example literals (fixture map below), never a
  * recomputation of production logic. No source-text assertions, no component-state
@@ -41,7 +41,11 @@ import { formatDateTimeStr } from '../shared/utils/dateUtils';
 import type { DashboardSummaryRow, FacilityBreakdownEntry } from '../shared/types/dashboardSummary';
 import { goal } from '../shared/testing/coverageGoal';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchCoverageGoals: vi.fn(),
+  fetchDashboardSummaries: vi.fn(),
+  fetchDashboardSummaryYears: vi.fn(),
+}));
 
 // Radix Select in jsdom needs pointer-capture stubs and a PointerEvent constructor
 // (same observed gaps as the #24 interaction harness; driven via its keyboard path).
@@ -111,7 +115,6 @@ const row = (
   breakdowns: { v1?: FacilityBreakdownEntry[]; v2: FacilityBreakdownEntry[] },
   targetTable: DashboardSummaryRow['targetTable'] = 'Epi_1_Year',
 ): DashboardSummaryRow => ({
-  id: `${targetTable}_${fiscalYear}_all`,
   targetTable,
   fiscalYear,
   updated_at: UPDATED_AT[fiscalYear],
@@ -185,21 +188,15 @@ const YEARS_TABLES: Record<string, number[]> = {
 
 function stubApi() {
   api.fetchCoverageGoals.mockResolvedValue([goal({ fiscal_year: 2569, view: 2, percent: 90 })]);
-  api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
-    if (action === 'getDashboardSummaryYears')
-      return { data: { success: true, tables: YEARS_TABLES } };
-    if (action === 'getDashboardSummariesMultiYear') {
-      const requested = payload?.fiscalYears ?? [];
-      const summaries = requested.flatMap((fy) => {
-        const rows: DashboardSummaryRow[] = [];
-        if (EPI1_ROWS[fy]) rows.push(EPI1_ROWS[fy]);
-        if (fy === 2569) rows.push(EPI2_2569);
-        return rows;
-      });
-      return { data: { success: true, summaries } };
-    }
-    return { data: {} };
-  });
+  api.fetchDashboardSummaryYears.mockResolvedValue(YEARS_TABLES);
+  api.fetchDashboardSummaries.mockImplementation(async (fiscalYears: number[]) =>
+    fiscalYears.flatMap((fy) => {
+      const rows: DashboardSummaryRow[] = [];
+      if (EPI1_ROWS[fy]) rows.push(EPI1_ROWS[fy]);
+      if (fy === 2569) rows.push(EPI2_2569);
+      return rows;
+    }),
+  );
 }
 
 async function renderComparison() {
@@ -241,7 +238,8 @@ const facilityText = (code: string): string => facilityRowsText(code).join(' | '
 const UNAVAILABLE = /—|ไม่มีข้อมูล/;
 
 beforeEach(() => {
-  api.fetchApi.mockReset();
+  api.fetchDashboardSummaries.mockReset();
+  api.fetchDashboardSummaryYears.mockReset();
 });
 
 afterEach(() => {

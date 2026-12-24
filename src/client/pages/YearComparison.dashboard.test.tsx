@@ -13,7 +13,11 @@ import { YearComparison } from './YearComparison';
 import type { DashboardSummaryRow, EpiTargetTable } from '../shared/types/dashboardSummary';
 import { goal } from '../shared/testing/coverageGoal';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchCoverageGoals: vi.fn(),
+  fetchDashboardSummaries: vi.fn(),
+  fetchDashboardSummaryYears: vi.fn(),
+}));
 const charts = vi.hoisted(() => ({
   rendered: [] as Array<
     Array<{ fiscalYear: string; coverage: number | null; target: number | null }>
@@ -72,7 +76,6 @@ function annual(
   coverage = 70,
 ): DashboardSummaryRow {
   return {
-    id: `${targetTable}_${fiscalYear}_all`,
     targetTable,
     fiscalYear,
     updated_at: '2026-09-23T12:22:00.000Z',
@@ -121,21 +124,13 @@ function mount({
     goal({ fiscal_year: 2569, view: 1, percent: 91 }),
     goal({ fiscal_year: 2569, view: 2, percent: 90 }),
   ]);
-  api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
-    if (action === 'getDashboardSummaryYears') {
-      if (failure === 'years') throw new Error('Year API unavailable');
-      return { data: { success: true, tables: years } };
-    }
-    if (action === 'getDashboardSummariesMultiYear') {
-      if (failure === 'summaries') throw new Error('Summary API unavailable');
-      return {
-        data: {
-          success: true,
-          summaries: summaries.filter((r) => (payload?.fiscalYears ?? []).includes(r.fiscalYear)),
-        },
-      };
-    }
-    return { data: {} };
+  api.fetchDashboardSummaryYears.mockImplementation(async () => {
+    if (failure === 'years') throw new Error('Year API unavailable');
+    return years;
+  });
+  api.fetchDashboardSummaries.mockImplementation(async (fiscalYears: number[]) => {
+    if (failure === 'summaries') throw new Error('Summary API unavailable');
+    return summaries.filter((r) => fiscalYears.includes(r.fiscalYear));
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -148,9 +143,7 @@ function mount({
 }
 
 const annualRequests = () =>
-  api.fetchApi.mock.calls
-    .filter((call) => call[0] === 'getDashboardSummariesMultiYear')
-    .map((call) => (call[1] as { fiscalYears: number[] }).fiscalYears);
+  api.fetchDashboardSummaries.mock.calls.map(([fiscalYears]) => fiscalYears as number[]);
 
 // Issue #132: the route's first render in a file is a one-time cold cost (~0.6 s alone, 1–5 s when
 // the machine is under load), longer than findBy's 1 s default. Pay it once here so each test's
@@ -161,7 +154,8 @@ beforeAll(async () => {
   cleanup();
 }, 15_000);
 beforeEach(() => {
-  api.fetchApi.mockReset();
+  api.fetchDashboardSummaries.mockReset();
+  api.fetchDashboardSummaryYears.mockReset();
   charts.rendered.length = 0;
 });
 afterEach(() => cleanup());
@@ -267,7 +261,8 @@ describe('#50 — actual /dashboard/comparison: four-age annual overview', () =>
     expect(annualRequests()).toHaveLength(0);
     first.unmount();
     cleanup();
-    api.fetchApi.mockReset();
+    api.fetchDashboardSummaries.mockReset();
+    api.fetchDashboardSummaryYears.mockReset();
     charts.rendered.length = 0;
     mount({ failure: 'summaries' });
     await screen.findByText('ไม่สามารถดึงข้อมูลสรุปได้');

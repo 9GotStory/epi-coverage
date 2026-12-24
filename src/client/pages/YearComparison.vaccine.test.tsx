@@ -32,7 +32,12 @@ import { formatDateTimeStr } from '../shared/utils/dateUtils';
 import type { CoverageGoal } from '@shared/coverageGoals';
 import { goal } from '../shared/testing/coverageGoal';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchCoverageGoals: vi.fn(),
+  fetchDashboardSummaries: vi.fn(),
+  fetchDashboardSummaryYears: vi.fn(),
+  fetchVaccineRules: vi.fn(),
+}));
 
 HTMLElement.prototype.hasPointerCapture ??= () => false;
 HTMLElement.prototype.setPointerCapture ??= () => undefined;
@@ -107,7 +112,6 @@ function summaryRow(
   targetTable: DashboardSummaryRow['targetTable'] = 'Epi_1_Year',
 ): DashboardSummaryRow {
   return {
-    id: `${targetTable}_${fiscalYear}_all`,
     targetTable,
     fiscalYear,
     updated_at: UPDATED_AT[fiscalYear],
@@ -139,16 +143,11 @@ interface Setup {
 
 function stubApi({ years, byYear, extraRows = [], goals = [] }: Setup) {
   api.fetchCoverageGoals.mockResolvedValue(goals);
-  api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
-    if (action === 'getDashboardSummaryYears')
-      return { data: { success: true, tables: { Epi_1_Year: years, Epi_2_Year: [] } } };
-    if (action === 'getDashboardSummariesMultiYear') {
-      const requested = payload?.fiscalYears ?? [];
-      const summaries = requested.flatMap((fy) => (byYear[fy] ? [summaryRow(fy, byYear[fy])] : []));
-      return { data: { success: true, summaries: [...summaries, ...extraRows] } };
-    }
-    return { data: {} };
-  });
+  api.fetchDashboardSummaryYears.mockResolvedValue({ Epi_1_Year: years, Epi_2_Year: [] });
+  api.fetchDashboardSummaries.mockImplementation(async (fiscalYears: number[]) => [
+    ...fiscalYears.flatMap((fy) => (byYear[fy] ? [summaryRow(fy, byYear[fy])] : [])),
+    ...extraRows,
+  ]);
 }
 
 async function renderComparison(setup: Setup) {
@@ -183,7 +182,8 @@ const rowsWithText = (needle: string): string[] =>
 const joinedText = (needles: string[]): string => needles.flatMap(rowsWithText).join(' | ');
 
 beforeEach(() => {
-  api.fetchApi.mockReset();
+  api.fetchDashboardSummaries.mockReset();
+  api.fetchDashboardSummaryYears.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -449,6 +449,6 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
       },
     });
     expect(screen.getAllByText(HEADING).length).toBeGreaterThan(0);
-    expect(api.fetchApi.mock.calls.filter((call) => call[0] === 'getVaccineRules')).toHaveLength(0);
+    expect(api.fetchVaccineRules).not.toHaveBeenCalled();
   });
 });
