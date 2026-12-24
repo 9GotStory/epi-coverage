@@ -64,7 +64,7 @@ backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour 
 docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals and reading the Audit Log. Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
+The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, reading, seeding and cloning Vaccine Rules (not yet editing them), and reading the Audit Log. Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
 
 - **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
 - **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.
@@ -105,7 +105,7 @@ Do not change field meaning, identifiers, mappings, or vaccine-field semantics w
 Do not infer public-health business rules from general medical knowledge when repository-defined rules exist:
 
 - **Individual vs Aggregate Separation (`ADR-0002`):** Keep Individual EPI Records strictly separate from aggregate MOPH/HDC OpenData.
-- **Vaccine Rules Authority (`ADR-0003`, `ADR-0006`):** The staff-configured `vaccine_rules` sheet is owned by the backend and is the authoritative primary source for follow-up and View 2 Fully Immunized evaluation. Imported HDC `result` values are displayed alongside for comparison and never override configured View 2 rules.
+- **Vaccine Rules Authority (`ADR-0003`, `ADR-0006`):** The staff-configured `vaccine_rules` (a D1 table; a sheet on the old GAS platform) are owned by the backend and are the authoritative primary source for follow-up and View 2 Fully Immunized evaluation. Imported HDC `result` values are displayed alongside for comparison and never override configured View 2 rules.
 - **Birth Window (`ADR-0008`):** Schedule changes between cohorts are modeled as a per-rule Birth Window keyed on birth date.
 - **MOPH/HDC OpenData Sync & CORS Boundary (`ADR-0004`, `ADR-0005` Deprecated):** MOPH/HDC OpenData synchronization runs directly from GAS with sequential pacing and bounded transient retries (429/5xx). The browser reads aggregate OpenData strictly through GAS action `getOpenData` (never directly from MOPH). **Never revive the retired Cloudflare Worker Relay (`Issue #39` / `ADR-0005`).**
 

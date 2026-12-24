@@ -14,7 +14,10 @@ import { toast } from 'sonner';
 import { useUploadManager } from './useUploadManager';
 
 const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../../../shared/lib/api', () => ({
+  fetchApi: api.fetchApi,
+  fetchVaccineRules: async () => [],
+}));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
 const eligible = {
@@ -53,7 +56,6 @@ function stubApi({
     if (action === 'previewEpiImportUndo') return { data: preview };
     if (action === 'undoEpiImport') return { data: undo };
     if (action === 'getEpiData') return { data: [activeRecord] };
-    if (action === 'getVaccineRules') return { data: [] };
     if (action === 'saveDashboardSummary')
       return { data: summaryError ? { success: false, error: 'write failed' } : { success: true } };
     return { data: { success: true } };

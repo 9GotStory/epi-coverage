@@ -20,9 +20,9 @@ import type { ReactNode } from 'react';
 import { useUploadManager } from './useUploadManager';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchVaccineRules: vi.fn() }));
 
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../../../shared/lib/api', () => api);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
 /** Synthetic snapshot-time rules with forward identity fields (test-only widening). */
@@ -81,12 +81,12 @@ interface SaveCall {
 
 function stubApi({ rules }: { rules: VaccineRule[] }) {
   const saved: SaveCall[] = [];
+  api.fetchVaccineRules.mockImplementation(async (_fiscalYear: number, ageGroup: string) =>
+    ageGroup === '1yr' ? rules : [],
+  );
   api.fetchApi.mockImplementation(async (action: string, payload?: Record<string, unknown>) => {
     if (action === 'getEpiData') {
       return { data: payload?.targetTable === 'Epi_1_Year' ? [syntheticRecord] : [] };
-    }
-    if (action === 'getVaccineRules') {
-      return { data: payload?.ageGroup === '1yr' ? rules : [] };
     }
     if (action === 'saveDashboardSummary') {
       saved.push(payload as unknown as SaveCall);

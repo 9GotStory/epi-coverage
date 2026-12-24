@@ -27,7 +27,12 @@ import {
 } from '../../../shared/components/ui/dropdown-menu';
 import { useVaccineRules } from '../../../shared/hooks/useVaccineRules';
 import { useAuth } from '../../../shared/contexts/AuthContext';
-import { fetchApi } from '../../../shared/lib/api';
+import {
+  LostResponseError,
+  cloneVaccineRules,
+  fetchApi,
+  seedVaccineRules,
+} from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { toast } from 'sonner';
 import { RuleEditModal } from './RuleEditModal';
@@ -49,7 +54,7 @@ import { Link, useBlocker } from 'react-router';
 import { AlertCircle, CheckCircle2, RotateCw, RotateCcw } from 'lucide-react'; // RotateCcw ใช้ในเมนูเครื่องมือ
 
 // หมายเหตุ: "ค่าเริ่มต้นอายุเป้าหมาย" ไม่ได้ฮาร์ดโค้ดที่นี่อีกต่อไป
-// แหล่งเดียวคือ TARGET_AGE_MONTHS_BY_FIELD ฝั่ง Backend (VaccineRules.js)
+// ปุ่มใช้ TARGET_AGE_MONTHS_BY_FIELD ของ GAS (VaccineRules.js) จนกว่าจะย้าย (Issue #246) ส่วนการ seed ใช้ค่าเดียวกันใน Worker
 // ปุ่ม "อัปเดตอายุเป้าหมาย (Auto)" ดึงค่าผ่าน endpoint suggestRuleTargetAges
 
 interface VaccineRuleManagerProps {
@@ -136,6 +141,12 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
   // Prevent in-app navigation if there are unsaved changes
   const blocker = useBlocker(hasUnsavedChanges);
 
+  const discardDraft = () => {
+    setDraftRules(null);
+    setDeletedRuleIds([]);
+    setHasUnsavedChanges(false);
+  };
+
   const handleYearChange = (v: string) => {
     if (hasUnsavedChanges) {
       if (
@@ -145,9 +156,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       )
         return;
     }
-    setHasUnsavedChanges(false);
-    setDraftRules(null);
-    setDeletedRuleIds([]);
+    discardDraft();
     setFiscalYear(Number(v));
   };
 
@@ -160,28 +169,36 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       )
         return;
     }
-    setHasUnsavedChanges(false);
-    setDraftRules(null);
-    setDeletedRuleIds([]);
+    discardDraft();
     setAgeGroup(v);
   };
 
-  const handleSeedRules = async () => {
+  /** Seeds, restores or clones the Fiscal Year on screen, then shows the rules the server has. */
+  const changeYearRules = async (
+    change: () => Promise<void>,
+    messages: { done: string; failed: string },
+  ) => {
+    setIsProcessing(true);
     try {
-      setIsProcessing(true);
-      const res = await fetchApi('seedVaccineRules', { fiscalYear });
-      if (res.data?.success) {
-        toast.success(`สร้างกฎเริ่มต้นสำหรับปี ${fiscalYear} สำเร็จ`);
-        window.location.reload(); // Simple reload to refresh hook data
-      } else {
-        toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการสร้างกฎ');
-      }
+      await change();
+      toast.success(messages.done);
+      discardDraft();
     } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการสร้างกฎ'));
+      toast.error(errorMessage(err, messages.failed));
+      // The rules may have been replaced, and then the draft is of rules that no longer exist
+      if (err instanceof LostResponseError) discardDraft();
     } finally {
+      // After a failure too: only the server knows what a Lost Response did
+      await queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
       setIsProcessing(false);
     }
   };
+
+  const handleSeedRules = () =>
+    changeYearRules(() => seedVaccineRules(fiscalYear, false), {
+      done: `สร้างกฎเริ่มต้นสำหรับปี ${fiscalYear} สำเร็จ`,
+      failed: 'เกิดข้อผิดพลาดในการสร้างกฎ',
+    });
 
   const handleRestoreDefaults = async () => {
     if (
@@ -190,41 +207,17 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       )
     )
       return;
-    try {
-      setIsProcessing(true);
-      const res = await fetchApi('seedVaccineRules', { fiscalYear, force: true });
-      if (res.data?.success) {
-        toast.success(`คืนค่าเริ่มต้นสำหรับปี ${fiscalYear} สำเร็จ`);
-        setDraftRules(null);
-        setDeletedRuleIds([]);
-        setHasUnsavedChanges(false);
-        queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
-      } else {
-        toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น');
-      }
-    } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น'));
-    } finally {
-      setIsProcessing(false);
-    }
+    await changeYearRules(() => seedVaccineRules(fiscalYear, true), {
+      done: `คืนค่าเริ่มต้นสำหรับปี ${fiscalYear} สำเร็จ`,
+      failed: 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น',
+    });
   };
 
-  const handleCloneRules = async (fromYear: number) => {
-    try {
-      setIsProcessing(true);
-      const res = await fetchApi('cloneVaccineRules', { fromYear, toYear: fiscalYear });
-      if (res.data?.success) {
-        toast.success(`คัดลอกกฎจากปี ${fromYear} สำเร็จ`);
-        queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
-      } else {
-        toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการคัดลอกกฎ');
-      }
-    } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการคัดลอกกฎ'));
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+  const handleCloneRules = (fromYear: number) =>
+    changeYearRules(() => cloneVaccineRules(fromYear, fiscalYear), {
+      done: `คัดลอกกฎจากปี ${fromYear} สำเร็จ`,
+      failed: 'เกิดข้อผิดพลาดในการคัดลอกกฎ',
+    });
 
   const handleSaveModal = (updatedRule: VaccineRule) => {
     const currentRules = draftRules || rules;
@@ -252,7 +245,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
     try {
       setIsProcessing(true);
-      // ขอค่าเริ่มต้นจาก Backend (แหล่งเดียว: TARGET_AGE_MONTHS_BY_FIELD ใน VaccineRules.js)
+      // ขอค่าเริ่มต้นจาก Backend (TARGET_AGE_MONTHS_BY_FIELD ใน VaccineRules.js)
       const res = await fetchApi('suggestRuleTargetAges', { rules: currentRules });
       const suggestions: { rule_id: string; target_age_months: number | null }[] =
         res.data?.suggestions || [];
@@ -291,7 +284,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
     try {
       setIsProcessing(true);
-      // ขอคู่เข็มที่ถูกต้องจาก backend — ตรรกะเดียวกับตอน seed (แหล่งเดียว TARGET_AGE_MONTHS_BY_FIELD)
+      // ขอคู่เข็มที่ถูกต้องจาก backend — ตรรกะเดียวกับที่ Worker ใช้ตอน seed
       const res = await fetchApi('suggestRuleDateChecks', { rules: currentRules });
       const suggestions: {
         rule_id: string;
@@ -341,9 +334,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       });
       if (res.data?.success) {
         toast.success('บันทึกเกณฑ์วัคซีนทั้งหมดลงฐานข้อมูลสำเร็จ!');
-        setHasUnsavedChanges(false);
-        setDraftRules(null);
-        setDeletedRuleIds([]);
+        discardDraft();
         setShowConfirmModal(false);
         setNeedsResync(true);
         queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });

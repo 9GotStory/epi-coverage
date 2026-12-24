@@ -59,6 +59,18 @@ export function seedCoverageGoal({ quarter, percent }: { quarter: number; percen
   ]);
 }
 
+/** Writes one Vaccine Rule, its columns as text: `cf` accepts nothing else and D1 converts them. */
+export function seedVaccineRule(rule: Record<string, string>) {
+  const columns = Object.keys(rule);
+  writeToLocalD1([
+    {
+      sql: `INSERT OR REPLACE INTO vaccine_rules (${columns.join(', ')})
+            VALUES (${columns.map(() => '?').join(', ')})`,
+      params: Object.values(rule),
+    },
+  ]);
+}
+
 /**
  * Writes a Facility and what the Worker holds after a new Google account signed in, and returns the id
  * for the cookie: a test cannot sign in with Google (Issue #240).

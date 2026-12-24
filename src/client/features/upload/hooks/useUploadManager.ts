@@ -5,12 +5,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { parseHdcFile } from '../utils/parseHdcFile';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
-import { fetchApi, ServerAnswerError, LOST_RESPONSE_MESSAGE } from '../../../shared/lib/api';
+import {
+  fetchApi,
+  fetchVaccineRules,
+  ServerAnswerError,
+  LOST_RESPONSE_MESSAGE,
+} from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { calcGroupSummary } from '../../../shared/utils/dashboardLogic';
 
 import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/vaccine/ruleEngine';
-import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import { getAgeGroupFromTable, getAgeFromTable } from '../utils/uploadHelpers';
 import { getBirthDateRangeForQuarter } from '../../../shared/utils/dateUtils';
 import type { EpiRecord } from '../../../shared/types';
@@ -61,9 +65,7 @@ async function writeTableSummaries(
 
   // ดึง Rules จาก Database สำหรับปีงบประมาณและกลุ่มอายุนี้
   const ageGroup = getAgeGroupFromTable(targetTable);
-  const rulesRes = await fetchApi('getVaccineRules', { fiscalYear, ageGroup });
-  const rules: VaccineRule[] = rulesRes.data;
-  if (!Array.isArray(rules)) throw new Error('รูปแบบข้อมูล vaccine rules ไม่ถูกต้อง (ต้องเป็น array)');
+  const rules = await fetchVaccineRules(Number(fiscalYear), ageGroup);
 
   // View 1 ใช้ rules จากฐานข้อมูล (view_type=1) ร่วมกับหน้ารายบุคคล; View 2 ใช้ view_type=2
   const dbRules = markSourceAware(rules);
