@@ -1,4 +1,4 @@
-import { type EpiAge, hdcSourceFields } from './vaccine/hdcSourceFields';
+import { AGE_OF, hdcSourceFields } from './vaccine/hdcSourceFields';
 import type { EpiRecord } from './vaccine/types';
 import type { RuleAgeGroup } from './vaccineRules';
 import { z } from './zod';
@@ -30,8 +30,6 @@ export const epiRecordsAnswerSchema = z.object({
 });
 
 export type EpiRecordsAnswer = z.infer<typeof epiRecordsAnswerSchema>;
-
-const AGE_OF: Record<RuleAgeGroup, EpiAge> = { '1yr': 1, '2yr': 2, '3yr': 3, '5yr': 5 };
 
 /** The record as the rule engine and the views read it: one flat object with every column of its Age Group. */
 export function toEpiRecord(

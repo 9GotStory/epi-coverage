@@ -91,6 +91,7 @@ describe('who sees which records', () => {
     const response = await tab.get('/api/epi-records/2570/1yr');
     expect(response.status).toBe(403);
     expect(await codeOf(response)).toBe('NO_FACILITY');
+    expect((await tab.get('/api/facilities')).status).toBe(200);
   });
 
   it('a visitor who is not signed in is refused', async () => {

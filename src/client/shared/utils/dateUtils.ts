@@ -1,9 +1,9 @@
+import { thaiCalendarDay, thaiFiscalYear } from '@shared/vaccine/calendarDay';
 import { isValid, intervalToDuration } from 'date-fns';
 
+/** By the calendar day in Thailand, as the Worker reckons it, whatever the time zone of the browser. */
 export function getCurrentFiscalYear(): number {
-  const date = new Date();
-  // Thai fiscal year starts in October (month 9 in 0-indexed Date)
-  return date.getFullYear() + 543 + (date.getMonth() >= 9 ? 1 : 0);
+  return thaiFiscalYear(thaiCalendarDay(new Date()));
 }
 
 export function formatAgeStr(

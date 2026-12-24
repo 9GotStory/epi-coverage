@@ -1,4 +1,8 @@
+import type { RuleAgeGroup } from '../vaccineRules';
+
 export type EpiAge = 1 | 2 | 3 | 5;
+
+export const AGE_OF: Record<RuleAgeGroup, EpiAge> = { '1yr': 1, '2yr': 2, '3yr': 3, '5yr': 5 };
 
 /** Every dose that HDC exports, with the youngest Age Group that has it. */
 const DOSES: [dose: string, fromAge: number][] = [

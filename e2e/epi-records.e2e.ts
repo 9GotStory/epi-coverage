@@ -45,6 +45,8 @@ for (const [ageGroup, unknownInView1] of [
       'ผลการประเมิน',
       'วัคซีนตามกลุ่มอายุ',
     ]);
+    await page.getByText('รายการและขอบเขตการประเมิน').click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'HDC:' }).first()).toBeVisible();
     const complete = childNamed('เด็กจำลอง1 ครบ');
     await expect(complete).toContainText('06422 รพ.สต. จำลอง');
     await expect(complete).toContainText('0000000000001');

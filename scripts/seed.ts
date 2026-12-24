@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import type { RuleAgeGroup } from '../src/shared/vaccineRules';
 import { thaiCalendarDay, thaiFiscalYear } from '../src/shared/vaccine/calendarDay.ts';
-import { developerDatabase, Refusal, runCommand, writeTo } from './developerDatabase.ts';
+import { developerDatabase, Refusal, runCommand, explainingFailure } from './developerDatabase.ts';
 import { seedRecords } from './syntheticRecords.ts';
 import { writeToD1 } from './syntheticSession.ts';
 
@@ -39,7 +39,7 @@ function seed() {
   const { fiscalYear, staging } = readArguments();
   const target = developerDatabase(staging);
   const years = [fiscalYear - 1, fiscalYear];
-  writeTo(target, () => {
+  explainingFailure(target, () => {
     // One transaction each: all of them together would be too long for one command line
     for (const year of years)
       for (const ageGroup of AGE_GROUPS) writeToD1(target, seedRecords(ageGroup, year));

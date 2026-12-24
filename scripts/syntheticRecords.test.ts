@@ -32,7 +32,7 @@ function judged(ageGroup: RuleAgeGroup) {
 }
 
 describe.each(AGE_GROUPS)('the synthetic children of %s', (ageGroup) => {
-  it('show every result of View 2, and an HDC Result Mismatch', () => {
+  it('show every result of View 2 when the Fiscal Year begins, and an HDC Result Mismatch', () => {
     const shown = Object.entries(judged(ageGroup)).map(([name, { view2 }]) => [
       name,
       view2.status,
@@ -47,7 +47,7 @@ describe.each(AGE_GROUPS)('the synthetic children of %s', (ageGroup) => {
       ['เลขปิดบัง', 'PASS', false],
       ['ไม่มีพีไอดี', 'PASS', false],
       // The youngest child of 5yr is 48 months old, and no default rule is due later
-      ...(ageGroup === '5yr' ? [] : [['ยังไม่ถึงเกณฑ์', 'PENDING', false]]),
+      ...(ageGroup === '5yr' ? [] : [['เกิดปลายปี', 'PENDING', false]]),
       ['ปิดใช้งาน', 'PASS', false],
     ]);
   });

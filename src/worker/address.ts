@@ -5,10 +5,10 @@ import type { AppEnv } from './env';
 export const yearOf = (c: Context<AppEnv>) =>
   fiscalYearSchema.safeParse(Number(c.req.param('fiscalYear')));
 
+export type Scope = { fiscal_year: number; age_group: RuleAgeGroup };
+
 /** The Fiscal Year and Age Group in the address, or `null` when one of them does not exist. */
-export function addressOf(
-  c: Context<AppEnv>,
-): { fiscal_year: number; age_group: RuleAgeGroup } | null {
+export function addressOf(c: Context<AppEnv>): Scope | null {
   const fiscalYear = yearOf(c);
   const ageGroup = ruleAgeGroupSchema.safeParse(c.req.param('ageGroup'));
   if (!fiscalYear.success || !ageGroup.success) return null;

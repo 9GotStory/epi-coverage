@@ -4,8 +4,7 @@ import { utils, write } from 'xlsx';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { parseHdcFile } from './parseHdcFile';
-import { hdcSourceFields } from '@shared/vaccine/hdcSourceFields';
-import type { EpiAge } from '../../../shared/types/hdc';
+import { type EpiAge, hdcSourceFields } from '@shared/vaccine/hdcSourceFields';
 
 const base = {
   hoscode: '00588',

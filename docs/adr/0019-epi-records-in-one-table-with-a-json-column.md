@@ -18,7 +18,7 @@ The columns that HDC exports also change: `docs/hdc-column-upgrade.md` describes
 2. **What the database itself works with is a column:** the Record Identity (`CONTEXT.md` §3), Age Group, Fiscal Year, Active Record state and the Batch references. A unique index holds the Record Identity, so the same person cannot be stored twice in a scope.
 3. **Every other source field is in one JSON object, `fields`.** Every value is text. A key that is present, even with `''`, means that a source file had the column; an absent key means that none did. This takes the place of `source_columns`.
 4. **Vaccine Rules are not evaluated in SQL.** The shared rule engine reads the record as one flat object, which `toEpiRecord` in `src/shared/epiRecords.ts` builds.
-5. **The As-of Date belongs to an Age Group and Fiscal Year.** `cleanup_epi_data` events carry both in columns of `audit_logs`. On Sheets it was the time of the latest Import of any table, so importing one Age Group made the other three look newly updated.
+5. **The As-of Date belongs to an Age Group and Fiscal Year.** `cleanup_epi_data` events carry both in columns of `audit_logs`. On Sheets it was the time of the latest Import of any table (ADR-0012), so importing one Age Group made the other three look newly updated. The rest of ADR-0012 stands: one event per finalized Batch, with the time of its Finalize.
 
 ## Rationale
 
@@ -45,4 +45,4 @@ The columns that HDC exports also change: `docs/hdc-column-upgrade.md` describes
 - Issues #229, #245
 - `../../migrations/0006_create_epi_records.sql`, `../../src/worker/epiRecords.ts`, `../../src/shared/epiRecords.ts`
 - `../schema.md` §2, `../../CONTEXT.md` §2, §3, §31
-- ADR-0002, ADR-0006, ADR-0016
+- ADR-0002, ADR-0006, ADR-0012, ADR-0016

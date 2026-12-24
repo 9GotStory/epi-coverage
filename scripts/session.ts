@@ -5,7 +5,7 @@ import {
   onCloudflare,
   Refusal,
   runCommand,
-  writeTo,
+  explainingFailure,
 } from './developerDatabase.ts';
 import { type D1Target, runSql, writeSession } from './syntheticSession.ts';
 
@@ -66,7 +66,7 @@ function signIn() {
   };
   const target = developerDatabase(staging);
   if (staging) refuseWithoutUsers(target);
-  const { id, expiresAt } = writeTo(target, () => writeSession(target, user));
+  const { id, expiresAt } = explainingFailure(target, () => writeSession(target, user));
 
   console.log(`Signed in to ${staging ? 'staging' : 'the local database'} as ${user.email}
 until ${expiresAt.toLocaleTimeString()}. The cookie is shown only now:

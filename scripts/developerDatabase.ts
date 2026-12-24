@@ -30,7 +30,8 @@ export function developerDatabase(staging: boolean): D1Target {
   return { remoteId: database.uuid };
 }
 
-export function writeTo<Answer>(target: D1Target, write: () => Answer): Answer {
+/** Runs `write`, and turns its failure into something the developer can act on. */
+export function explainingFailure<Answer>(target: D1Target, write: () => Answer): Answer {
   if ('remoteId' in target) return onCloudflare(write);
   try {
     return write();

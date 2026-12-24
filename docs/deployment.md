@@ -105,7 +105,7 @@ pnpm seed              # local database
 pnpm seed --staging    # staging database
 ```
 
-It writes 8 or 9 children for each Age Group, for the current Fiscal Year and the one before it, together with the As-of Date and, if they do not exist, the Facilities `06422` and `00002`. For another pair of years add `--fiscal-year`, which names the later one. The family name of a child says what the child stands for, such as `ขาดเข็ม` (a missing dose) or `ผลขัดกัน` (an HDC Result Mismatch). Running the command again replaces its own children and changes no other record.
+It writes 8 or 9 children for each Age Group, for the current Fiscal Year and the one before it, together with the As-of Date and, if they do not exist, the Facilities `06422` and `00002`. For another pair of years add `--fiscal-year`, which names the later one. The family name of a child says what the child stands for, such as `ขาดเข็ม` (a missing dose) or `ผลขัดกัน` (an HDC Result Mismatch). `เกิดปลายปี` was born at the end of the birth range: not due for the later doses when the Fiscal Year begins, and missing them as they fall due. Running the command again replaces its own children and changes no other record.
 
 The pages also need Vaccine Rules: as an `admin`, choose the year under **จัดการเกณฑ์วัคซีน** on `/admin` and create the default rules.
 

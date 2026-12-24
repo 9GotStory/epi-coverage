@@ -1,5 +1,5 @@
 import type { StoredEpiRecord } from '../src/shared/epiRecords';
-import { type EpiAge, hdcSourceFields } from '../src/shared/vaccine/hdcSourceFields.ts';
+import { AGE_OF, hdcSourceFields } from '../src/shared/vaccine/hdcSourceFields.ts';
 import type { RuleAgeGroup } from '../src/shared/vaccineRules';
 import { TARGET_AGE_OF_FIELD } from '../src/worker/defaultVaccineRules.ts';
 import type { Statement } from './syntheticSession.ts';
@@ -36,7 +36,7 @@ const addMonths = (day: string, months: number) => {
 
 /** The children of one Fiscal Year and Age Group: one per result that a screen can show. */
 export function syntheticChildren(ageGroup: RuleAgeGroup, fiscalYear: number): SyntheticChild[] {
-  const age = Number(ageGroup[0]) as EpiAge;
+  const age = AGE_OF[ageGroup];
   const firstDay = `${fiscalYear - 544}-10-01`;
   const firstBirthYear = fiscalYear - 544 - age;
 
@@ -96,10 +96,11 @@ export function syntheticChildren(ageGroup: RuleAgeGroup, fiscalYear: number): S
     child(5, 'ไม่มีคอลัมน์', first, inDecember, { fields: { result: '' } }),
     child(6, 'เลขปิดบัง', second, inOctober, { cid: '000000*******' }),
     child(7, 'ไม่มีพีไอดี', second, inDecember, { pid: '' }),
-    // Every default rule is due by 48 months, the age of the youngest child of 5yr
+    // Pending when the Fiscal Year begins; later the doses that become due are missing. In 5yr nobody is
+    // pending: every default rule is due by 48 months, the age of the youngest child.
     ...(ageGroup === '5yr'
       ? []
-      : [child(8, 'ยังไม่ถึงเกณฑ์', second, inSeptember, { fields: { result: '' } })]),
+      : [child(8, 'เกิดปลายปี', second, inSeptember, { fields: { result: '' } })]),
     child(9, 'ปิดใช้งาน', second, inOctober, { is_active: false }),
   ];
   // Child 5 comes from a file without the Hib columns
