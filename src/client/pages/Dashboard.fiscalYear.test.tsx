@@ -13,9 +13,13 @@ import { AuthContext } from '../shared/contexts/AuthContext';
 import { Dashboard } from './Dashboard';
 import { getCurrentFiscalYear } from '../shared/utils/dateUtils';
 import type { DashboardSummaryRow } from '../shared/types/dashboardSummary';
+import { goal } from '../shared/testing/coverageGoal';
 
 vi.mock('../shared/lib/api', () => ({
   fetchApi: vi.fn(async () => {
+    throw new Error('Unexpected network call in Dashboard contract test');
+  }),
+  fetchCoverageGoals: vi.fn(async () => {
     throw new Error('Unexpected network call in Dashboard contract test');
   }),
 }));
@@ -95,11 +99,14 @@ function renderDashboard(
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['dashboardSummaryYears'], tables);
-  client.setQueryData(['targetConfig'], {
-    [`target_view2_q4_${currentYear}`]: 93,
-    [`target_view2_q4_${previousYear}`]: 91,
-    [`target_view2_q4_${earlierYear}`]: 81,
-  });
+  client.setQueryData(
+    ['coverageGoals'],
+    [
+      goal({ fiscal_year: currentYear, view: 2, percent: 93 }),
+      goal({ fiscal_year: previousYear, view: 2, percent: 91 }),
+      goal({ fiscal_year: earlierYear, view: 2, percent: 81 }),
+    ],
+  );
   // A resolved API read with no summary returns [] (not a query still loading).
   client.setQueryData(['dashboardSummaries', currentYear, 'all'], []);
   for (const [key, rows] of Object.entries(summaries)) {

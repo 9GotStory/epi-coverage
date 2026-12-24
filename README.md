@@ -66,7 +66,7 @@ Google Apps Script
 - **Authentication:** Google OAuth ผ่าน Cloudflare Worker, Session อยู่ใน cookie ([ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md))
 - **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ รายการสถานบริการ และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
 
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 
@@ -196,12 +196,7 @@ pnpm db:migrate:local
 pnpm dev
 ```
 
-A new database has no Facilities, so nobody can register into it. Sign in as the first `superadmin` before anyone registers, then add a synthetic Facility:
-
-```bash
-pnpm exec cf d1 raw 00000000-0000-4000-8000-000000000000 --local \
-  --sql "INSERT INTO facilities (hoscode, hosname) VALUES ('06422', 'Synthetic Facility')"
-```
+A new database has no Facilities, so nobody can register into it. Sign in as the first `superadmin` before anyone registers, then add a synthetic Facility under **สถานบริการ** on `/admin`.
 
 `/api/health` reports the environment, the deployed commit and whether D1 answers. Build and preview the production output locally with:
 

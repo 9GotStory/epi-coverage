@@ -13,14 +13,17 @@ import {
   changeUser,
   fetchApi,
   fetchAuditLog,
+  fetchCoverageGoals,
   fetchFacilities,
   fetchRegistration,
   fetchSession,
   fetchUsers,
   LostResponseError,
   register,
+  saveFacility,
   ServerAnswerError,
   signOut,
+  switchFacility,
 } from './api';
 
 vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
@@ -146,6 +149,37 @@ describe('Issue #239 — the Worker API', () => {
     ];
     answerWith(Response.json({ events }));
     await expect(fetchAuditLog()).resolves.toEqual(events);
+  });
+
+  it('saves a Facility under its code and switches it off', async () => {
+    const fetchStub = answerWith(new Response(null, { status: 204 }));
+    await saveFacility('00588', 'สสอ. จำลอง');
+    expect(fetchStub).toHaveBeenLastCalledWith('/api/facilities/00588', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"hosname":"สสอ. จำลอง"}',
+    });
+    await switchFacility('00588', false);
+    expect(fetchStub).toHaveBeenLastCalledWith('/api/facilities/00588', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"is_active":false}',
+    });
+  });
+
+  it('reads the Coverage Goals', async () => {
+    const goals = [
+      { fiscal_year: 2569, quarter: 4, view: 2, vaccine_group: null, percent: 92.5 },
+      { fiscal_year: null, quarter: 4, view: null, vaccine_group: 'mmr', percent: 0 },
+    ];
+    answerWith(Response.json({ goals }));
+    await expect(fetchCoverageGoals()).resolves.toEqual(goals);
+  });
+
+  it('Issue #80: a Coverage Goal that is no number is not the answer of the Worker', async () => {
+    const goal = { fiscal_year: null, quarter: 4, view: null, vaccine_group: null };
+    answerWith(Response.json({ goals: [{ ...goal, percent: 'ร้อยละ 95' }] }));
+    expect(await failureOf(fetchCoverageGoals())).toBeInstanceOf(LostResponseError);
   });
 
   it('a 401 is a Session End, and an answer from the server', async () => {

@@ -42,6 +42,9 @@ vi.mock('../shared/lib/api', () => ({
   fetchApi: vi.fn(async () => {
     throw new Error('network is disabled in YearComparison contract tests');
   }),
+  fetchCoverageGoals: vi.fn(async () => {
+    throw new Error('network is disabled in YearComparison contract tests');
+  }),
 }));
 
 const currentYear = getCurrentFiscalYear();

@@ -39,8 +39,9 @@ import { MemoryRouter } from 'react-router';
 import { YearComparisonDetail as YearComparison } from './YearComparison';
 import { formatDateTimeStr } from '../shared/utils/dateUtils';
 import type { DashboardSummaryRow, FacilityBreakdownEntry } from '../shared/types/dashboardSummary';
+import { goal } from '../shared/testing/coverageGoal';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
 
 // Radix Select in jsdom needs pointer-capture stubs and a PointerEvent constructor
 // (same observed gaps as the #24 interaction harness; driven via its keyboard path).
@@ -50,7 +51,7 @@ HTMLElement.prototype.releasePointerCapture ??= () => undefined;
 HTMLElement.prototype.scrollIntoView ??= () => undefined;
 window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
 
-vi.mock('../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../shared/lib/api', () => api);
 
 vi.mock('recharts', () => {
   const stub = () => null;
@@ -183,6 +184,7 @@ const YEARS_TABLES: Record<string, number[]> = {
 };
 
 function stubApi() {
+  api.fetchCoverageGoals.mockResolvedValue([goal({ fiscal_year: 2569, view: 2, percent: 90 })]);
   api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
     if (action === 'getDashboardSummaryYears')
       return { data: { success: true, tables: YEARS_TABLES } };
@@ -196,7 +198,6 @@ function stubApi() {
       });
       return { data: { success: true, summaries } };
     }
-    if (action === 'getTargetConfig') return { data: { target_view2_q4_2569: 90 } };
     return { data: {} };
   });
 }

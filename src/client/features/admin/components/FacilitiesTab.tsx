@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { fetchApi } from '../../../shared/lib/api';
+import { facilityCodeSchema, type Facility } from '@shared/facilities';
+import { fetchFacilities, saveFacility, switchFacility } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
-import { useAuth } from '../../../shared/contexts/AuthContext';
 import { DataTable } from './data-table';
 import { facilityColumns } from './columns-facilities';
 import { Button } from '../../../shared/components/ui/button';
@@ -20,14 +20,7 @@ import {
 import { Building2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
-interface Facility {
-  hoscode: string;
-  hosname: string;
-  is_active: boolean;
-}
-
 export function FacilitiesTab() {
-  const { user } = useAuth();
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,11 +32,12 @@ export function FacilitiesTab() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loadFacilities = () =>
-    fetchApi('getFacilities', {})
-      .then((res) => {
-        if (res.data) setFacilities(res.data);
+    fetchFacilities()
+      .then(setFacilities)
+      .catch((err) => {
+        setFacilities([]); // rows that may be out of date must not be acted on
+        setError(errorMessage(err, 'Failed to load facilities'));
       })
-      .catch((err) => setError(errorMessage(err, 'Failed to load facilities')))
       .finally(() => setIsLoading(false));
 
   useEffect(() => {
@@ -58,50 +52,40 @@ export function FacilitiesTab() {
 
   const handleToggleActive = async (hoscode: string, currentActive: boolean) => {
     try {
-      const res = await fetchApi('upsertFacility', {
-        hoscode,
-        isActive: !currentActive,
-        adminEmail: user?.email,
-      });
-      if (res.data?.success) {
-        toast.success(`อัปเดตสถานะสถานบริการ ${hoscode} สำเร็จ`);
-        reloadFacilities();
-      } else {
-        toast.error(res.data?.error || 'ไม่สามารถอัปเดตสถานบริการได้');
-      }
+      await switchFacility(hoscode, !currentActive);
+      toast.success(`อัปเดตสถานะสถานบริการ ${hoscode} สำเร็จ`);
     } catch (err) {
       toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการอัปเดตสถานบริการ'));
     }
+    // After a failure too: only the list says whether a Lost Response changed the Facility
+    reloadFacilities();
   };
 
   const handleAddFacility = async () => {
-    if (!newHoscode.trim() || !newHosname.trim()) {
+    const hoscode = newHoscode.trim();
+    const hosname = newHosname.trim();
+    if (!hoscode || !hosname) {
       toast.warning('โปรดกรอกข้อมูลให้ครบทั้ง 2 ช่อง');
+      return;
+    }
+    if (!facilityCodeSchema.safeParse(hoscode).success) {
+      toast.warning('รหัสสถานบริการต้องเป็นตัวเลข 5 หลัก รวมเลข 0 นำหน้า');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await fetchApi('upsertFacility', {
-        hoscode: newHoscode,
-        hosname: newHosname,
-        isActive: true,
-        adminEmail: user?.email,
-      });
-      if (res.data?.success) {
-        toast.success(`เพิ่มสถานบริการใหม่เรียบร้อยแล้ว`);
-        setIsOpen(false);
-        setNewHoscode('');
-        setNewHosname('');
-        reloadFacilities();
-      } else {
-        toast.error(res.data?.error || 'ไม่สามารถเพิ่มสถานบริการได้');
-      }
+      await saveFacility(hoscode, hosname);
+      toast.success(`เพิ่มสถานบริการใหม่เรียบร้อยแล้ว`);
+      setIsOpen(false);
+      setNewHoscode('');
+      setNewHosname('');
     } catch (err) {
       toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการเพิ่มสถานบริการ'));
     } finally {
       setIsSubmitting(false);
     }
+    reloadFacilities();
   };
 
   return (

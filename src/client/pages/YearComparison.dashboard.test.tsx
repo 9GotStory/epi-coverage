@@ -11,8 +11,9 @@ import { MemoryRouter } from 'react-router';
 import type { ReactNode } from 'react';
 import { YearComparison } from './YearComparison';
 import type { DashboardSummaryRow, EpiTargetTable } from '../shared/types/dashboardSummary';
+import { goal } from '../shared/testing/coverageGoal';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
 const charts = vi.hoisted(() => ({
   rendered: [] as Array<
     Array<{ fiscalYear: string; coverage: number | null; target: number | null }>
@@ -25,7 +26,7 @@ HTMLElement.prototype.releasePointerCapture ??= () => undefined;
 HTMLElement.prototype.scrollIntoView ??= () => undefined;
 window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
 
-vi.mock('../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../shared/lib/api', () => api);
 vi.mock('recharts', () => {
   const stub = () => null;
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
@@ -115,6 +116,11 @@ function mount({
   summaries?: DashboardSummaryRow[];
   failure?: 'years' | 'summaries' | null;
 } = {}) {
+  api.fetchCoverageGoals.mockResolvedValue([
+    goal({ fiscal_year: 2568, view: 1, percent: 89 }),
+    goal({ fiscal_year: 2569, view: 1, percent: 91 }),
+    goal({ fiscal_year: 2569, view: 2, percent: 90 }),
+  ]);
   api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
     if (action === 'getDashboardSummaryYears') {
       if (failure === 'years') throw new Error('Year API unavailable');
@@ -127,11 +133,6 @@ function mount({
           success: true,
           summaries: summaries.filter((r) => (payload?.fiscalYears ?? []).includes(r.fiscalYear)),
         },
-      };
-    }
-    if (action === 'getTargetConfig') {
-      return {
-        data: { target_view1_q4_2568: 89, target_view1_q4_2569: 91, target_view2_q4_2569: 90 },
       };
     }
     return { data: {} };

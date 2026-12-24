@@ -65,8 +65,6 @@ export const dashboardYearsFixture = {
   tables: { Epi_1_Year: [2569], Epi_2_Year: [2569] },
 };
 
-export const targetConfigFixture = { target_q4: 90 };
-
 /** กฎวัคซีนจำลองขั้นต่ำสำหรับหน้า EPI (รูปแบบเดียวกับ getVaccineRules หลัง projection) */
 export const vaccineRulesFixture = [
   {

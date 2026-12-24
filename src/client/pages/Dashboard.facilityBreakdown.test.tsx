@@ -97,7 +97,7 @@ const signedInShape = { ...district, ...facilityBreakdown } as DashboardSummaryD
 function renderDashboard(signedIn: boolean, summaryData: DashboardSummaryData) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['dashboardSummaryYears'], { Epi_1_Year: [currentYear] });
-  client.setQueryData(['targetConfig'], {});
+  client.setQueryData(['coverageGoals'], []);
   client.setQueryData(['dashboardSummaries', currentYear, 'all'], [row('all', summaryData)]);
   client.setQueryData(['dashboardSummaries', currentYear, 1], [row('1', summaryData)]);
   const auth = {
@@ -208,7 +208,7 @@ describe('Issue #200 — Sign-out on an open dashboard', () => {
     });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(['dashboardSummaryYears'], { Epi_1_Year: [currentYear] });
-    client.setQueryData(['targetConfig'], {});
+    client.setQueryData(['coverageGoals'], []);
     client.setQueryData(['dashboardSummaries', currentYear, 'all'], [row('all', signedInShape)]);
     render(
       <QueryClientProvider client={client}>

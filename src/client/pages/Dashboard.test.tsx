@@ -31,6 +31,9 @@ vi.mock('../shared/lib/api', () => ({
   fetchApi: vi.fn(async () => {
     throw new Error('network is disabled in Dashboard contract tests');
   }),
+  fetchCoverageGoals: vi.fn(async () => {
+    throw new Error('network is disabled in Dashboard contract tests');
+  }),
 }));
 
 const currentYear = getCurrentFiscalYear();
@@ -54,7 +57,7 @@ const renderDashboardWith = (summaryData: DashboardSummaryData): string => {
   };
   client.setQueryData(['dashboardSummaryYears'], { Epi_1_Year: [currentYear] });
   client.setQueryData(['dashboardSummaries', currentYear, 'all'], [row]);
-  client.setQueryData(['targetConfig'], {});
+  client.setQueryData(['coverageGoals'], []);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={signedOut}>

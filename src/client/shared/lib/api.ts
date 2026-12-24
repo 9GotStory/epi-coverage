@@ -1,7 +1,13 @@
 import { apiErrorSchema } from '@shared/apiError';
 import { auditLogAnswerSchema, type AuditEvent } from '@shared/auditLog';
 import { sessionAnswerSchema, type SessionUser } from '@shared/auth';
-import { facilitiesAnswerSchema, type Facility } from '@shared/facilities';
+import { coverageGoalsAnswerSchema, type CoverageGoal } from '@shared/coverageGoals';
+import {
+  facilitiesAnswerSchema,
+  type Facility,
+  type FacilityEntry,
+  type FacilitySwitch,
+} from '@shared/facilities';
 import {
   registrationAnswerSchema,
   type RegistrationAnswer,
@@ -48,7 +54,7 @@ async function sendRequest(url: string, init: RequestInit) {
 
 /** Sends one request to the Worker and returns its JSON body, or `undefined` for a 204. */
 async function callWorker(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: object,
 ): Promise<unknown> {
@@ -120,6 +126,23 @@ export async function fetchAuditLog(): Promise<AuditEvent[]> {
 /** Every Facility, in use or not. */
 export async function fetchFacilities(): Promise<Facility[]> {
   return (await readWorker('/api/facilities', facilitiesAnswerSchema)).facilities;
+}
+
+/** Adds the Facility, or renames it and puts it in use when its code exists. */
+export async function saveFacility(hoscode: string, hosname: string): Promise<void> {
+  const entry: FacilityEntry = { hosname };
+  await callWorker('PUT', `/api/facilities/${encodeURIComponent(hoscode)}`, entry);
+}
+
+/** Puts a Facility in use or out of use. */
+export async function switchFacility(hoscode: string, isActive: boolean): Promise<void> {
+  const change: FacilitySwitch = { is_active: isActive };
+  await callWorker('PATCH', `/api/facilities/${encodeURIComponent(hoscode)}`, change);
+}
+
+/** Every Coverage Goal; also for a visitor who is not signed in. */
+export async function fetchCoverageGoals(): Promise<CoverageGoal[]> {
+  return (await readWorker('/api/coverage-goals', coverageGoalsAnswerSchema)).goals;
 }
 
 const GAS_URL = import.meta.env.VITE_GAS_API_URL;

@@ -24,7 +24,7 @@ import { MemoryRouter } from 'react-router';
 import { YearComparisonDetail as YearComparison } from './YearComparison';
 import type { DashboardSummaryRow } from '../shared/types/dashboardSummary';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
 
 // Observed harness gaps (each proven by an error during bring-up, not speculative):
 // Radix Select in jsdom needs pointer-capture stubs ("target.hasPointerCapture is not
@@ -37,7 +37,7 @@ HTMLElement.prototype.releasePointerCapture ??= () => undefined;
 HTMLElement.prototype.scrollIntoView ??= () => undefined;
 window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
 
-vi.mock('../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../shared/lib/api', () => api);
 
 vi.mock('recharts', () => {
   const stub = () => null;
@@ -92,6 +92,7 @@ const makeRow = (fiscalYear: number): DashboardSummaryRow => ({
 
 /** Wire the API mock: usable years per table + synthetic summaries for requested USABLE FYs only. */
 function stubApi(tables: Record<string, number[]>) {
+  api.fetchCoverageGoals.mockResolvedValue([]);
   api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
     if (action === 'getDashboardSummaryYears') return { data: { success: true, tables } };
     if (action === 'getDashboardSummariesMultiYear') {
@@ -110,7 +111,6 @@ function stubApi(tables: Record<string, number[]>) {
         },
       };
     }
-    if (action === 'getTargetConfig') return { data: {} };
     // Benign total fallback: the vitest runner itself probes the mock with no arguments
     // (observed via call logging — runner internals, not application code).
     return { data: {} };
