@@ -7,6 +7,12 @@ import type { AppEnv } from './env';
 /** Longer than any real browser sends; a client chooses this text freely. */
 const MAX_USER_AGENT = 512;
 
+/** Who did it. */
+export type Actor = { id: string; email: string };
+
+/** The system itself, on its schedule. */
+export const SYSTEM: Actor = { id: 'SYSTEM', email: 'Cron' };
+
 /** Something that must hold inside the transaction for a statement of it to write. */
 export type Condition = { sql: string; params: string[] };
 
@@ -17,7 +23,7 @@ export type Condition = { sql: string; params: string[] };
  */
 export function auditEvent(
   c: Context<AppEnv>,
-  actor: { id: string; email: string },
+  actor: Actor,
   action: string,
   details: string,
   at = new Date(),
@@ -45,11 +51,12 @@ export function auditEvent(
 }
 
 /**
- * The statement that writes an event of the system itself, which no request caused. An event that is already
- * there under this id stays as it is.
+ * The statement that writes an event of work done outside a request, so without an IP address and User-Agent.
+ * An event that is already there under this id stays as it is.
  */
-export const systemEvent = (
+export const backgroundEvent = (
   db: D1Database,
+  actor: Actor,
   logId: string,
   action: string,
   details: string,
@@ -58,9 +65,9 @@ export const systemEvent = (
   db
     .prepare(
       `INSERT INTO audit_logs (log_id, user_id, email, action, details, timestamp)
-       VALUES (?, 'SYSTEM', 'Cron', ?, ?, ?) ON CONFLICT (log_id) DO NOTHING`,
+       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (log_id) DO NOTHING`,
     )
-    .bind(logId, action, details, at.toISOString());
+    .bind(logId, actor.id, actor.email, action, details, at.toISOString());
 
 export const auditLog = new Hono<AppEnv>();
 

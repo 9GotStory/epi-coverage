@@ -28,7 +28,13 @@ import {
   type ImportUndoPreview,
   type TypedConfirmations,
 } from '@shared/imports';
-import { openDataAnswerSchema, type OpenDataTable } from '@shared/openData';
+import {
+  openDataAnswerSchema,
+  openDataSyncAnswerSchema,
+  openDataSyncStartedSchema,
+  type OpenDataSyncAnswer,
+  type OpenDataTable,
+} from '@shared/openData';
 import {
   registrationAnswerSchema,
   type RegistrationAnswer,
@@ -363,4 +369,14 @@ export async function fetchOpenData(
   table: OpenDataTable,
 ): Promise<Record<string, unknown>[]> {
   return (await readWorker(`/api/opendata/${fiscalYear}/${table}`, openDataAnswerSchema)).records;
+}
+
+/** Whether an OpenData sync is running and how the latest one went, for a superadmin. */
+export async function fetchOpenDataSync(): Promise<OpenDataSyncAnswer> {
+  return readWorker('/api/opendata/sync', openDataSyncAnswerSchema);
+}
+
+/** Has the Worker sync OpenData with MOPH now. It goes on after the answer; `fetchOpenDataSync` tells how it went. */
+export async function startOpenDataSync(): Promise<void> {
+  checkAnswer(openDataSyncStartedSchema, await callWorker('POST', '/api/opendata/sync'));
 }

@@ -78,6 +78,41 @@ export function seedOpenData(
   ]);
 }
 
+/**
+ * Writes what D1 holds while an OpenData sync runs, or once it is over. A test never starts one: the Worker would
+ * ask the real MOPH.
+ */
+export function seedOpenDataSync(sync: { running: true } | { finishedAt: string }) {
+  writeToLocalD1(
+    'running' in sync
+      ? [
+          {
+            sql: "INSERT OR REPLACE INTO opendata_sync (id, sync_id, expires_at) VALUES (1, 'e2e', ?)",
+            params: [new Date(Date.now() + 10 * 60 * 1000).toISOString()],
+          },
+        ]
+      : [
+          {
+            sql: `INSERT INTO audit_logs (log_id, user_id, email, action, details, timestamp)
+                  VALUES (?, 'SYSTEM', 'Cron', 'sync_opendata', ?, ?)`,
+            params: [
+              `e2e-sync-${sync.finishedAt}`,
+              JSON.stringify({
+                status: 'partial_success',
+                success: 9,
+                failed: 1,
+                fresh: 90,
+                source: 'trigger',
+                failed_details: [],
+              }),
+              sync.finishedAt,
+            ],
+          },
+          { sql: 'DELETE FROM opendata_sync', params: [] },
+        ],
+  );
+}
+
 /** Writes the synthetic children of an Age Group (scripts/syntheticRecords.ts). */
 export function seedEpiRecords(ageGroup: RuleAgeGroup, fiscalYear: number, importedAt?: string) {
   writeToLocalD1(seedRecords(ageGroup, fiscalYear, importedAt));

@@ -1,4 +1,4 @@
-import { bindings, defineConfig, triggers } from 'cf/config';
+import { bindings, defineConfig, exports, triggers } from 'cf/config';
 
 // A dummy id, so no local build can reach a real database.
 const LOCAL_D1_ID = '00000000-0000-4000-8000-000000000000';
@@ -24,6 +24,8 @@ function worker(
       },
       // The OpenData sync, at 02:00 in Thailand. Cron Triggers count in UTC.
       triggers: [triggers.scheduled({ schedule: '0 19 * * *' })],
+      // Runs the sync that a superadmin starts. Its data is only what that run needs.
+      exports: { ManualOpenDataSync: exports.durableObject({ storage: 'sqlite' }) },
       env: {
         APP_ENV: bindings.text(appEnv),
         COMMIT: bindings.text(commit),

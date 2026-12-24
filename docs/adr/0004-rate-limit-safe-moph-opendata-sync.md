@@ -5,7 +5,7 @@
 - Recorded retrospectively: no
 - Supersedes: none
 - Superseded by: none
-- Carried out by: the Cloudflare Worker (`src/worker/openDataSync.ts`) since Issue #253, and by GAS (`backend/`) on the old platform. The decision is the same on both. What this ADR says about Apps Script applies to GAS only.
+- Carried out by: the Cloudflare Worker (`src/worker/openDataSync.ts`) since Issue #253, and by GAS (`backend/`) on the old platform. The decision is the same on both. A sync that a superadmin starts (Issue #254) follows it too. What this ADR says about Apps Script applies to GAS only.
 
 ## Context
 

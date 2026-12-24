@@ -149,7 +149,7 @@ export function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="audit-logs" className="mt-6">
-            <AuditLogsTab />
+            <AuditLogsTab canSyncOpenData={currentUser?.role === 'superadmin'} />
           </TabsContent>
 
           <TabsContent value="vaccine-rules" className="mt-6">

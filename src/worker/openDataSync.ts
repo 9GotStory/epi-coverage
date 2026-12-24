@@ -1,5 +1,10 @@
-import { type OpenDataTable, openDataTableSchema } from '@shared/openData';
-import { systemEvent } from './auditLog';
+import {
+  type OpenDataSyncOutcome,
+  type OpenDataTable,
+  openDataTableSchema,
+} from '@shared/openData';
+import { DurableObject, exports } from 'cloudflare:workers';
+import { type Actor, backgroundEvent, type Condition, SYSTEM } from './auditLog';
 import { selectableFiscalYears } from './fiscalYears';
 
 /**
@@ -21,7 +26,7 @@ const PACING_MS = 2000;
 const BACKOFF_MS = [5000, 10_000];
 const REQUEST_TIMEOUT_MS = 30_000;
 
-/** Cloudflare ends a scheduled run after 15 minutes, and a run that is cut off records nothing. */
+/** Cloudflare ends a run after 15 minutes, of a schedule or an alarm. One that is cut off records nothing. */
 const MAX_RUN_MS = 15 * 60 * 1000;
 /** From then on no dataset is started. The slowest one takes less than the time that is left. */
 const LAST_START_MS = 12 * 60 * 1000;
@@ -118,21 +123,38 @@ function replaceDataset(
   return statements;
 }
 
-/** Whether no other sync is running; then this one is, until it is over or its time is up. */
-async function takeTurn(db: D1Database, syncId: string, now: number) {
-  const taken = await db
-    .prepare(
-      `INSERT INTO opendata_sync (id, sync_id, expires_at) VALUES (1, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET sync_id = excluded.sync_id, expires_at = excluded.expires_at
-         WHERE expires_at <= ?
-       RETURNING sync_id`,
-    )
-    .bind(syncId, new Date(now + MAX_RUN_MS).toISOString(), new Date(now).toISOString())
-    .first();
-  return taken !== null;
-}
+/** For the object to begin with a sync that was handed to it. If it does not, others need not wait longer. */
+export const HAND_OVER_MS = 60 * 1000;
 
-async function syncAll(db: D1Database, syncId: string, startedAt: number) {
+const isoIn = (ms: number, now: number) => new Date(now + ms).toISOString();
+
+/**
+ * The statement that makes this the sync that is running, until it is over or `lastsMs` have passed. It writes
+ * no row while another one is running, or unless `onlyIf` holds.
+ */
+export const takeTurn = (
+  db: D1Database,
+  syncId: string,
+  now: number,
+  lastsMs: number,
+  onlyIf: Condition = { sql: 'TRUE', params: [] },
+) =>
+  db
+    .prepare(
+      `INSERT INTO opendata_sync (id, sync_id, expires_at) SELECT 1, ?, ? WHERE ${onlyIf.sql}
+       ON CONFLICT (id) DO UPDATE SET sync_id = excluded.sync_id, expires_at = excluded.expires_at
+         WHERE expires_at <= ?`,
+    )
+    .bind(syncId, isoIn(lastsMs, now), ...onlyIf.params, isoIn(0, now));
+
+/** Lets the next sync run. Does nothing when this one is not the one that is running. */
+const endTurn = (db: D1Database, syncId: string) =>
+  db.prepare('DELETE FROM opendata_sync WHERE sync_id = ?').bind(syncId).run();
+
+/** One sync, and who started it. */
+type Sync = { id: string; source: OpenDataSyncOutcome['source']; actor: Actor };
+
+async function syncAll(db: D1Database, sync: Sync, startedAt: number) {
   const fetched: { table: OpenDataTable; fiscalYear: number; records: object[] }[] = [];
   const failed: ({ pair: string } & Failure)[] = [];
   // Newest year first, so that a run out of time has the years that still change
@@ -151,28 +173,24 @@ async function syncAll(db: D1Database, syncId: string, startedAt: number) {
     if (index < pairs.length - 1) await scheduler.wait(PACING_MS);
   }
 
-  const event = (status: string, at: Date) =>
-    systemEvent(
-      db,
-      syncId,
-      'sync_opendata',
-      JSON.stringify({
-        status,
-        success: fetched.length,
-        failed: failed.length,
-        fresh: fetched.reduce((sum, { records }) => sum + records.length, 0),
-        failed_details: failed,
-        source: 'trigger',
-      }),
-      at,
-    );
+  const event = (status: OpenDataSyncOutcome['status'], at: Date) => {
+    const outcome: OpenDataSyncOutcome = {
+      status,
+      success: fetched.length,
+      failed: failed.length,
+      fresh: fetched.reduce((sum, { records }) => sum + records.length, 0),
+      source: sync.source,
+    };
+    const details = JSON.stringify({ ...outcome, failed_details: failed });
+    return backgroundEvent(db, sync.actor, sync.id, 'sync_opendata', details, at);
+  };
   if (failed.length > 0) console.error('OpenData sync: not everything was fetched', failed);
   const status =
     failed.length === 0 ? 'success' : fetched.length === 0 ? 'upstream_failure' : 'partial_success';
   const at = new Date();
   try {
     await db.batch([
-      ...fetched.flatMap((dataset) => replaceDataset(db, dataset, syncId, at)),
+      ...fetched.flatMap((dataset) => replaceDataset(db, dataset, sync.id, at)),
       event(status, at),
     ]);
   } catch (error) {
@@ -182,17 +200,60 @@ async function syncAll(db: D1Database, syncId: string, startedAt: number) {
   }
 }
 
-/** Runs one sync, unless another is running. */
-export async function syncOpenData({ DB: db }: Cloudflare.Env) {
-  const syncId = crypto.randomUUID();
+/** Runs the sync whose turn it is. */
+async function runTurn(db: D1Database, sync: Sync, startedAt: number) {
+  try {
+    await syncAll(db, sync, startedAt);
+  } finally {
+    await endTurn(db, sync.id);
+  }
+}
+
+/** The daily sync. Does nothing while another one is running. */
+export async function syncOnSchedule({ DB: db }: Cloudflare.Env) {
+  const sync: Sync = { id: crypto.randomUUID(), source: 'trigger', actor: SYSTEM };
   const startedAt = Date.now();
-  if (!(await takeTurn(db, syncId, startedAt))) {
+  if ((await takeTurn(db, sync.id, startedAt, MAX_RUN_MS).run()).meta.changes === 0) {
     console.warn('OpenData sync: another one is running');
     return;
   }
-  try {
-    await syncAll(db, syncId, startedAt);
-  } finally {
-    await db.prepare('DELETE FROM opendata_sync WHERE sync_id = ?').bind(syncId).run();
+  await runTurn(db, sync, startedAt);
+}
+
+/**
+ * Runs the sync that a superadmin started. It takes minutes, and Cloudflare stops the work of a request soon
+ * after the browser has gone, so an alarm does it. There is one object, because one sync runs at a time.
+ */
+export class ManualOpenDataSync extends DurableObject {
+  /** `sync` has its turn already, for `HAND_OVER_MS`. */
+  async start(sync: Omit<Sync, 'source'>) {
+    this.ctx.storage.kv.put('sync', { ...sync, source: 'manual' } satisfies Sync);
+    await this.ctx.storage.setAlarm(Date.now());
+  }
+
+  /**
+   * Cloudflare runs an alarm that failed or was cut off again. By then the sync may have lost its turn, or be
+   * over but for its turn.
+   */
+  override async alarm() {
+    const sync = this.ctx.storage.kv.get<Sync>('sync');
+    if (!sync) return;
+    const { DB: db } = this.env;
+    const startedAt = Date.now();
+    const kept = await db
+      .prepare(
+        `UPDATE opendata_sync SET expires_at = ?1
+         WHERE sync_id = ?2 AND NOT EXISTS (SELECT 1 FROM audit_logs WHERE log_id = ?2)`,
+      )
+      .bind(isoIn(MAX_RUN_MS, startedAt), sync.id)
+      .run();
+    if (kept.meta.changes === 0) await endTurn(db, sync.id);
+    else await runTurn(db, sync, startedAt);
   }
 }
+
+/** The object that runs the manual sync. The generated types do not know the exports of this Worker. */
+export const manualSync = () =>
+  (
+    exports as unknown as { ManualOpenDataSync: DurableObjectNamespace<ManualOpenDataSync> }
+  ).ManualOpenDataSync.getByName('only');
