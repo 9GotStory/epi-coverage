@@ -6,9 +6,11 @@ import type {
 } from '@shared/imports';
 import type { Context } from 'hono';
 import type { Scope } from './address';
-import { auditEvent } from './auditLog';
+import { auditEvent, type Condition } from './auditLog';
 import type { AppEnv } from './env';
 import { BATCH_COLUMNS, type BatchRow, fromRow } from './importBatch';
+import { replaceSummaries, selectRecords, summarize } from './summaries';
+import { scopeOf } from './vaccineRules';
 
 /** Import Undo (`CONTEXT.md` §47): exact or refused (ADR-0009), and in one transaction (ADR-0020). */
 
@@ -97,10 +99,15 @@ export async function previewUndo(c: Context<AppEnv>, scope: Scope): Promise<Imp
 }
 
 /**
- * Undoes the Batch in one transaction. Throws when any of it fails, and when the Batch can no longer be
- * undone: it then loses its `sequence`, which the table refuses, and that rolls everything back.
+ * Undoes the Batch in one transaction, with the Dashboard Summaries of its scope. Throws when any of it
+ * fails, and when the Batch can no longer be undone or `unchanged` does not hold: the Batch then loses its
+ * `sequence`, which the table refuses, and that rolls everything back.
  */
-export async function undoBatch(c: Context<AppEnv>, batch: ImportBatch): Promise<ImportUndo> {
+export async function undoBatch(
+  c: Context<AppEnv>,
+  batch: ImportBatch,
+  unchanged: Condition,
+): Promise<ImportUndo> {
   const now = new Date();
   const { batch_id, age_group, fiscal_year } = batch;
   const undo: ImportUndo = {
@@ -111,13 +118,20 @@ export async function undoBatch(c: Context<AppEnv>, batch: ImportBatch): Promise
     reactivated: batch.deactivated,
     undone_at: now.toISOString(),
   };
+  // The Active Records as the two updates below leave them
+  const left = await selectRecords(c, batch, {
+    sql: '(is_active = 1 AND last_seen_batch <> ?) OR deactivated_by_batch = ?',
+    params: [batch_id, batch_id],
+  });
+  const summaries = await summarize(c, { fiscal_year, age_group }, left, now);
   await c.env.DB.batch([
     // First, because it judges the records as they are before the undo
     c.env.DB.prepare(
       `UPDATE import_batches
-       SET undone_at = ?, sequence = CASE WHEN (${REFUSAL}) IS NULL THEN sequence END
+       SET undone_at = ?, sequence = CASE WHEN (${REFUSAL}) IS NULL AND ${unchanged.sql}
+         THEN sequence END
        WHERE batch_id = ?`,
-    ).bind(undo.undone_at, batch_id),
+    ).bind(undo.undone_at, ...unchanged.params, batch_id),
     c.env.DB.prepare(
       `UPDATE epi_records SET is_active = 0
        WHERE age_group = ? AND fiscal_year = ? AND is_active = 1 AND last_seen_batch = ?`,
@@ -126,6 +140,7 @@ export async function undoBatch(c: Context<AppEnv>, batch: ImportBatch): Promise
       `UPDATE epi_records SET is_active = 1, deactivated_by_batch = NULL
        WHERE age_group = ? AND fiscal_year = ? AND deactivated_by_batch = ?`,
     ).bind(age_group, fiscal_year, batch_id),
+    ...replaceSummaries(c, scopeOf(fiscal_year, age_group), summaries, now),
     auditEvent(
       c,
       c.var.user,

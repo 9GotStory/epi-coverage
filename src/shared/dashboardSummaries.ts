@@ -102,3 +102,13 @@ export const summaryYearsAnswerSchema = z.object({
 });
 
 export type SummaryYearsAnswer = z.infer<typeof summaryYearsAnswerSchema>;
+
+/** `POST /api/dashboard-summaries/:fiscalYear/regenerate`: what a Summary Regeneration (`CONTEXT.md` §45) wrote. */
+export const summaryRegenerationSchema = z.object({
+  fiscal_year: fiscalYearSchema,
+  /** Those that have summaries now. The others have no Active Records, and so no summary either. */
+  age_groups: z.array(ruleAgeGroupSchema),
+  computed_at: z.string(),
+});
+
+export type SummaryRegeneration = z.infer<typeof summaryRegenerationSchema>;

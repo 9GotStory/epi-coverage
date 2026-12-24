@@ -1,0 +1,955 @@
+{
+  "1yr": {
+    "1": {
+      "total": 2,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 11,
+      "view1TotalDoses": 12,
+      "view1Coverage": 91.66666666666666,
+      "view1Breakdown": [
+        {
+          "name": "BCG",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-BCG",
+          "vaccine_group": "BCG"
+        },
+        {
+          "name": "DTP เข็ม 1",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 1",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 2",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 2",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 3",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 3",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "MMR",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-MMR",
+          "vaccine_group": "MMR"
+        },
+        {
+          "name": "Rota",
+          "passed": 1,
+          "total": 2,
+          "coverage": 50,
+          "metric_key": "V1-Rota",
+          "vaccine_group": "Rota"
+        }
+      ],
+      "facilityBreakdownV1": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 6,
+          "passed": 6,
+          "coverage": 100
+        },
+        {
+          "hoscode": "00001",
+          "hosname": "รพ.สต. จำลอง 00001",
+          "total": 6,
+          "passed": 5,
+          "coverage": 83.33333333333334
+        }
+      ],
+      "view2Passed": 1,
+      "view2Coverage": 50,
+      "view2Breakdown": [
+        {
+          "name": "BCG",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V2-BCG",
+          "vaccine_group": "BCG"
+        },
+        {
+          "name": "DTP 3 เข็ม",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V2-DTP 3 เข็ม",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "MMR",
+          "passed": 1,
+          "total": 1,
+          "coverage": 100,
+          "metric_key": "V2-MMR",
+          "vaccine_group": "MMR"
+        },
+        {
+          "name": "Rota",
+          "passed": 1,
+          "total": 2,
+          "coverage": 50,
+          "metric_key": "V2-Rota",
+          "vaccine_group": "Rota"
+        }
+      ],
+      "facilityBreakdownV2": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 1,
+          "passed": 1,
+          "coverage": 100
+        },
+        {
+          "hoscode": "00001",
+          "hosname": "รพ.สต. จำลอง 00001",
+          "total": 1,
+          "passed": 0,
+          "coverage": 0
+        }
+      ],
+      "view2ApplicableTotal": 2,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "2": {
+      "total": 8,
+      "view1UnknownDoses": 2,
+      "view1ReviewDoses": 3,
+      "view1PassedDoses": 39,
+      "view1TotalDoses": 41,
+      "view1Coverage": 95.1219512195122,
+      "view1Breakdown": [
+        {
+          "name": "DTP เข็ม 1",
+          "passed": 7,
+          "total": 7,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 1",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 2",
+          "passed": 7,
+          "total": 7,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 2",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 3",
+          "passed": 8,
+          "total": 8,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 3",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "Rota",
+          "passed": 8,
+          "total": 8,
+          "coverage": 100,
+          "metric_key": "V1-Rota",
+          "vaccine_group": "Rota"
+        },
+        {
+          "name": "BCG",
+          "passed": 6,
+          "total": 7,
+          "coverage": 85.71428571428571,
+          "metric_key": "V1-BCG",
+          "vaccine_group": "BCG"
+        },
+        {
+          "name": "MMR",
+          "passed": 3,
+          "total": 4,
+          "coverage": 75,
+          "metric_key": "V1-MMR",
+          "vaccine_group": "MMR"
+        }
+      ],
+      "facilityBreakdownV1": [
+        {
+          "hoscode": "10001",
+          "hosname": "รพ.สต. จำลอง 10001",
+          "total": 9,
+          "passed": 9,
+          "coverage": 100
+        },
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 5,
+          "passed": 5,
+          "coverage": 100
+        },
+        {
+          "hoscode": "00001",
+          "hosname": "รพ.สต. จำลอง 00001",
+          "total": 17,
+          "passed": 16,
+          "coverage": 94.11764705882352
+        },
+        {
+          "hoscode": "00588",
+          "hosname": "รพ.สต. จำลอง 00588",
+          "total": 10,
+          "passed": 9,
+          "coverage": 90
+        }
+      ],
+      "view2Passed": 1,
+      "view2Coverage": 33.33333333333333,
+      "view2Breakdown": [
+        {
+          "name": "DTP 3 เข็ม",
+          "passed": 3,
+          "total": 3,
+          "coverage": 100,
+          "metric_key": "V2-DTP 3 เข็ม",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "Rota",
+          "passed": 3,
+          "total": 3,
+          "coverage": 100,
+          "metric_key": "V2-Rota",
+          "vaccine_group": "Rota"
+        },
+        {
+          "name": "BCG",
+          "passed": 2,
+          "total": 3,
+          "coverage": 66.66666666666666,
+          "metric_key": "V2-BCG",
+          "vaccine_group": "BCG"
+        },
+        {
+          "name": "MMR",
+          "passed": 1,
+          "total": 2,
+          "coverage": 50,
+          "metric_key": "V2-MMR",
+          "vaccine_group": "MMR"
+        }
+      ],
+      "facilityBreakdownV2": [
+        {
+          "hoscode": "00001",
+          "hosname": "รพ.สต. จำลอง 00001",
+          "total": 2,
+          "passed": 1,
+          "coverage": 50
+        },
+        {
+          "hoscode": "10001",
+          "hosname": "รพ.สต. จำลอง 10001",
+          "total": 0,
+          "passed": 0,
+          "coverage": 0
+        },
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 0,
+          "passed": 0,
+          "coverage": 0
+        },
+        {
+          "hoscode": "00588",
+          "hosname": "รพ.สต. จำลอง 00588",
+          "total": 1,
+          "passed": 0,
+          "coverage": 0
+        }
+      ],
+      "view2ApplicableTotal": 3,
+      "view2PendingCount": 2,
+      "view2NotEvaluableCount": 1,
+      "view2ReviewCount": 2
+    },
+    "3": {
+      "total": 2,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 8,
+      "view1TotalDoses": 9,
+      "view1Coverage": 88.88888888888889,
+      "view1Breakdown": [
+        {
+          "name": "DTP เข็ม 1",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 1",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 2",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 2",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 3",
+          "passed": 1,
+          "total": 1,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 3",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "Rota",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-Rota",
+          "vaccine_group": "Rota"
+        },
+        {
+          "name": "BCG",
+          "passed": 1,
+          "total": 2,
+          "coverage": 50,
+          "metric_key": "V1-BCG",
+          "vaccine_group": "BCG"
+        },
+        {
+          "name": "MMR",
+          "passed": 0,
+          "total": 0,
+          "coverage": 0,
+          "metric_key": "V1-MMR",
+          "vaccine_group": "MMR"
+        }
+      ],
+      "facilityBreakdownV1": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 4,
+          "passed": 4,
+          "coverage": 100
+        },
+        {
+          "hoscode": "10001",
+          "hosname": "รพ.สต. จำลอง 10001",
+          "total": 5,
+          "passed": 4,
+          "coverage": 80
+        }
+      ],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [
+        {
+          "name": "DTP 3 เข็ม",
+          "passed": 1,
+          "total": 1,
+          "coverage": 100,
+          "metric_key": "V2-DTP 3 เข็ม",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "Rota",
+          "passed": 1,
+          "total": 1,
+          "coverage": 100,
+          "metric_key": "V2-Rota",
+          "vaccine_group": "Rota"
+        },
+        {
+          "name": "BCG",
+          "passed": 0,
+          "total": 1,
+          "coverage": 0,
+          "metric_key": "V2-BCG",
+          "vaccine_group": "BCG"
+        }
+      ],
+      "facilityBreakdownV2": [
+        {
+          "hoscode": "10001",
+          "hosname": "รพ.สต. จำลอง 10001",
+          "total": 1,
+          "passed": 0,
+          "coverage": 0
+        },
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 0,
+          "passed": 0,
+          "coverage": 0
+        }
+      ],
+      "view2ApplicableTotal": 1,
+      "view2PendingCount": 1,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "4": {
+      "total": 2,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 6,
+      "view1TotalDoses": 6,
+      "view1Coverage": 100,
+      "view1Breakdown": [
+        {
+          "name": "BCG",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-BCG",
+          "vaccine_group": "BCG"
+        },
+        {
+          "name": "DTP เข็ม 1",
+          "passed": 2,
+          "total": 2,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 1",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 2",
+          "passed": 1,
+          "total": 1,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 2",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "Rota",
+          "passed": 1,
+          "total": 1,
+          "coverage": 100,
+          "metric_key": "V1-Rota",
+          "vaccine_group": "Rota"
+        },
+        {
+          "name": "DTP เข็ม 3",
+          "passed": 0,
+          "total": 0,
+          "coverage": 0,
+          "metric_key": "V1-DTP เข็ม 3",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "MMR",
+          "passed": 0,
+          "total": 0,
+          "coverage": 0,
+          "metric_key": "V1-MMR",
+          "vaccine_group": "MMR"
+        }
+      ],
+      "facilityBreakdownV1": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 4,
+          "passed": 4,
+          "coverage": 100
+        },
+        {
+          "hoscode": "00001",
+          "hosname": "รพ.สต. จำลอง 00001",
+          "total": 2,
+          "passed": 2,
+          "coverage": 100
+        }
+      ],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [],
+      "facilityBreakdownV2": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 0,
+          "passed": 0,
+          "coverage": 0
+        },
+        {
+          "hoscode": "00001",
+          "hosname": "รพ.สต. จำลอง 00001",
+          "total": 0,
+          "passed": 0,
+          "coverage": 0
+        }
+      ],
+      "view2ApplicableTotal": 0,
+      "view2PendingCount": 2,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "all": {
+      "total": 14,
+      "view1UnknownDoses": 2,
+      "view1ReviewDoses": 3,
+      "view1PassedDoses": 64,
+      "view1TotalDoses": 68,
+      "view1Coverage": 94.11764705882352,
+      "view1Breakdown": [
+        {
+          "name": "DTP เข็ม 1",
+          "passed": 13,
+          "total": 13,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 1",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 2",
+          "passed": 12,
+          "total": 12,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 2",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "DTP เข็ม 3",
+          "passed": 11,
+          "total": 11,
+          "coverage": 100,
+          "metric_key": "V1-DTP เข็ม 3",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "Rota",
+          "passed": 12,
+          "total": 13,
+          "coverage": 92.3076923076923,
+          "metric_key": "V1-Rota",
+          "vaccine_group": "Rota"
+        },
+        {
+          "name": "BCG",
+          "passed": 11,
+          "total": 13,
+          "coverage": 84.61538461538461,
+          "metric_key": "V1-BCG",
+          "vaccine_group": "BCG"
+        },
+        {
+          "name": "MMR",
+          "passed": 5,
+          "total": 6,
+          "coverage": 83.33333333333334,
+          "metric_key": "V1-MMR",
+          "vaccine_group": "MMR"
+        }
+      ],
+      "facilityBreakdownV1": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 19,
+          "passed": 19,
+          "coverage": 100
+        },
+        {
+          "hoscode": "10001",
+          "hosname": "รพ.สต. จำลอง 10001",
+          "total": 14,
+          "passed": 13,
+          "coverage": 92.85714285714286
+        },
+        {
+          "hoscode": "00001",
+          "hosname": "รพ.สต. จำลอง 00001",
+          "total": 25,
+          "passed": 23,
+          "coverage": 92
+        },
+        {
+          "hoscode": "00588",
+          "hosname": "รพ.สต. จำลอง 00588",
+          "total": 10,
+          "passed": 9,
+          "coverage": 90
+        }
+      ],
+      "view2Passed": 2,
+      "view2Coverage": 33.33333333333333,
+      "view2Breakdown": [
+        {
+          "name": "DTP 3 เข็ม",
+          "passed": 6,
+          "total": 6,
+          "coverage": 100,
+          "metric_key": "V2-DTP 3 เข็ม",
+          "vaccine_group": "DTP"
+        },
+        {
+          "name": "Rota",
+          "passed": 5,
+          "total": 6,
+          "coverage": 83.33333333333334,
+          "metric_key": "V2-Rota",
+          "vaccine_group": "Rota"
+        },
+        {
+          "name": "BCG",
+          "passed": 4,
+          "total": 6,
+          "coverage": 66.66666666666666,
+          "metric_key": "V2-BCG",
+          "vaccine_group": "BCG"
+        },
+        {
+          "name": "MMR",
+          "passed": 2,
+          "total": 3,
+          "coverage": 66.66666666666666,
+          "metric_key": "V2-MMR",
+          "vaccine_group": "MMR"
+        }
+      ],
+      "facilityBreakdownV2": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 1,
+          "passed": 1,
+          "coverage": 100
+        },
+        {
+          "hoscode": "00001",
+          "hosname": "รพ.สต. จำลอง 00001",
+          "total": 3,
+          "passed": 1,
+          "coverage": 33.33333333333333
+        },
+        {
+          "hoscode": "10001",
+          "hosname": "รพ.สต. จำลอง 10001",
+          "total": 1,
+          "passed": 0,
+          "coverage": 0
+        },
+        {
+          "hoscode": "00588",
+          "hosname": "รพ.สต. จำลอง 00588",
+          "total": 1,
+          "passed": 0,
+          "coverage": 0
+        }
+      ],
+      "view2ApplicableTotal": 6,
+      "view2PendingCount": 5,
+      "view2NotEvaluableCount": 1,
+      "view2ReviewCount": 2
+    }
+  },
+  "2yr": {
+    "1": {
+      "total": 1,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 1,
+      "view1TotalDoses": 1,
+      "view1Coverage": 100,
+      "view1Breakdown": [
+        {
+          "name": "BCG 2 ปี",
+          "passed": 1,
+          "total": 1,
+          "coverage": 100,
+          "metric_key": "V1-BCG 2 ปี",
+          "vaccine_group": "BCG"
+        }
+      ],
+      "facilityBreakdownV1": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 1,
+          "passed": 1,
+          "coverage": 100
+        }
+      ],
+      "view2Passed": 1,
+      "view2Coverage": 100,
+      "view2Breakdown": [
+        {
+          "name": "BCG 2 ปี",
+          "passed": 1,
+          "total": 1,
+          "coverage": 100,
+          "metric_key": "V2-BCG 2 ปี",
+          "vaccine_group": "BCG"
+        }
+      ],
+      "facilityBreakdownV2": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 1,
+          "passed": 1,
+          "coverage": 100
+        }
+      ],
+      "view2ApplicableTotal": 1,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "2": {
+      "total": 0,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 0,
+      "view1TotalDoses": 0,
+      "view1Coverage": 0,
+      "view1Breakdown": [],
+      "facilityBreakdownV1": [],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [],
+      "facilityBreakdownV2": [],
+      "view2ApplicableTotal": 0,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "3": {
+      "total": 0,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 0,
+      "view1TotalDoses": 0,
+      "view1Coverage": 0,
+      "view1Breakdown": [],
+      "facilityBreakdownV1": [],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [],
+      "facilityBreakdownV2": [],
+      "view2ApplicableTotal": 0,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "4": {
+      "total": 1,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 0,
+      "view1TotalDoses": 1,
+      "view1Coverage": 0,
+      "view1Breakdown": [
+        {
+          "name": "BCG 2 ปี",
+          "passed": 0,
+          "total": 1,
+          "coverage": 0,
+          "metric_key": "V1-BCG 2 ปี",
+          "vaccine_group": "BCG"
+        }
+      ],
+      "facilityBreakdownV1": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 1,
+          "passed": 0,
+          "coverage": 0
+        }
+      ],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [
+        {
+          "name": "BCG 2 ปี",
+          "passed": 0,
+          "total": 1,
+          "coverage": 0,
+          "metric_key": "V2-BCG 2 ปี",
+          "vaccine_group": "BCG"
+        }
+      ],
+      "facilityBreakdownV2": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 1,
+          "passed": 0,
+          "coverage": 0
+        }
+      ],
+      "view2ApplicableTotal": 1,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "all": {
+      "total": 2,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 1,
+      "view1TotalDoses": 2,
+      "view1Coverage": 50,
+      "view1Breakdown": [
+        {
+          "name": "BCG 2 ปี",
+          "passed": 1,
+          "total": 2,
+          "coverage": 50,
+          "metric_key": "V1-BCG 2 ปี",
+          "vaccine_group": "BCG"
+        }
+      ],
+      "facilityBreakdownV1": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 2,
+          "passed": 1,
+          "coverage": 50
+        }
+      ],
+      "view2Passed": 1,
+      "view2Coverage": 50,
+      "view2Breakdown": [
+        {
+          "name": "BCG 2 ปี",
+          "passed": 1,
+          "total": 2,
+          "coverage": 50,
+          "metric_key": "V2-BCG 2 ปี",
+          "vaccine_group": "BCG"
+        }
+      ],
+      "facilityBreakdownV2": [
+        {
+          "hoscode": "06422",
+          "hosname": "รพ.สต. จำลอง 06422",
+          "total": 2,
+          "passed": 1,
+          "coverage": 50
+        }
+      ],
+      "view2ApplicableTotal": 2,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    }
+  },
+  "3yr": {
+    "1": {
+      "total": 0,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 0,
+      "view1TotalDoses": 0,
+      "view1Coverage": 0,
+      "view1Breakdown": [],
+      "facilityBreakdownV1": [],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [],
+      "facilityBreakdownV2": [],
+      "view2ApplicableTotal": 0,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "2": {
+      "total": 0,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 0,
+      "view1TotalDoses": 0,
+      "view1Coverage": 0,
+      "view1Breakdown": [],
+      "facilityBreakdownV1": [],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [],
+      "facilityBreakdownV2": [],
+      "view2ApplicableTotal": 0,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "3": {
+      "total": 0,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 0,
+      "view1TotalDoses": 0,
+      "view1Coverage": 0,
+      "view1Breakdown": [],
+      "facilityBreakdownV1": [],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [],
+      "facilityBreakdownV2": [],
+      "view2ApplicableTotal": 0,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "4": {
+      "total": 0,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 0,
+      "view1TotalDoses": 0,
+      "view1Coverage": 0,
+      "view1Breakdown": [],
+      "facilityBreakdownV1": [],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [],
+      "facilityBreakdownV2": [],
+      "view2ApplicableTotal": 0,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    },
+    "all": {
+      "total": 0,
+      "view1UnknownDoses": 0,
+      "view1ReviewDoses": 0,
+      "view1PassedDoses": 0,
+      "view1TotalDoses": 0,
+      "view1Coverage": 0,
+      "view1Breakdown": [],
+      "facilityBreakdownV1": [],
+      "view2Passed": 0,
+      "view2Coverage": 0,
+      "view2Breakdown": [],
+      "facilityBreakdownV2": [],
+      "view2ApplicableTotal": 0,
+      "view2PendingCount": 0,
+      "view2NotEvaluableCount": 0,
+      "view2ReviewCount": 0
+    }
+  }
+}

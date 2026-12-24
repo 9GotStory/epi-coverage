@@ -17,7 +17,6 @@ import { parsedFile, safePreflight, writtenBatch } from '../../../shared/test/im
 import { useUploadManager } from './useUploadManager';
 
 const api = vi.hoisted(() => ({
-  fetchApi: vi.fn(),
   preflightImport: vi.fn(),
   confirmImport: vi.fn(),
 }));
@@ -25,7 +24,6 @@ const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
 vi.mock('../../../shared/lib/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...api,
-  fetchVaccineRules: async () => [],
 }));
 vi.mock('@shared/import/parseHdcFile', () => parser);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
@@ -47,7 +45,6 @@ const lost = () => new LostResponseError();
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   parser.parseHdcFile.mockReset().mockResolvedValue(parsedFile);
-  api.fetchApi.mockReset().mockResolvedValue({ data: [] });
   api.preflightImport.mockReset().mockResolvedValue(safePreflight);
   api.confirmImport.mockReset().mockResolvedValue(writtenBatch);
 });
@@ -76,7 +73,6 @@ describe('a Lost Response to the confirmation', () => {
     expect(result.current.status).toBe('confirming');
     expect(result.current.preflight).toEqual(safePreflight);
     expect(result.current.errorMsg).toMatch(/ไม่ได้รับคำตอบจากเซิร์ฟเวอร์.*ไม่นำเข้าซ้ำ/);
-    expect(api.fetchApi).not.toHaveBeenCalled();
 
     await act(() => result.current.confirmUpload());
     const references = api.confirmImport.mock.calls.map(([, , reference]) => reference);

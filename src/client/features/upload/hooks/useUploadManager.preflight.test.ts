@@ -6,7 +6,7 @@
  * Seam: `useUploadManager` with only external boundaries mocked (the API module, the file parser, `sonner`).
  * All records are synthetic.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { cleanup, renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
@@ -21,7 +21,6 @@ import {
 import { useUploadManager } from './useUploadManager';
 
 const api = vi.hoisted(() => ({
-  fetchApi: vi.fn(),
   preflightImport: vi.fn(),
   confirmImport: vi.fn(),
 }));
@@ -29,15 +28,16 @@ const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
 vi.mock('../../../shared/lib/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...api,
-  fetchVaccineRules: async () => [],
 }));
 vi.mock('@shared/import/parseHdcFile', () => parser);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+let invalidate: MockInstance<QueryClient['invalidateQueries']>;
 function renderManager() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  invalidate = vi.spyOn(client, 'invalidateQueries');
   const wrapper = ({ children }: { children?: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
   return renderHook(() => useUploadManager(), { wrapper }).result;
@@ -59,7 +59,6 @@ async function preflighted() {
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   parser.parseHdcFile.mockReset().mockResolvedValue(parsedFile);
-  api.fetchApi.mockReset().mockResolvedValue({ data: [] });
   api.preflightImport.mockReset().mockResolvedValue(safePreflight);
   api.confirmImport.mockReset().mockResolvedValue(writtenBatch);
 });
@@ -97,6 +96,17 @@ describe('Preflight before any import', () => {
     });
     expect(result.current.status).toBe('success');
     expect(result.current.results).toEqual({ inserted: 3, updated: 2, deactivated: 0 });
+  });
+
+  it('refreshes everything that an Import changes: records, their years and the summaries', async () => {
+    const result = await preflighted();
+    expect(invalidate).not.toHaveBeenCalled();
+    await act(() => result.current.confirmUpload());
+    for (const key of [
+      ...['epiData', 'availableYears', 'dashboardSummaries'],
+      ...['dashboardSummariesMultiYear', 'dashboardSummaryYears'],
+    ])
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
   });
 
   it('gives every Import another reference', async () => {
@@ -145,7 +155,6 @@ describe('a confirmation that the Worker refuses imports nothing', () => {
     expect(result.current.errorMsg).not.toContain('Synthetic refusal');
     expect(result.current.preflight).toBeNull();
     expect(result.current.file).not.toBeNull();
-    expect(api.fetchApi).not.toHaveBeenCalled(); // no summary either
   });
 
   it('after too many requests the same confirmation can be sent again', async () => {
@@ -169,9 +178,7 @@ describe('Issue #136 — no default Fiscal Year', () => {
     expect(result.current.fiscalYear).toBe('');
     await chooseFile(result);
     await runPreflight(result);
-    await act(() => result.current.handleSyncAll());
     expect(api.preflightImport).not.toHaveBeenCalled();
-    expect(api.fetchApi).not.toHaveBeenCalled();
   });
 
   it('keeps the chosen Fiscal Year after an import so the next file of the round uses it', async () => {

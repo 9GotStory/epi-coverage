@@ -15,10 +15,10 @@
  * The tests use local forward test types (no production type edits during RED).
  */
 import { describe, expect, it } from 'vitest';
-import { calcGroupSummary } from './dashboardLogic';
-import type { GroupSummary } from './dashboardLogic';
-import type { VaccineRule, View1Evaluation } from '@shared/vaccine/ruleEngine';
-import type { EpiRecord, VaccineStatus } from '../types';
+import { calcGroupSummary } from './groupSummary';
+import type { GroupSummary } from './groupSummary';
+import type { VaccineRule, View1Evaluation } from './ruleEngine';
+import type { EpiRecord, VaccineStatus } from './types';
 
 /** Forward persisted-entry shape (Decision E current contract) for assertions only. */
 type ForwardVaccineBreakdownEntry = {

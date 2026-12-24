@@ -17,7 +17,7 @@ import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { requireAdmin, requireUser } from './access';
 import { addressOf, NO_SUCH_ADDRESS, type Scope } from './address';
-import { auditEvent } from './auditLog';
+import { auditEvent, type Condition } from './auditLog';
 import type { AppEnv } from './env';
 import { BATCH_COLUMNS, type BatchRow, fromRow } from './importBatch';
 import {
@@ -26,10 +26,13 @@ import {
   type ImportRow,
   isConfirmed,
   planImport,
+  recordsAfter,
   type StoredIdentity,
   toImportRow,
 } from './importPlan';
 import { judgeBatch, previewUndo, undoBatch } from './importUndo';
+import { replaceSummaries, selectRecords, summarize, whileUnchanged } from './summaries';
+import { scopeOf } from './vaccineRules';
 
 /**
  * Import and Import Undo (docs/features.md §2, ADR-0020): a Batch is written, and undone, in one transaction
@@ -171,9 +174,10 @@ const deactivateAbsent = (c: Context<AppEnv>, batch: ImportBatch) =>
   ).bind(batch.batch_id, batch.age_group, batch.fiscal_year, JSON.stringify(batch.hoscodes));
 
 /**
- * Writes everything about a Batch in one transaction. Throws when any of it fails, and when `progress` is no
- * longer what it was: the plan was then made on records that have changed since. The Batch gets no `sequence`
- * in that case, which the table refuses, and that rolls everything back.
+ * Writes everything about a Batch in one transaction, with the Dashboard Summaries of its scope. Throws when
+ * any of it fails, and when `progress` is no longer what it was or `unchanged` does not hold: the plan or the
+ * summaries were then made on records that have changed since. The Batch gets no `sequence` in that case,
+ * which the table refuses, and that rolls everything back.
  */
 async function writeBatch(
   c: Context<AppEnv>,
@@ -181,6 +185,7 @@ async function writeBatch(
   plan: ImportPlan,
   rows: ImportRow[],
   { fingerprint, progress }: { fingerprint: string; progress: number },
+  unchanged: Condition,
 ): Promise<ImportBatch> {
   const now = new Date();
   const batch: ImportBatch = {
@@ -195,12 +200,23 @@ async function writeBatch(
     imported_at: now.toISOString(),
     imported_by: c.var.user.email,
   };
+  const stored = await selectRecords(c, plan, {
+    sql: 'is_active = 1 OR hoscode IN (SELECT value FROM json_each(?))',
+    params: [JSON.stringify(batch.hoscodes)],
+  });
+  const summaries = await summarize(
+    c,
+    { fiscal_year: plan.fiscal_year, age_group: plan.age_group },
+    recordsAfter(plan, rows, stored),
+    now,
+  );
   const current = progressOf(plan, batch.hoscodes);
   const statements = [
     c.env.DB.prepare(
       `INSERT INTO import_batches (${BATCH_COLUMNS}, fingerprint, sequence)
        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-         CASE WHEN (${current.sql}) = ? THEN coalesce(max(sequence), 0) + 1 END
+         CASE WHEN (${current.sql}) = ? AND ${unchanged.sql}
+           THEN coalesce(max(sequence), 0) + 1 END
        FROM import_batches WHERE age_group = ? AND fiscal_year = ?`,
     ).bind(
       batch.batch_id,
@@ -216,6 +232,7 @@ async function writeBatch(
       fingerprint,
       ...current.params,
       progress,
+      ...unchanged.params,
       batch.age_group,
       batch.fiscal_year,
     ),
@@ -225,6 +242,7 @@ async function writeBatch(
   }
   if (batch.mode === 'sync') statements.push(deactivateAbsent(c, batch));
   statements.push(
+    ...replaceSummaries(c, scopeOf(plan.fiscal_year, plan.age_group), summaries, now),
     auditEvent(
       c,
       c.var.user,
@@ -328,7 +346,10 @@ imports.put('/:fiscalYear/:ageGroup/:batchId', async (c) => {
   }
 
   try {
-    return c.json(await writeBatch(c, batchId, plan, rows, { fingerprint, progress }));
+    const batch = await whileUnchanged(c, scopeOf(plan.fiscal_year, plan.age_group), (unchanged) =>
+      writeBatch(c, batchId, plan, rows, { fingerprint, progress }, unchanged),
+    );
+    return c.json<ImportBatch>(batch);
   } catch (error) {
     const meanwhile = await answerOfBefore();
     if (meanwhile) return meanwhile;
@@ -370,7 +391,10 @@ imports.post('/:fiscalYear/:ageGroup/:batchId/undo', async (c) => {
   if (!found) return refuseUndo('NO_BATCH');
   if (found.refusal) return refuseUndo(found.refusal);
   try {
-    return c.json<ImportUndo>(await undoBatch(c, found.batch));
+    const undo = await whileUnchanged(c, scopeOf(scope.fiscal_year, scope.age_group), (unchanged) =>
+      undoBatch(c, found.batch, unchanged),
+    );
+    return c.json<ImportUndo>(undo);
   } catch (error) {
     const meanwhile = await judgeBatch(c, scope, batchId);
     if (!meanwhile?.refusal) throw error;

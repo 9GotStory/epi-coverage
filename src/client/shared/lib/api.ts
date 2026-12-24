@@ -4,7 +4,9 @@ import { sessionAnswerSchema, type SessionUser } from '@shared/auth';
 import { coverageGoalsAnswerSchema, type CoverageGoal } from '@shared/coverageGoals';
 import {
   dashboardSummariesAnswerSchema,
+  summaryRegenerationSchema,
   summaryYearsAnswerSchema,
+  type SummaryRegeneration,
 } from '@shared/dashboardSummaries';
 import { epiRecordsAnswerSchema, toEpiRecord } from '@shared/epiRecords';
 import {
@@ -295,6 +297,15 @@ export async function fetchDashboardSummaryYears(): Promise<Record<EpiTargetTabl
     Epi_3_Year: years['3yr'],
     Epi_5_Year: years['5yr'],
   };
+}
+
+/**
+ * Has the Worker compute every Dashboard Summary of a Fiscal Year again (CONTEXT.md §45), all or none. It
+ * answers the Age Groups that have summaries now. Sending it again does no harm.
+ */
+export async function regenerateSummaries(fiscalYear: number): Promise<SummaryRegeneration> {
+  const path = `/api/dashboard-summaries/${fiscalYear}/regenerate`;
+  return checkAnswer(summaryRegenerationSchema, await callWorker('POST', path));
 }
 
 /** The Vaccine Rules of a Fiscal Year and Age Group; also for a visitor who is not signed in. */

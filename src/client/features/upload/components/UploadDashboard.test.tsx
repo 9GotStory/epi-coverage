@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Issue #134 (#115) — the upload page must make the Summary Regeneration scope visible before
- * anything is written, and must say when an import wrote no Dashboard Summary.
+ * anything is written.
  * Issue #136 — the page preselects no Fiscal Year; nothing can start until the admin chooses one.
  *
  * Seam: the rendered page with the real `useUploadManager`; only external boundaries are mocked
@@ -16,14 +16,13 @@ import {
   riskyPreflight,
   safePreflight,
   syncPreflight,
-  syntheticRow,
   undoPreview,
   writtenBatch,
 } from '../../../shared/test/importAnswers';
 import { UploadDashboard } from './UploadDashboard';
 
 const api = vi.hoisted(() => ({
-  fetchApi: vi.fn(),
+  regenerateSummaries: vi.fn(),
   preflightImport: vi.fn(),
   confirmImport: vi.fn(),
   previewImportUndo: vi.fn(),
@@ -33,7 +32,6 @@ const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
 vi.mock('../../../shared/lib/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...api,
-  fetchVaccineRules: async () => [],
 }));
 vi.mock('@shared/import/parseHdcFile', () => parser);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
@@ -48,7 +46,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  api.fetchApi.mockReset();
+  api.regenerateSummaries.mockReset();
   api.preflightImport.mockReset().mockResolvedValue(safePreflight);
   api.confirmImport.mockReset().mockResolvedValue(writtenBatch);
   parser.parseHdcFile.mockReset();
@@ -77,7 +75,8 @@ describe('Issue #134 — Summary Regeneration confirmation', () => {
     const description = within(dialog).getByText(/กลุ่มอายุ/);
     for (const label of ['เด็ก 1 ปี', 'เด็ก 2 ปี', 'เด็ก 3 ปี', 'เด็ก 5 ปี'])
       expect(description.textContent).toContain(label);
-    expect(api.fetchApi).not.toHaveBeenCalledWith('saveDashboardSummary', expect.anything());
+    expect(description.textContent).toMatch(/ไม่มีข้อมูลในปีนี้ ระบบจะลบสรุป/);
+    expect(api.regenerateSummaries).not.toHaveBeenCalled();
   });
 
   it('the advanced-tool heading says Summary Regeneration, not Sync Summaries', () => {
@@ -86,65 +85,6 @@ describe('Issue #134 — Summary Regeneration confirmation', () => {
       screen.getByRole('heading', { name: /ประมวลผล Dashboard ใหม่ \(Summary Regeneration\)/ }),
     ).toBeTruthy();
     expect(screen.queryByText(/Sync Summaries/)).toBeNull();
-  });
-});
-
-describe('Issue #134 — import result when no summary was created', () => {
-  it('a successful import whose table has no Active Records left says no summary was created', async () => {
-    parser.parseHdcFile.mockResolvedValue(parsedFile);
-    api.fetchApi.mockImplementation(async (action: string) => ({
-      data: action === 'getEpiData' ? [] : { success: true },
-    }));
-    const { container } = renderPage();
-    fireEvent.change(screen.getByRole('combobox', { name: 'ปีงบประมาณ' }), {
-      target: { value: '2569' },
-    });
-
-    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(fileInput, {
-      target: { files: [new File(['x'], 'EPI-1YEAR.json', { type: 'application/json' })] },
-    });
-    fireEvent.click(await screen.findByRole('button', { name: /ตรวจสอบก่อนนำเข้า/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /ยืนยันนำเข้า/ }));
-
-    await screen.findByText('นำเข้าข้อมูลสำเร็จ');
-    expect(screen.getByText('ไม่ได้สร้างสรุปเพราะไม่มีรายการที่เปิดใช้งาน')).toBeTruthy();
-    await waitFor(() =>
-      expect(api.fetchApi).not.toHaveBeenCalledWith('saveDashboardSummary', expect.anything()),
-    );
-  });
-});
-
-describe('Issue #217 — import result when the summary step fails after the Import', () => {
-  it('says the records are imported and the summary needs regenerating, never that the Import failed', async () => {
-    parser.parseHdcFile.mockResolvedValue(parsedFile);
-    api.fetchApi.mockImplementation(async (action: string) => {
-      if (action === 'getEpiData') return { data: [syntheticRow] };
-      return { data: { success: false, error: 'write failed' } };
-    });
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { container } = renderPage();
-    fireEvent.change(screen.getByRole('combobox', { name: 'ปีงบประมาณ' }), {
-      target: { value: '2569' },
-    });
-    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
-      target: { files: [new File(['x'], 'EPI-1YEAR.json', { type: 'application/json' })] },
-    });
-    fireEvent.click(await screen.findByRole('button', { name: /ตรวจสอบก่อนนำเข้า/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /ยืนยันนำเข้า/ }));
-
-    await screen.findByText('นำเข้าข้อมูลสำเร็จ');
-    const notice = screen.getByText(/นำเข้าข้อมูลแล้ว แต่/);
-    expect(notice.textContent).toContain('สร้างสรุป Dashboard ไม่สำเร็จ');
-    expect(notice.textContent).toContain('ประมวลผล Dashboard ใหม่');
-    expect(screen.queryByText('เกิดข้อผิดพลาด')).toBeNull();
-    expect(screen.queryByText('write failed')).toBeNull();
-    // The way to retry the step: Summary Regeneration for the same Fiscal Year stays available.
-    expect(
-      (screen.getByRole('button', { name: 'ประมวลผล Dashboard ใหม่ทั้งหมด' }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(false);
-    vi.restoreAllMocks();
   });
 });
 
@@ -186,7 +126,6 @@ describe('Issue #247 — one confirmation imports the whole file', () => {
     screen.getByRole('combobox', { name: 'วิธีปรับปรุงข้อมูล' }) as HTMLSelectElement;
   async function openConfirmation(mode?: 'sync') {
     parser.parseHdcFile.mockResolvedValue(parsedFile);
-    api.fetchApi.mockResolvedValue({ data: [] });
     const { container } = renderPage();
     fireEvent.change(screen.getByRole('combobox', { name: 'ปีงบประมาณ' }), {
       target: { value: '2569' },
@@ -271,7 +210,6 @@ describe('Issue #139 — Import Undo section', () => {
       active_after: 0,
     });
     api.undoImport.mockResolvedValue({});
-    api.fetchApi.mockResolvedValue({ data: [] });
     renderPage();
     const table = screen.getByRole('combobox', {
       name: 'กลุ่มอายุที่จะย้อนการนำเข้า',
@@ -288,8 +226,7 @@ describe('Issue #139 — Import Undo section', () => {
     fireEvent.click(screen.getByRole('button', { name: /ยืนยันย้อนการนำเข้า/ }));
     expect(await screen.findByText(/ย้อนการนำเข้าล่าสุดของเด็ก 2 ปี ปีงบประมาณ 2569 แล้ว/)).toBeTruthy();
     expect(screen.getByText(/ปิดสถานะ 143 รายการ · เปิดสถานะคืน 181 รายการ/)).toBeTruthy();
-    expect(screen.getByText('ไม่ได้สร้างสรุปเพราะไม่มีรายการที่เปิดใช้งาน')).toBeTruthy();
+    expect(screen.getByText('ไม่มีรายการที่เปิดใช้งานเหลือ จึงไม่มีสรุป Dashboard')).toBeTruthy();
     expect(api.undoImport.mock.calls).toEqual([[batch]]);
-    expect(api.fetchApi).not.toHaveBeenCalledWith('saveDashboardSummary', expect.anything());
   });
 });

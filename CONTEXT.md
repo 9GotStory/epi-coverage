@@ -657,7 +657,7 @@ A **Dashboard Summary** is a stored aggregate snapshot for one Age Group, one Fi
 
 It holds counts only, never individual records. Its timestamp is when it was computed, not the As-of Date (§31).
 
-A Dashboard Summary is a measurement of data that exists. An Age Group with no Active Records for a Fiscal Year has no Dashboard Summary for that year. It does not have a summary of zero (Issue #115).
+A Dashboard Summary is a measurement of data that exists. An Age Group with no Active Records for a Fiscal Year has no Dashboard Summary for that year. It does not have a summary of zero (Issue #115). When its last Active Record goes, its summaries are removed (Issue #252).
 
 ---
 
@@ -666,6 +666,8 @@ A Dashboard Summary is a measurement of data that exists. An Age Group with no A
 **Summary Regeneration** recomputes the Dashboard Summaries (§44) of one Fiscal Year from the Active Records already stored, without a new Import (§27). Thai UI wording: "ประมวลผล Dashboard ใหม่".
 
 It is not a sync. "Sync" in this project means Full-File Sync (§29), which can deactivate records. Summary Regeneration never changes Individual EPI Records.
+
+An Import and an Import Undo (§47) already write the summaries they affect. Summary Regeneration is for what changes without them: the Vaccine Rules, and the evaluation date.
 
 ---
 

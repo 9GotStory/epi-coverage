@@ -2,7 +2,7 @@
  * Issue #78 regression — BRANCH rules must not shrink the View 1 denominator
  * to a pass-only population when the source file lacks one branch's columns.
  *
- * Seam under test: `calcGroupSummary()` (dashboardLogic.ts) fed by the REAL
+ * Seam under test: `calcGroupSummary()` (groupSummary.ts) fed by the REAL
  * `evaluateDynamicV1()` + `markSourceAware()` engine — the same pair the upload
  * flow uses (useUploadManager.ts). No engine is stubbed on the View 1 path.
  *
@@ -18,10 +18,10 @@
  * All fixtures are synthetic. No real health data, CID, identifiers, or secrets.
  */
 import { describe, expect, it } from 'vitest';
-import { calcGroupSummary } from './dashboardLogic';
-import { evaluateDynamicV1, markSourceAware } from '@shared/vaccine/ruleEngine';
-import type { VaccineRule } from '@shared/vaccine/ruleEngine';
-import type { EpiRecord, VaccineStatus } from '../types';
+import { calcGroupSummary } from './groupSummary';
+import { evaluateDynamicV1, markSourceAware } from './ruleEngine';
+import type { VaccineRule } from './ruleEngine';
+import type { EpiRecord, VaccineStatus } from './types';
 
 /** Fixed, so no expectation depends on the day the tests run. */
 const EVALUATION_DAY = '2026-12-23';

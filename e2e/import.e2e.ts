@@ -1,15 +1,20 @@
+import type { Page } from '@playwright/test';
 import { utils, write } from 'xlsx';
+import { dashboardSummariesAnswerSchema } from '../src/shared/dashboardSummaries';
 import { thaiCalendarDay, thaiFiscalYear } from '../src/shared/vaccine/calendarDay';
 import { importHistoryAnswerSchema } from '../src/shared/imports';
 import { epiRecordsAnswerSchema } from '../src/shared/epiRecords';
 import { expect, test } from './test';
 import { syntheticUser } from './fixtures';
-import { mockGasApi, signInAs } from './helpers';
+import { signInAs } from './helpers';
 
 /** Issues #247–#249 — an administrator imports workbooks into, and undoes an Import in, the real Worker and D1. All data is synthetic. */
 
-/** Next year: no other spec has records there. */
-const FISCAL_YEAR = thaiFiscalYear(thaiCalendarDay(new Date())) + 1;
+/**
+ * No other spec has records there. It is an old year because an Import also writes Dashboard Summaries, and
+ * the comparison page (dashboard.e2e.ts) opens on the latest two years that have any.
+ */
+const FISCAL_YEAR = thaiFiscalYear(thaiCalendarDay(new Date())) - 2;
 const SCOPE = `${FISCAL_YEAR}/1yr`;
 const birthYear = FISCAL_YEAR - 543 - 1;
 
@@ -37,6 +42,15 @@ function workbook(children: { cid: number; lname: string }[], age: 1 | 2 = 1) {
   };
 }
 
+/** How many children the Dashboard counts for the whole year, or `undefined` when it has no summary. */
+async function summaryTotal(page: Page, ageGroup: '1yr' | '2yr') {
+  const path = `/api/dashboard-summaries?fiscal_years=${FISCAL_YEAR}&period=all`;
+  const { summaries } = dashboardSummariesAnswerSchema.parse(
+    await (await page.request.get(path)).json(),
+  );
+  return summaries.find(({ age_group }) => age_group === ageGroup)?.summary.total;
+}
+
 test('admin ตรวจสอบไฟล์ ยืนยัน และนำเข้าครั้งเดียว แม้คำตอบแรกหายระหว่างทาง', async ({ page, context }) => {
   await signInAs(
     context,
@@ -48,7 +62,6 @@ test('admin ตรวจสอบไฟล์ ยืนยัน และนำ
       role: 'admin',
     }),
   );
-  await mockGasApi(page, {}); // the Dashboard Summary step is still on GAS (Issue #252)
   const batches = async () =>
     importHistoryAnswerSchema.parse(await (await page.request.get(`/api/imports/${SCOPE}`)).json())
       .batches;
@@ -73,6 +86,7 @@ test('admin ตรวจสอบไฟล์ ยืนยัน และนำ
     page.getByRole('heading', { name: `เด็ก 1 ปี · ปีงบประมาณ ${FISCAL_YEAR}` }),
   ).toBeVisible();
   expect(await batches()).toEqual([]);
+  expect(await summaryTotal(page, '1yr')).toBeUndefined();
   let confirmations = 0;
   await page.route(`**/api/imports/${SCOPE}/*`, async (route) => {
     if (route.request().method() !== 'PUT') return route.fallback();
@@ -100,6 +114,8 @@ test('admin ตรวจสอบไฟล์ ยืนยัน และนำ
     fields: { bcg_date: `${birthYear}-03-02`, bcg_hospcode: '06422' },
   });
 
+  expect(await summaryTotal(page, '1yr')).toBe(2);
+
   // A file that matches no current child needs the number typed
   await examine([{ cid: 3, lname: 'สาม' }]);
   await expect(page.getByText(/หน่วยบริการ 00588 มีเด็กเดิมอยู่/)).toBeVisible();
@@ -126,6 +142,19 @@ test('admin ตรวจสอบไฟล์ ยืนยัน และนำ
     await (await page.request.get(`/api/epi-records/${SCOPE}`)).json(),
   );
   expect(left.records.map(({ cid }) => cid)).toEqual(['0000000000001', '0000000000002']);
+  expect(await summaryTotal(page, '1yr')).toBe(2);
+
+  // Summary Regeneration gives the same numbers again and names the Age Groups without data
+  // Pressed again when it fails: another spec that seeds the same SQLite file at that moment locks it, which
+  // one D1 database does not do to itself. A regeneration that keeps failing still fails here
+  await expect(async () => {
+    await page.getByRole('button', { name: 'ประมวลผล Dashboard ใหม่ทั้งหมด' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'ประมวลผล' }).click();
+    await expect(page.getByText(/เด็ก 5 ปี ไม่มีข้อมูลปีนี้ จึงไม่มีสรุป/)).toBeVisible({
+      timeout: 3000,
+    });
+  }).toPass({ timeout: 12_000 });
+  expect(await summaryTotal(page, '1yr')).toBe(2);
 });
 
 test('admin ย้อนการซิงค์ไฟล์ผิดได้ครบในครั้งเดียว แม้คำตอบหายระหว่างทาง', async ({ page, context }) => {
@@ -139,7 +168,6 @@ test('admin ย้อนการซิงค์ไฟล์ผิดได้�
       role: 'admin',
     }),
   );
-  await mockGasApi(page, {}); // the Dashboard Summary step is still on GAS (Issue #252)
   const scope = `${FISCAL_YEAR}/2yr`;
   const activeCids = async () =>
     epiRecordsAnswerSchema
@@ -165,6 +193,7 @@ test('admin ย้อนการซิงค์ไฟล์ผิดได้�
   await importFile([1, 2]);
   await importFile([11, 12, 13], '2'); // the wrong file: it matches nobody
   expect(await activeCids()).toEqual([11, 12, 13]);
+  expect(await summaryTotal(page, '2yr')).toBe(3);
 
   await page.getByRole('combobox', { name: 'กลุ่มอายุที่จะย้อนการนำเข้า' }).selectOption('เด็ก 2 ปี');
   const undoYear = page.getByRole('combobox', { name: 'ปีงบประมาณที่จะย้อนการนำเข้า' });
@@ -185,6 +214,7 @@ test('admin ย้อนการซิงค์ไฟล์ผิดได้�
   await expect(undo.getByText('ปิดสถานะ 3 รายการ · เปิดสถานะคืน 2 รายการ')).toBeVisible();
   expect(undos).toBe(1);
   expect(await activeCids()).toEqual([1, 2]);
+  expect(await summaryTotal(page, '2yr')).toBe(2);
 
   // One step only: the Import before it stays
   await page.reload();

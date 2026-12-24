@@ -2,9 +2,9 @@
  * Issue #23 RED contracts — Summary Contract v2: persist the View 2 applicable
  * denominator and pending population.
  *
- * Seam under test: `calcGroupSummary()` (`dashboardLogic.ts`). It already computes
+ * Seam under test: `calcGroupSummary()` (`groupSummary.ts`). It already computes
  * the applicable denominator internally as the local `view2Total` variable
- * (dashboardLogic.ts:36,84,119) but does NOT return it. Ticket #23 requires the
+ * (groupSummary.ts:36,84,119) but does NOT return it. Ticket #23 requires the
  * returned/persisted summary to carry:
  *   - `view2ApplicableTotal` — records participating in the View 2 coverage denominator;
  *   - `view2PendingCount`    — records excluded from that denominator by current
@@ -23,16 +23,16 @@
  * Issue #89 extends the partition with a third exclusion bucket — {applicable,
  * pending, notEvaluable} — for records whose required V2 rule cannot be evaluated
  * from the source columns; these fixtures never produce that state (view
- * dashboardLogic.view2SourceGate.test.ts), so the two-term sums below stay exact.
+ * groupSummary.view2SourceGate.test.ts), so the two-term sums below stay exact.
  *
  * All fixtures are synthetic. No real health data, CID, identifiers, or secrets.
  */
 import { describe, expect, it } from 'vitest';
-import { calcGroupSummary } from './dashboardLogic';
-import type { GroupSummary } from './dashboardLogic';
-import { evaluateDynamicV2 } from '@shared/vaccine/ruleEngine';
-import type { VaccineRule } from '@shared/vaccine/ruleEngine';
-import type { EpiRecord, VaccineStatus } from '../types';
+import { calcGroupSummary } from './groupSummary';
+import type { GroupSummary } from './groupSummary';
+import { evaluateDynamicV2 } from './ruleEngine';
+import type { VaccineRule } from './ruleEngine';
+import type { EpiRecord, VaccineStatus } from './types';
 
 /** Fixed, so no expectation depends on the day the tests run. */
 const EVALUATION_DAY = '2026-12-23';

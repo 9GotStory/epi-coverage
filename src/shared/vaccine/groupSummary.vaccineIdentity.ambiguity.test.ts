@@ -17,7 +17,7 @@
  * (metric_key: undefined, vaccine_group: undefined — omitted on JSON serialization).
  *
  * The evaluator's own name-keyed numeric behavior is OUT OF SCOPE here.
- * Harness follows dashboardLogic.vaccineIdentity.test.ts (real calcGroupSummary,
+ * Harness follows groupSummary.vaccineIdentity.test.ts (real calcGroupSummary,
  * synthetic rules/records/evaluator stubs, no source-text assertions). All data
  * synthetic. Both views are exercised because they share the enrichment mechanism.
  *
@@ -25,9 +25,9 @@
  * and persists that rule's metric_key/vaccine_group on the ambiguous entry.
  */
 import { describe, expect, it } from 'vitest';
-import { calcGroupSummary } from './dashboardLogic';
-import type { VaccineRule, View1Evaluation } from '@shared/vaccine/ruleEngine';
-import type { EpiRecord, VaccineStatus } from '../types';
+import { calcGroupSummary } from './groupSummary';
+import type { VaccineRule, View1Evaluation } from './ruleEngine';
+import type { EpiRecord, VaccineStatus } from './types';
 
 /** Synthetic snapshot-time rule carrying the forward identity fields. */
 function rule(overrides: Partial<VaccineRule>): VaccineRule {
@@ -102,7 +102,7 @@ describe('#26 — ambiguous snapshot identity (RED)', () => {
     expect(entries.length, 'the evaluator emits one aggregate under the shared display_name').toBe(
       1,
     );
-    const entry = entries[0];
+    const entry = entries[0]!;
     // Existing numeric/name contract is retained untouched.
     expect(entry.name).toBe(ambiguous);
     expect(entry.passed).toBe(2);
@@ -146,7 +146,7 @@ describe('#26 — ambiguous snapshot identity (RED)', () => {
 
     const entries = summary.view1Breakdown.filter((e) => e.name === ambiguous);
     expect(entries.length).toBe(1);
-    const entry = entries[0];
+    const entry = entries[0]!;
     expect(entry.name).toBe(ambiguous);
     expect(entry.passed).toBe(1);
     expect(entry.total).toBe(1);

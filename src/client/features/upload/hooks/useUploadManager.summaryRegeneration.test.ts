@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
 /**
- * Issue #134 (#115) — a Dashboard Summary is written only for an Age Group table that has
- * Active Records for the Fiscal Year (CONTEXT.md §44). Applies to Summary Regeneration
- * (`handleSyncAll`) and to the summary step after an Import (`confirmUpload`).
+ * Issues #134, #252 — Summary Regeneration on the Upload page: one request for the chosen Fiscal Year, and
+ * a message that names the Age Groups without data. The numbers are the Worker's (summaries.test.ts).
  *
- * Seam: `useUploadManager` with only external boundaries mocked (`fetchApi`, the file parser,
- * `sonner`). The real evaluators and calcGroupSummary run. All records are synthetic, and the
- * Fiscal Year is pinned to 2569 so the fixtures do not depend on today's date.
+ * Seam: `useUploadManager` with only external boundaries mocked (the API module, `sonner`); the real errors
+ * of the API module are kept.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, renderHook, act } from '@testing-library/react';
@@ -14,285 +12,92 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
-import { parsedFile, safePreflight, writtenBatch } from '../../../shared/test/importAnswers';
+import { LostResponseError, ServerAnswerError } from '../../../shared/lib/api';
 import { useUploadManager } from './useUploadManager';
 
-const api = vi.hoisted(() => ({
-  fetchApi: vi.fn(),
-  fetchVaccineRules: vi.fn(),
-  preflightImport: vi.fn(),
-  confirmImport: vi.fn(),
-}));
-const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
+const api = vi.hoisted(() => ({ regenerateSummaries: vi.fn() }));
 vi.mock('../../../shared/lib/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...api,
 }));
-vi.mock('@shared/import/parseHdcFile', () => parser);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
-type Table = 'Epi_1_Year' | 'Epi_2_Year' | 'Epi_3_Year' | 'Epi_5_Year';
+const REFRESHED = ['dashboardSummaries', 'dashboardSummariesMultiYear', 'dashboardSummaryYears'];
 
-/** One synthetic Active Record per table, born in FY2569 Q1 for that table's age (Q2–Q4 stay empty). */
-const recordInQ1: Record<Table, Record<string, unknown>> = {
-  Epi_1_Year: { hoscode: '00001', pid: '1', sex: '1', birth: '2024-11-15', bcg_date: '2024-11-16' },
-  Epi_2_Year: { hoscode: '00001', pid: '2', sex: '2', birth: '2023-11-15' },
-  Epi_3_Year: { hoscode: '00001', pid: '3', sex: '1', birth: '2022-11-15' },
-  Epi_5_Year: { hoscode: '00001', pid: '5', sex: '2', birth: '2020-11-15' },
-};
-
-interface SaveCall {
-  targetTable: string;
-  fiscalYear: number | string;
-  quarter: string | number;
-  summaryData: string;
-}
-
-function stubApi(activeRecords: Partial<Record<Table, Record<string, unknown>[]>>) {
-  const saved: SaveCall[] = [];
-  api.fetchApi.mockImplementation(async (action: string, payload?: Record<string, unknown>) => {
-    if (action === 'getEpiData')
-      return { data: activeRecords[payload?.targetTable as Table] ?? [] };
-    if (action === 'saveDashboardSummary') {
-      saved.push(payload as unknown as SaveCall);
-      return { data: { success: true } };
-    }
-    return { data: { success: true } };
-  });
-  return saved;
-}
-
-let client: QueryClient;
-function renderManager() {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+async function regenerate(year = '2569') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
   const wrapper = ({ children }: { children?: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
-  return renderHook(() => useUploadManager(), { wrapper }).result;
+  const { result } = renderHook(() => useUploadManager(), { wrapper });
+  await act(async () => result.current.setFiscalYear(year));
+  await act(() => result.current.handleSyncAll());
+  expect(result.current.isSyncing).toBe(false);
+  return invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
 }
 
-async function runSummaryRegeneration(
-  activeRecords: Partial<Record<Table, Record<string, unknown>[]>>,
-) {
-  const saved = stubApi(activeRecords);
-  const result = renderManager();
-  await act(async () => {
-    result.current.setFiscalYear('2569');
-  });
-  await act(async () => {
-    await result.current.handleSyncAll();
-  });
-  return saved;
-}
+/** Every message shown, as `[kind, text]`. */
+const messages = () =>
+  (['success', 'warning', 'error'] as const).flatMap((kind) =>
+    vi.mocked(toast[kind]).mock.calls.map(([text]) => [kind, text]),
+  );
 
-const savedScopes = (saved: SaveCall[]) =>
-  saved.map((call) => `${call.targetTable}_${call.fiscalYear}_${call.quarter}`);
-const allFiveRows = (table: Table) => [
-  `${table}_2569_all`,
-  `${table}_2569_1`,
-  `${table}_2569_2`,
-  `${table}_2569_3`,
-  `${table}_2569_4`,
-];
+const answers = (age_groups: string[]) =>
+  api.regenerateSummaries.mockResolvedValue({
+    fiscal_year: 2569,
+    age_groups,
+    computed_at: '2025-12-09T18:30:00.000Z',
+  });
 
 beforeEach(() => {
-  api.fetchApi.mockReset();
-  api.fetchVaccineRules.mockReset().mockResolvedValue([]);
-  parser.parseHdcFile.mockReset();
-  vi.mocked(toast.success).mockReset();
-  vi.mocked(toast.warning).mockReset();
-  vi.mocked(toast.error).mockReset();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  api.regenerateSummaries.mockReset();
+  for (const kind of ['success', 'warning', 'error'] as const) vi.mocked(toast[kind]).mockReset();
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
-describe('Issue #134 — Summary Regeneration skips Age Group tables with no Active Records', () => {
-  it('#115 regression: all four tables empty writes nothing and reports an error naming the Fiscal Year', async () => {
-    const saved = await runSummaryRegeneration({});
-    expect(saved).toEqual([]);
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(toast.warning).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith('ไม่มีข้อมูลปีงบประมาณ 2569 ในทุกกลุ่มอายุ — ไม่ได้บันทึกสรุป');
+describe('Summary Regeneration', () => {
+  it('asks for the chosen Fiscal Year once and refreshes what shows summaries', async () => {
+    answers(['1yr', '2yr', '3yr', '5yr']);
+    expect(await regenerate()).toEqual(REFRESHED);
+    expect(api.regenerateSummaries.mock.calls).toEqual([[2569]]);
+    expect(messages()).toEqual([['success', expect.any(String)]]);
   });
 
-  it('a partial run writes `_all` + Q1–Q4 for tables with data, nothing for the empty one, and warns which was skipped', async () => {
-    const saved = await runSummaryRegeneration({
-      Epi_1_Year: [recordInQ1.Epi_1_Year],
-      Epi_2_Year: [recordInQ1.Epi_2_Year],
-      Epi_3_Year: [recordInQ1.Epi_3_Year],
-    });
-    expect(savedScopes(saved)).toEqual([
-      ...allFiveRows('Epi_1_Year'),
-      ...allFiveRows('Epi_2_Year'),
-      ...allFiveRows('Epi_3_Year'),
+  it('sends nothing until a Fiscal Year is chosen (Issue #136)', async () => {
+    expect(await regenerate('')).toEqual([]);
+    expect(api.regenerateSummaries).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [['1yr', '2yr', '3yr'], '3 กลุ่มอายุ · เด็ก 5 ปี ไม่มีข้อมูลปีนี้ จึงไม่มีสรุป'],
+    [['2yr'], '1 กลุ่มอายุ · เด็ก 1 ปี, เด็ก 3 ปี, เด็ก 5 ปี ไม่มีข้อมูลปีนี้ จึงไม่มีสรุป'],
+  ])('names the Age Groups without data when only %j have any', async (ageGroups, text) => {
+    answers(ageGroups);
+    await regenerate();
+    expect(messages()).toEqual([['warning', `ประมวลผลปีงบประมาณ 2569 แล้ว ${text}`]]);
+  });
+
+  it('#115: a year without any data is no success, and its removed summaries leave the pages', async () => {
+    answers([]);
+    expect(await regenerate()).toEqual(REFRESHED);
+    expect(messages()).toEqual([
+      ['error', 'ไม่มีข้อมูลปีงบประมาณ 2569 ในทุกกลุ่มอายุ — ปีนี้จึงไม่มีสรุป Dashboard'],
     ]);
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(toast.error).not.toHaveBeenCalled();
-    expect(toast.warning).toHaveBeenCalledWith(
-      'ประมวลผลปีงบประมาณ 2569 แล้ว 3 กลุ่มอายุ · ข้ามเด็ก 5 ปี (ไม่มีข้อมูลปีนี้)',
-    );
   });
 
-  it('a failure after some tables were written still refreshes the summary queries for what was written', async () => {
-    const saved = stubApi({
-      Epi_1_Year: [recordInQ1.Epi_1_Year],
-      Epi_2_Year: [recordInQ1.Epi_2_Year],
-    });
-    api.fetchVaccineRules.mockImplementation(async (_fiscalYear: number, ageGroup: string) => {
-      if (ageGroup === '2yr') throw new Error('boom');
-      return [];
-    });
-    const result = renderManager();
-    const invalidate = vi.spyOn(client, 'invalidateQueries');
-    await act(async () => {
-      result.current.setFiscalYear('2569');
-    });
-    await act(async () => {
-      await result.current.handleSyncAll();
-    });
-    expect(savedScopes(saved)).toEqual(allFiveRows('Epi_1_Year'));
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboardSummaries'] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboardSummaryYears'] });
+  it('a refusal says that the summaries are the old ones, without the text of the server', async () => {
+    api.regenerateSummaries.mockRejectedValue(new ServerAnswerError('Synthetic', 'INTERNAL'));
+    expect(await regenerate()).toEqual([]);
+    expect(messages()).toEqual([['error', expect.stringMatching(/ไม่สำเร็จ.*ยังเป็นชุดเดิม/)]]);
   });
 
-  it('names every skipped Age Group when more than one table is empty', async () => {
-    const saved = await runSummaryRegeneration({ Epi_2_Year: [recordInQ1.Epi_2_Year] });
-    expect(savedScopes(saved)).toEqual(allFiveRows('Epi_2_Year'));
-    expect(toast.warning).toHaveBeenCalledWith(
-      'ประมวลผลปีงบประมาณ 2569 แล้ว 1 กลุ่มอายุ · ข้ามเด็ก 1 ปี, เด็ก 3 ปี, เด็ก 5 ปี (ไม่มีข้อมูลปีนี้)',
-    );
-  });
-
-  it('all four tables with data keep the plain success toast', async () => {
-    const saved = await runSummaryRegeneration({
-      Epi_1_Year: [recordInQ1.Epi_1_Year],
-      Epi_2_Year: [recordInQ1.Epi_2_Year],
-      Epi_3_Year: [recordInQ1.Epi_3_Year],
-      Epi_5_Year: [recordInQ1.Epi_5_Year],
-    });
-    expect(saved).toHaveLength(20);
-    expect(toast.success).toHaveBeenCalledTimes(1);
-    expect(toast.warning).not.toHaveBeenCalled();
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it('an empty quarter inside a table with Active Records is still saved as a real 0', async () => {
-    const saved = await runSummaryRegeneration({ Epi_1_Year: [recordInQ1.Epi_1_Year] });
-    const q2 = saved.find((call) => call.targetTable === 'Epi_1_Year' && call.quarter === 2);
-    expect(q2, 'Q2 has no births but the table has Active Records').toBeTruthy();
-    expect(JSON.parse(q2!.summaryData).total).toBe(0);
-  });
-
-  it('an empty annual birth cohort inside a table with Active Records is still saved', async () => {
-    // Active for FY2569 but born outside the FY2569 age-1 birth range (2024-10-01..2025-09-30).
-    const outsideCohort = { ...recordInQ1.Epi_1_Year, birth: '2023-05-01' };
-    const saved = await runSummaryRegeneration({ Epi_1_Year: [outsideCohort] });
-    expect(savedScopes(saved)).toEqual(allFiveRows('Epi_1_Year'));
-    expect(JSON.parse(saved[0].summaryData).total).toBe(0);
-  });
-});
-
-describe('Issue #134 — the summary step after an Import follows the same rule', () => {
-  async function runImport(activeRecords: Partial<Record<Table, Record<string, unknown>[]>>) {
-    const saved = stubApi(activeRecords);
-    parser.parseHdcFile.mockResolvedValue(parsedFile);
-    api.preflightImport.mockResolvedValue(safePreflight);
-    api.confirmImport.mockResolvedValue({ ...writtenBatch, inserted: 0 });
-    const result = renderManager();
-    await act(async () => {
-      result.current.setFiscalYear('2569');
-    });
-    await act(async () => {
-      await result.current.handleDrop([new File(['x'], 'EPI-1YEAR.xlsx')]);
-    });
-    await act(async () => {
-      await result.current.handleUpload();
-    });
-    await act(async () => {
-      await result.current.confirmUpload();
-    });
-    return { saved, result };
-  }
-
-  it('no Active Records: no summary is written, the import still succeeds with its counts', async () => {
-    const { saved, result } = await runImport({});
-    expect(saved).toEqual([]);
-    expect(result.current.status).toBe('success');
-    expect(result.current.results).toEqual({ inserted: 0, updated: 2, deactivated: 0 });
-    expect(result.current.summarySkipped).toBe(true);
-  });
-
-  it('Active Records remain: the imported table gets `_all` + Q1–Q4 and no skip notice', async () => {
-    const { saved, result } = await runImport({ Epi_1_Year: [recordInQ1.Epi_1_Year] });
-    expect(savedScopes(saved)).toEqual(allFiveRows('Epi_1_Year'));
-    expect(result.current.status).toBe('success');
-    expect(result.current.summarySkipped).toBe(false);
-  });
-});
-
-describe('Issue #238 — one Thai calendar day per operation decides the summaries', () => {
-  const mmrRule = (ageGroup: string, target_age_months: number) => ({
-    rule_id: `mmr-${ageGroup}`,
-    fiscal_year: 2569,
-    age_group: ageGroup,
-    view_type: 2,
-    vaccine_group: 'MMR',
-    display_name: 'MMR',
-    hdc_code: '',
-    required_fields: ['mmr1_date'],
-    logic_type: 'ALL',
-    is_required_for_v2: true,
-    is_active: true,
-    target_age_months,
-  });
-  // Both children reach the Target Age on 10 December 2025 and have no MMR dose.
-  const dueOnTenDecember = {
-    Epi_1_Year: [{ hoscode: '00001', pid: '1', birth: '2025-03-10', mmr1_date: '' }],
-    Epi_2_Year: [{ hoscode: '00001', pid: '2', birth: '2024-03-10', mmr1_date: '' }],
-  };
-  const originalTimeZone = process.env.TZ;
-
-  /** Regenerates from `startedAt`; the clock moves to `clockAfterFirstSave` once the first summary is saved. */
-  async function pendingCounts(startedAt: string, clockAfterFirstSave = startedAt) {
-    vi.setSystemTime(new Date(startedAt));
-    const saved = stubApi(dueOnTenDecember);
-    api.fetchVaccineRules.mockImplementation(async (_fiscalYear: number, ageGroup: string) =>
-      [mmrRule('1yr', 9), mmrRule('2yr', 21)].filter((r) => r.age_group === ageGroup),
-    );
-    const fallback = api.fetchApi.getMockImplementation()!;
-    api.fetchApi.mockImplementation(async (action: string, payload?: Record<string, unknown>) => {
-      if (action === 'saveDashboardSummary') vi.setSystemTime(new Date(clockAfterFirstSave));
-      return fallback(action, payload);
-    });
-    const result = renderManager();
-    await act(async () => {
-      result.current.setFiscalYear('2569');
-    });
-    await act(async () => {
-      await result.current.handleSyncAll();
-    });
-    return saved
-      .filter((call) => call.quarter === 'all')
-      .map((call) => JSON.parse(call.summaryData).view2PendingCount);
-  }
-
-  beforeEach(() => {
-    process.env.TZ = 'UTC';
-    vi.useFakeTimers({ toFake: ['Date'] });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    if (originalTimeZone === undefined) delete process.env.TZ;
-    else process.env.TZ = originalTimeZone;
-  });
-
-  it('uses the Thai day, not the machine day, just after midnight in Thailand', async () => {
-    expect(await pendingCounts('2025-12-09T16:30:00Z')).toEqual([1, 1]); // 23:30 on 9 December
-    expect(await pendingCounts('2025-12-09T18:30:00Z')).toEqual([0, 0]); // 01:30 on 10 December
-  });
-
-  it('keeps the day it started on for every Age Group when midnight passes during the run', async () => {
-    expect(await pendingCounts('2025-12-09T16:59:00Z', '2025-12-09T17:01:00Z')).toEqual([1, 1]);
+  it('after a Lost Response the summaries may be new, so the pages are refreshed', async () => {
+    api.regenerateSummaries.mockRejectedValue(new LostResponseError());
+    expect(await regenerate()).toEqual(REFRESHED);
+    expect(messages()).toEqual([['error', expect.stringMatching(/อาจประมวลผลแล้ว/)]]);
   });
 });
