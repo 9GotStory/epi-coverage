@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import type { SessionUser } from '../src/shared/auth';
-import { type D1Target, LOCAL_D1_ID, runCf, writeSession } from './syntheticSession.ts';
+import { type D1Target, runCf, runSql, writeSession } from './syntheticSession.ts';
 
 /**
  * `pnpm session`: signs a synthetic User in to the local or the staging database and shows the cookie to
@@ -54,10 +54,11 @@ function stagingDatabase(): D1Target {
   const database = databases.find(({ name }) => name === STAGING); // `--name` only searches
   if (!database) throw new Refusal(`Your Cloudflare account has no database named ${STAGING}.`);
 
+  const target = { remoteId: database.uuid };
   const users = onCloudflare(
     () =>
-      JSON.parse(runCf(['d1', 'raw', database.uuid, '--sql', 'SELECT count(*) FROM users']))[0]
-        .results.rows[0][0] as unknown,
+      JSON.parse(runSql(target, ['--sql', 'SELECT count(*) FROM users']))[0].results
+        .rows[0][0] as unknown,
   );
   if (!(Number(users) > 0)) {
     throw new Refusal(
@@ -65,7 +66,7 @@ function stagingDatabase(): D1Target {
         'working. Sign in to staging with that Google account first.',
     );
   }
-  return [database.uuid];
+  return target;
 }
 
 function writeLocally<Answer>(write: () => Answer): Answer {
@@ -92,7 +93,7 @@ function signIn() {
     role,
     status: 'approved',
   };
-  const target = staging ? stagingDatabase() : [LOCAL_D1_ID, '--local'];
+  const target: D1Target = staging ? stagingDatabase() : { local: true };
   const write = () => writeSession(target, user);
   const { id, expiresAt } = staging ? onCloudflare(write) : writeLocally(write);
 

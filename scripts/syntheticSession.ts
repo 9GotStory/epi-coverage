@@ -12,8 +12,8 @@ export const LOCAL_D1_ID = '00000000-0000-4000-8000-000000000000';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
-/** The arguments with which `cf d1 raw` reaches a database. Without `--local` it is a remote one. */
-export type D1Target = string[];
+/** A remote database has to be named as one: `cf` reaches for Cloudflare whenever `--local` is missing. */
+export type D1Target = { local: true; persistTo?: string } | { remoteId: string };
 
 export type Statement = { sql: string; params: string[] };
 
@@ -32,13 +32,19 @@ export function runCf(args: string[]) {
   return execFileSync(cf, args, { cwd: REPO_ROOT, encoding: 'utf8', stdio: 'pipe' });
 }
 
+export function runSql(target: D1Target, args: string[]) {
+  if ('remoteId' in target) return runCf(['d1', 'raw', target.remoteId, ...args]);
+  const persist = target.persistTo ? ['--persist-to', target.persistTo] : [];
+  return runCf(['d1', 'raw', LOCAL_D1_ID, '--local', ...persist, ...args]);
+}
+
 /**
  * Several processes may write to one local database, so SQLite may answer that another one is writing.
  * The batch is one transaction, so that attempt wrote nothing and is repeated. Nothing else is.
  */
 export function writeToD1(target: D1Target, batch: Statement[], attemptsLeft = 5) {
   try {
-    runCf(['d1', 'raw', ...target, '--batch', JSON.stringify(batch)]);
+    runSql(target, ['--batch', JSON.stringify(batch)]);
   } catch (error) {
     if (attemptsLeft <= 1 || !String(error).includes('SQLITE_BUSY')) throw error;
     writeToD1(target, batch, attemptsLeft - 1);

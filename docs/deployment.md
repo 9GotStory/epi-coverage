@@ -80,12 +80,12 @@ pnpm session --role admin             # local database
 pnpm session --role user --staging    # staging database
 ```
 
-The Role is `user`, `admin` or `superadmin`. Add `--facility` for a Facility Code other than `06422`. The Session lasts 1 hour. Each Role and Facility Code has one User, for example `synthetic-admin-06422@example.test`, which is how the User list and the Audit Log show it. Running the command again resets that User and changes no other. It does not add the Facility: do that under **สถานบริการ** on `/admin`.
+The Role is `user`, `admin` or `superadmin`. Add `--facility` for a Facility Code other than `06422`. The Session lasts 1 hour. Each Role and Facility Code has one User, for example `synthetic-admin-06422@example.test`, which is how the User list and the Audit Log show it. Running the command again resets that User and changes no other. The Audit Log records what the User does, but not this sign-in. The command does not add the Facility: do that under **สถานบริการ** on `/admin`.
 
-- **Local** needs an up-to-date database: `pnpm db:migrate:local`.
+- **Local** needs an up-to-date database: `pnpm db:migrate:local`. In an empty one, the synthetic User is the first User, so `FIRST_SUPERADMIN_EMAIL` no longer works there; use `--role superadmin` instead.
 - **Staging** uses your own Cloudflare sign-in (`pnpm exec cf auth login`). That sign-in may also reach production, so the command writes only to a database named `epi-coverage-staging`, and only if it already has a User ([why](#worker-secrets)). There is no option for production. Without access to Cloudflare, sign in with Google and ask for approval.
 
-The command shows the cookie once. Anyone who has it is signed in as that User, so do not share it.
+The command shows the cookie once. Anyone who has it is signed in as that User, so do not share it, save it or type it into a shell, which keeps a history.
 
 To put it in Chrome or Edge, use a private window, so that your own sign-in stays as it is:
 
@@ -94,11 +94,7 @@ To put it in Chrome or Edge, use a private window, so that your own sign-in stay
 3. Double-click the cell under **Secure**, tick the box and press Enter. Do the same under **HttpOnly**.
 4. Double-click `x`, replace it with `__Host-epi_session`, press Enter and reload the page.
 
-To change to another User later, replace only the value. With `playwright-cli`, one command does it all:
-
-```bash
-playwright-cli cookie-set __Host-epi_session "<value>" --secure --httpOnly
-```
+To change to another User later, replace only the value.
 
 ## Which commit is deployed
 

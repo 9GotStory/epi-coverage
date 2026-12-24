@@ -6,11 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { LOCAL_D1_ID } from './syntheticSession';
 
 const COMMAND = path.join(import.meta.dirname, 'session.ts');
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const REAL_CF = path.join(REPO_ROOT, 'node_modules/.bin/cf');
-const LOCAL_D1_ID = '00000000-0000-4000-8000-000000000000';
 
 // Synthetic values. None of them belongs to a real account.
 const ACCOUNT_ID = '0123456789abcdef0123456789abcdef';
@@ -22,7 +22,7 @@ const OTHER_ID = '44444444-4444-4444-8444-444444444444';
 const FAKE_CF = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE_STATE/calls"
 on() { exec '${REAL_CF}' d1 raw ${LOCAL_D1_ID} --local --persist-to "$FAKE_STATE/$1" "\${@:2}"; }
-if [[ -n "$FAKE_OUTAGE" ]]; then
+if [[ -n "$FAKE_OUTAGE" && "$*" == *"$FAKE_OUTAGE"* ]]; then
   echo 'Failed: /accounts/${ACCOUNT_ID}/d1/database/${STAGING_ID}' >&2; exit 1
 fi
 case "$*" in
@@ -197,13 +197,29 @@ describe('developer Session command', { timeout: 60_000 }, () => {
     expect(rows('staging', 'SELECT * FROM users')).toEqual([]);
   });
 
-  it('reports a failure of Cloudflare without the ids in it', () => {
-    const { status, output } = session(['--role', 'admin', '--staging'], { FAKE_OUTAGE: '1' });
+  it.each([
+    ['finding the database', 'd1 list'],
+    ['counting its Users', 'SELECT count'],
+    ['writing the Session', '--batch'],
+  ])('shows no id when Cloudflare fails at %s', (_, call) => {
+    givenRealUser('staging');
+
+    const { status, output } = session(['--role', 'admin', '--staging'], { FAKE_OUTAGE: call });
 
     expect(status).toBe(1);
     expect(output).toContain('cf auth whoami');
     expect(output).not.toContain(ACCOUNT_ID);
     expect(output).not.toContain(STAGING_ID);
+  });
+
+  it('says how to bring a local database up to date', () => {
+    fs.rmSync(path.join(state, 'local'), { recursive: true });
+
+    const { status, output } = session(['--role', 'admin']);
+
+    expect(status).toBe(1);
+    expect(output).toContain('pnpm db:migrate:local');
+    expect(cookieIn(output)).toBe('');
   });
 
   it.each([

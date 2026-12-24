@@ -1,4 +1,5 @@
 import {
+  type D1Target,
   LOCAL_D1_ID,
   newCookieId,
   type Statement,
@@ -12,7 +13,7 @@ export { LOCAL_D1_ID, type SyntheticAccount };
 /** The local Worker under test and its own local D1, apart from the developer's (Issue #239). */
 export const E2E_STATE_DIR = '.cloudflare/e2e-state';
 
-const E2E_D1 = [LOCAL_D1_ID, '--local', '--persist-to', E2E_STATE_DIR];
+const E2E_D1: D1Target = { local: true, persistTo: E2E_STATE_DIR };
 
 const writeToLocalD1 = (batch: Statement[]) => writeToD1(E2E_D1, batch);
 
