@@ -1,3 +1,4 @@
+import type { ImportMode } from '@shared/imports';
 import { useDropzone } from 'react-dropzone';
 import {
   UploadCloud,
@@ -35,6 +36,8 @@ export function UploadDashboard() {
     setFiscalYear,
     targetTable,
     setTargetTable,
+    importMode,
+    setImportMode,
     isUploading,
     status,
     errorMsg,
@@ -181,19 +184,18 @@ export function UploadDashboard() {
           </label>
           <select
             id="import-mode"
-            defaultValue="merge"
+            value={importMode}
+            onChange={(event) => setImportMode(event.target.value as ImportMode)}
             disabled={isUploading || status === 'success' || status === 'confirming'}
             className="block w-full border rounded-md p-3"
           >
             <option value="merge">เติม / อัปเดตข้อมูล — คงรายชื่อที่ไม่ได้ส่งมา</option>
-            {/* Full-File Sync comes to the Worker with Issue #248 */}
-            <option value="sync" disabled>
-              ซิงค์ไฟล์เต็ม — ยังใช้ไม่ได้ชั่วคราว
-            </option>
+            <option value="sync">ซิงค์ไฟล์เต็ม — ปิดสถานะรายชื่อที่หายจากไฟล์ในหน่วยบริการและปีนี้</option>
           </select>
           <p className="text-sm text-muted-foreground">
             คอลัมน์ที่ไฟล์ไม่มีจะคงค่าเดิม ส่วนเซลล์ว่างในคอลัมน์ที่ส่งมาจะล้างค่านั้น
           </p>
+          {importMode === 'sync' && <p role="status">ใช้ไฟล์รายชื่อครบทุกคนของหน่วยบริการที่อยู่ในไฟล์เท่านั้น</p>}
           {sourceColumns.length > 0 && (
             <details className="text-sm">
               <summary>ตรวจคอลัมน์ก่อนนำเข้า</summary>

@@ -23,7 +23,7 @@ import {
   sendPreflight,
   workbookFile,
 } from './test/imports';
-import { browser, signedInAs } from './test/signIn';
+import { type Browser, browser, signedInAs } from './test/signIn';
 import { codeOf, eventsSeenBy } from './test/vaccineRules';
 
 beforeEach(resetRecords);
@@ -54,6 +54,25 @@ const storedChildren = async (count: number, overrides: Parameters<typeof givenR
   }
 };
 
+/** A browser of the same Session, for which `meanwhile` happens between reading the records and writing. */
+const interrupted = (tab: Browser, meanwhile: () => Promise<unknown>) => {
+  let batches = 0;
+  const batch: D1Database['batch'] = async (statements) => {
+    if (++batches === 2) await meanwhile();
+    return env.DB.batch(statements);
+  };
+  const db = new Proxy(env.DB, {
+    get: (target, name) => {
+      if (name === 'batch') return batch;
+      const value = Reflect.get(target, name) as unknown;
+      return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+    },
+  });
+  const slow = browser(undefined, { ...env, DB: db } as typeof env);
+  for (const [name, value] of tab.cookies) slow.cookies.set(name, value);
+  return { slow, happened: () => batches === 2 };
+};
+
 describe('Preflight', () => {
   it('reports how the file would change the Active Records, per Facility too, and writes nothing', async () => {
     await storedChildren(3);
@@ -74,6 +93,7 @@ describe('Preflight', () => {
       age_group: '1yr',
       mode: 'merge',
       fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
+      progress: 0,
       active_before: 3,
       matched: 3,
       new_records: 2,
@@ -449,6 +469,175 @@ describe('a confirmed Import', () => {
   });
 });
 
+describe('Full-File Sync', () => {
+  const stateOf = async (condition = 'TRUE') =>
+    (
+      await env.DB.prepare(
+        `SELECT hoscode, pid, is_active, deactivated_by_batch FROM epi_records
+         WHERE ${condition} ORDER BY id`,
+      ).all()
+    ).results;
+
+  it('Preflight reports whom it would deactivate, per Facility too, and writes nothing', async () => {
+    await storedChildren(5);
+    await storedChild({ pid: '9', cid: '0000000000009', is_active: 0 }); // counts for nobody
+    await storedChild({ hoscode: '06422', pid: '7', cid: '0000000000007' });
+    await storedChild({ hoscode: '06499', pid: '8', cid: '0000000000008' }); // not in the file
+    const tab = await importer();
+    const before = await everythingStored();
+
+    const file = [...children(4), child({ hoscode: '06422', cid: '0000000000007' })];
+    const answer = await preflight(tab, file, undefined, 'sync');
+
+    expect(answer).toMatchObject({
+      mode: 'sync',
+      active_before: 6,
+      matched: 5,
+      new_records: 0,
+      would_deactivate: 1,
+      facilities: [
+        { hoscode: '00588', active_before: 5, would_deactivate: 1 },
+        { hoscode: '06422', active_before: 1, would_deactivate: 0 },
+      ],
+      risk: { zero_match_hoscodes: [], shrink_over_threshold: false },
+      required_confirmations: null,
+    });
+    expect(await everythingStored()).toEqual(before);
+  });
+
+  it('asks for the number of children it would deactivate when that is more than 20%', async () => {
+    await storedChildren(10);
+    const tab = await importer();
+    const keeping = (count: number) => preflight(tab, children(count), undefined, 'sync');
+
+    expect(await keeping(8)).toMatchObject({
+      would_deactivate: 2,
+      risk: { shrink_over_threshold: false },
+      required_confirmations: null,
+    });
+    expect(await keeping(7)).toMatchObject({
+      would_deactivate: 3,
+      shrink_threshold: 0.2,
+      risk: { shrink_over_threshold: true },
+      required_confirmations: { existing_children: 3 },
+    });
+    expect((await preflight(tab, children(7))).risk.shrink_over_threshold).toBe(false);
+  });
+
+  it('asks for that number too when no child of one Facility matches, however few they are', async () => {
+    await storedChildren(20);
+    await storedChild({ hoscode: '06422', pid: '50', cid: '0000000000050' });
+    const file = [...children(20), ...children(3, { hoscode: '06422' }, 60)];
+
+    const answer = await preflight(await importer(), file, undefined, 'sync');
+
+    expect(answer.risk).toMatchObject({
+      zero_match_hoscodes: ['06422'],
+      shrink_over_threshold: false,
+    });
+    expect(answer.required_confirmations).toEqual({ existing_children: 1 });
+  });
+
+  it('deactivates and keeps those of its Facilities who are not in the file, and names the Batch', async () => {
+    await storedChildren(3);
+    await storedChild({ pid: '9', cid: '9'.repeat(13), is_active: 0, deactivated_by_batch: 'old' });
+    await storedChild({ hoscode: '06422', pid: '7', cid: '0000000000007' });
+    await storedChild({ age_group: '2yr', pid: '2', cid: '0000000000002' });
+    await storedChild({ fiscal_year: 2570, pid: '2', cid: '0000000000002' });
+    const tab = await importer();
+
+    const batch = await importFile(tab, [child(), child({ cid: '0000000000004' })], {
+      mode: 'sync',
+    });
+
+    expect(batch).toMatchObject({ mode: 'sync', inserted: 1, updated: 1, deactivated: 2 });
+    expect(await historyOf(tab)).toEqual([batch]);
+    const active = { is_active: 1, deactivated_by_batch: null };
+    const deactivated = { is_active: 0, deactivated_by_batch: batch.batch_id };
+    expect(await stateOf("age_group = '1yr' AND fiscal_year = 2569")).toEqual([
+      { hoscode: '00588', pid: '1', ...active },
+      { hoscode: '00588', pid: '2', ...deactivated },
+      { hoscode: '00588', pid: '3', ...deactivated },
+      { hoscode: '00588', pid: '9', is_active: 0, deactivated_by_batch: 'old' },
+      { hoscode: '06422', pid: '7', ...active }, // a Facility that the file does not have
+      { hoscode: '00588', pid: '4', ...active },
+    ]);
+    expect(await pidsSeenBy(tab, '2569/1yr')).toEqual(['1', '7', '4']);
+    expect(await pidsSeenBy(tab, '2569/2yr')).toEqual(['2']);
+    expect(await pidsSeenBy(tab, '2570/1yr')).toEqual(['2']);
+  });
+
+  it('tells the Audit Log how many children it deactivated, in one event', async () => {
+    await storedChildren(3);
+    const tab = await importer();
+    const { batch_id } = await importFile(tab, [child()], { mode: 'sync' });
+
+    const events = await eventsSeenBy(tab);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.details).toBe(
+      `Batch ${batch_id}: 2 deactivated (sync). 1yr FY 2569: 0 inserted, 1 updated; ` +
+        'preflight: matched 1, new 0, would deactivate 2 of 3 active; zero-match facilities [], ' +
+        'shrink over threshold true; outside cohort birth range 2024-10-01..2025-09-30: 0; ' +
+        'typed existing children 2; facilities [00588]',
+    );
+  });
+
+  it('brings a child back when a later file has them again', async () => {
+    const tab = await importer();
+    await importFile(tab, children(6));
+    await importFile(tab, children(5), { mode: 'sync' });
+    expect(await pidsSeenBy(tab, '2569/1yr')).toEqual(['1', '2', '3', '4', '5']);
+    await importFile(tab, children(6), { mode: 'sync' });
+    expect(await stateOf("pid = '6'")).toEqual([
+      { hoscode: '00588', pid: '6', is_active: 1, deactivated_by_batch: null },
+    ]);
+  });
+
+  it.each([
+    ['sync', 'merge'],
+    ['merge', 'sync'],
+  ] as const)(
+    'a Preflight in the mode %s confirms no Import in the mode %s',
+    async (seen, sent) => {
+      await storedChildren(6);
+      const tab = await importer();
+      const { fingerprint, progress } = await preflight(tab, children(5), undefined, seen);
+      const before = await everythingStored();
+
+      const response = await sendConfirmation(tab, children(5), {
+        fingerprint,
+        progress,
+        mode: sent,
+      });
+
+      expect(response.status).toBe(409);
+      expect(await codeOf(response)).toBe('DIFFERENT_FILE');
+      expect(await everythingStored()).toEqual(before);
+    },
+  );
+
+  it('a mode that does not exist is refused', async () => {
+    const tab = await importer();
+    for (const response of [
+      await sendPreflight(tab, [child()], undefined, { mode: 'replace' }),
+      await sendConfirmation(tab, [child()], { fingerprint: 'x', mode: 'replace' }),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(await codeOf(response)).toBe('INVALID_IMPORT_REQUEST');
+    }
+  });
+
+  it('deactivates nobody when the file is not valid', async () => {
+    await storedChildren(6);
+    const tab = await importer();
+    const before = await everythingStored();
+    const file = [...children(5), child({ cid: '0000000000007', birth: '2025-02-30' })];
+    const response = await sendPreflight(tab, file, undefined, { mode: 'sync' });
+    expect(await codeOf(response)).toBe('INVALID_IMPORT_FILE');
+    expect(await everythingStored()).toEqual(before);
+  });
+});
+
 describe('what a confirmation has to bring', () => {
   const refused = async (response: Response, status: number, code: string) => {
     expect(await codeOf(response)).toBe(code);
@@ -457,11 +646,15 @@ describe('what a confirmation has to bring', () => {
 
   it('refuses a file other than the one that was preflighted', async () => {
     const tab = await importer();
-    const { fingerprint } = await preflight(tab, [child()]);
+    const { fingerprint, progress } = await preflight(tab, [child()]);
     const before = await everythingStored();
 
     const changed = [child({ bcg_date: '2025-01-02' })];
-    await refused(await sendConfirmation(tab, changed, { fingerprint }), 409, 'DIFFERENT_FILE');
+    await refused(
+      await sendConfirmation(tab, changed, { fingerprint, progress }),
+      409,
+      'DIFFERENT_FILE',
+    );
     await refused(await sendConfirmation(tab, [child()], {}), 409, 'DIFFERENT_FILE');
     expect(await everythingStored()).toEqual(before);
   });
@@ -470,15 +663,21 @@ describe('what a confirmation has to bring', () => {
     'refuses a Preflight of another Fiscal Year or Age Group (%s)',
     async (path) => {
       const tab = await importer();
-      const { fingerprint } = await preflight(tab, [child()]);
-      const response = await sendConfirmation(tab, [child()], { fingerprint }, undefined, path);
+      const { fingerprint, progress } = await preflight(tab, [child()]);
+      const response = await sendConfirmation(
+        tab,
+        [child()],
+        { fingerprint, progress },
+        undefined,
+        path,
+      );
       await refused(response, 409, 'DIFFERENT_FILE');
     },
   );
 
   it('refuses the Preflight of another administrator', async () => {
-    const { fingerprint } = await preflight(await importer(), [child()]);
-    const response = await sendConfirmation(await importer(), [child()], { fingerprint });
+    const { fingerprint, progress } = await preflight(await importer(), [child()]);
+    const response = await sendConfirmation(await importer(), [child()], { fingerprint, progress });
     await refused(response, 409, 'DIFFERENT_FILE');
   });
 
@@ -493,13 +692,14 @@ describe('what a confirmation has to bring', () => {
     await storedChild({ pid: '99', cid: '0000000000099' });
     const file = [...children(2), child({ cid: '0000000000003', birth: '2024-03-01' })];
     const tab = await importer();
-    const { fingerprint } = await preflight(tab, file);
+    const { fingerprint, progress } = await preflight(tab, file);
     const before = await everythingStored();
 
-    const response = await sendConfirmation(tab, file, { fingerprint, ...typed } as Record<
-      string,
-      string
-    >);
+    const response = await sendConfirmation(tab, file, {
+      fingerprint,
+      progress,
+      ...typed,
+    } as Record<string, string | number>);
 
     await refused(response, 409, 'TYPED_NUMBER_MISMATCH');
     expect(await everythingStored()).toEqual(before);
@@ -509,9 +709,11 @@ describe('what a confirmation has to bring', () => {
     await storedChild({ pid: '99', cid: '0000000000099' });
     const file = [...children(2), child({ cid: '0000000000003', birth: '2024-03-01' })];
     const tab = await importer();
-    const { fingerprint } = await preflight(tab, file);
+    const { fingerprint, progress } = await preflight(tab, file);
     const typed = { existing_children: ' 3 ', outside_cohort: '1' };
-    expect((await sendConfirmation(tab, file, { fingerprint, ...typed })).status).toBe(200);
+    expect((await sendConfirmation(tab, file, { fingerprint, progress, ...typed })).status).toBe(
+      200,
+    );
     const [event] = await eventsSeenBy(tab);
     expect(event!.details).toContain(
       'zero-match facilities [00588], shrink over threshold false; ' +
@@ -522,19 +724,19 @@ describe('what a confirmation has to bring', () => {
 
   it('asks again when the file became risky after its Preflight', async () => {
     const tab = await importer();
-    const { fingerprint, required_confirmations } = await preflight(tab, [child()]);
+    const { fingerprint, progress, required_confirmations } = await preflight(tab, [child()]);
     expect(required_confirmations).toBeNull();
     await storedChild({ pid: '99', cid: '0000000000099' });
 
-    const response = await sendConfirmation(tab, [child()], { fingerprint });
+    const response = await sendConfirmation(tab, [child()], { fingerprint, progress });
     await refused(response, 409, 'TYPED_NUMBER_MISMATCH');
     expect(await historyOf(tab)).toEqual([]);
   });
 
   it('needs a command reference that is a UUID', async () => {
     const tab = await importer();
-    const { fingerprint } = await preflight(tab, [child()]);
-    const response = await sendConfirmation(tab, [child()], { fingerprint }, 'batch-1');
+    const { fingerprint, progress } = await preflight(tab, [child()]);
+    const response = await sendConfirmation(tab, [child()], { fingerprint, progress }, 'batch-1');
     await refused(response, 400, 'INVALID_IMPORT_REQUEST');
   });
 });
@@ -548,8 +750,8 @@ describe('the same command reference sent again', () => {
     await importFile(tab, [child({ cid: '0000000000003' }), child()]); // life goes on
     const before = await everythingStored();
 
-    const { fingerprint } = await preflight(tab, file);
-    const again = await sendConfirmation(tab, file, { fingerprint }, batchId);
+    const { fingerprint, progress } = await preflight(tab, file);
+    const again = await sendConfirmation(tab, file, { fingerprint, progress }, batchId);
 
     expect(again.status).toBe(200);
     expect(await again.json()).toEqual(first);
@@ -560,9 +762,9 @@ describe('the same command reference sent again', () => {
     await storedChild({ pid: '99', cid: '0000000000099' });
     const tab = await importer();
     const batchId = crypto.randomUUID();
-    const { fingerprint } = await preflight(tab, [child()]);
+    const { fingerprint, progress } = await preflight(tab, [child()]);
     const confirm = () =>
-      sendConfirmation(tab, [child()], { fingerprint, existing_children: '1' }, batchId);
+      sendConfirmation(tab, [child()], { fingerprint, progress, existing_children: '1' }, batchId);
     const first = await confirm();
     expect(first.status).toBe(200);
     expect(await (await confirm()).json()).toEqual(await first.json());
@@ -576,8 +778,8 @@ describe('the same command reference sent again', () => {
     const before = await everythingStored();
 
     const other = children(2);
-    const { fingerprint } = await preflight(tab, other);
-    const response = await sendConfirmation(tab, other, { fingerprint }, batchId);
+    const { fingerprint, progress } = await preflight(tab, other);
+    const response = await sendConfirmation(tab, other, { fingerprint, progress }, batchId);
 
     expect(response.status).toBe(409);
     expect(await codeOf(response)).toBe('REFERENCE_USED');
@@ -587,14 +789,47 @@ describe('the same command reference sent again', () => {
   it('writes one Batch when both arrive at once, and answers both the same', async () => {
     const tab = await importer();
     const batchId = crypto.randomUUID();
-    const { fingerprint } = await preflight(tab, [child()]);
+    const { fingerprint, progress } = await preflight(tab, [child()]);
     const answers = await Promise.all(
-      [1, 2].map(() => sendConfirmation(tab, [child()], { fingerprint }, batchId)),
+      [1, 2].map(() => sendConfirmation(tab, [child()], { fingerprint, progress }, batchId)),
     );
     expect(answers.map(({ status }) => status)).toEqual([200, 200]);
     expect(await answers[0]!.json()).toEqual(await answers[1]!.json());
     expect(await historyOf(tab)).toHaveLength(1);
     expect(await eventsOf('cleanup_epi_data')).toHaveLength(1);
+  });
+
+  it('answers the original outcome when the other one commits just before this one writes', async () => {
+    const tab = await importer();
+    const batchId = crypto.randomUUID();
+    const { fingerprint, progress } = await preflight(tab, [child()]);
+    const confirm = (as: Browser) =>
+      sendConfirmation(as, [child()], { fingerprint, progress }, batchId);
+    let first: unknown;
+    const { slow } = interrupted(tab, async () => {
+      first = await (await confirm(tab)).json();
+    });
+
+    const second = await confirm(slow);
+
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual(first);
+    expect(await historyOf(tab)).toEqual([first]);
+  });
+
+  it('is refused when it writes another file, of another Facility, just before this one writes', async () => {
+    const tab = await importer();
+    const batchId = crypto.randomUUID();
+    const { fingerprint, progress } = await preflight(tab, [child()]);
+    const { slow } = interrupted(tab, () =>
+      importFile(tab, [child({ hoscode: '06422' })], { batchId }),
+    );
+
+    const response = await sendConfirmation(slow, [child()], { fingerprint, progress }, batchId);
+
+    expect(await codeOf(response)).toBe('REFERENCE_USED');
+    expect(response.status).toBe(409);
+    expect((await historyOf(tab)).map(({ hoscodes }) => hoscodes)).toEqual([['06422']]);
   });
 });
 
@@ -616,12 +851,12 @@ describe('all or nothing', () => {
     await storedChild({ fields: '{"addr":"before"}' });
     const tab = await importer();
     const file = children(1200, { addr: 'after' });
-    const { fingerprint } = await preflight(tab, file);
+    const { fingerprint, progress } = await preflight(tab, file);
     const batchId = crypto.randomUUID();
     const before = await everythingStored();
     await failWhen(table, condition);
 
-    const response = await sendConfirmation(tab, file, { fingerprint }, batchId);
+    const response = await sendConfirmation(tab, file, { fingerprint, progress }, batchId);
 
     expect(response.status).toBe(500);
     expect(await everythingStored()).toEqual(before);
@@ -632,37 +867,141 @@ describe('all or nothing', () => {
 
     // The reference is free: the same confirmation works once the database does
     await env.DB.prepare('DROP TRIGGER forced_failure').run();
-    expect((await sendConfirmation(tab, file, { fingerprint }, batchId)).status).toBe(200);
+    expect((await sendConfirmation(tab, file, { fingerprint, progress }, batchId)).status).toBe(
+      200,
+    );
   });
 
-  it('refuses a Batch that was decided on records another Import has changed since', async () => {
+  it('a failure while writing the event of a Full-File Sync deactivates nobody', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await storedChildren(6);
+    const tab = await importer();
+    const { fingerprint, progress } = await preflight(tab, children(5), undefined, 'sync');
+    const before = await everythingStored();
+    await failWhen('audit_logs', "NEW.action = 'cleanup_epi_data'");
+
+    const response = await sendConfirmation(tab, children(5), {
+      fingerprint,
+      progress,
+      mode: 'sync',
+    });
+
+    expect(response.status).toBe(500);
+    expect(await everythingStored()).toEqual(before);
+  });
+});
+
+describe('a Stale Preflight', () => {
+  const refusedAsStale = async (response: Response) => {
+    expect(await codeOf(response)).toBe('STALE_PREFLIGHT');
+    expect(response.status).toBe(409);
+  };
+  /** A file for two Facilities, of which other Imports touch one. */
+  const twoFacilities = [child(), child({ hoscode: '06422', cid: '0000000000002' })];
+
+  it('is refused after another Batch touched one of its Facilities, until it is run again', async () => {
+    const tab = await importer();
+    const { fingerprint, progress } = await preflight(tab, twoFacilities);
+    await importFile(await importer(), [child({ hoscode: '06422', cid: '0000000000003' })]);
+    const before = await everythingStored();
+
+    await refusedAsStale(await sendConfirmation(tab, twoFacilities, { fingerprint, progress }));
+
+    expect(await everythingStored()).toEqual(before);
+    expect(await importFile(tab, twoFacilities)).toMatchObject({ inserted: 2 });
+  });
+
+  it('is refused after an Import Undo of such a Batch', async () => {
+    const tab = await importer();
+    const { batch_id } = await importFile(tab, [child({ hoscode: '06422' })]);
+    const { fingerprint, progress } = await preflight(tab, twoFacilities);
+    // Issue #249 brings the request that does this
+    await env.DB.prepare('UPDATE import_batches SET undone_at = imported_at WHERE batch_id = ?')
+      .bind(batch_id)
+      .run();
+    const before = await everythingStored();
+
+    await refusedAsStale(await sendConfirmation(tab, twoFacilities, { fingerprint, progress }));
+
+    expect(await everythingStored()).toEqual(before);
+  });
+
+  it('is not made by Batches of other Facilities, Fiscal Years or Age Groups, nor by a Preflight', async () => {
+    const tab = await importer();
     const other = await importer();
+    const { fingerprint, progress } = await preflight(tab, twoFacilities);
+    await importFile(other, [child({ hoscode: '06499' })]);
+    await importFile(other, twoFacilities, { path: '2570/1yr' });
+    await importFile(other, twoFacilities, { path: '2569/2yr' });
+    await preflight(other, twoFacilities);
+
+    const response = await sendConfirmation(tab, twoFacilities, { fingerprint, progress });
+    expect(response.status).toBe(200);
+  });
+
+  it('is what a confirmation has when it does not say what its Preflight saw', async () => {
     const tab = await importer();
     const { fingerprint } = await preflight(tab, [child()]);
+    await refusedAsStale(await sendConfirmation(tab, [child()], { fingerprint }));
+    expect(await historyOf(tab)).toEqual([]);
+  });
 
-    // The other Import commits after this one has read the records and before it writes
-    let batches = 0;
-    const batch: D1Database['batch'] = async (statements) => {
-      if (++batches === 2) await importFile(other, children(3));
-      return env.DB.batch(statements);
-    };
-    const db = new Proxy(env.DB, {
-      get: (target, name) => {
-        if (name === 'batch') return batch;
-        const value = Reflect.get(target, name) as unknown;
-        return typeof value === 'function' ? (value.bind(target) as unknown) : value;
-      },
-    });
-    const slow = browser(undefined, { ...env, DB: db } as typeof env);
-    for (const [name, value] of tab.cookies) slow.cookies.set(name, value);
+  it('of two competing confirmations exactly one succeeds', async () => {
+    await storedChildren(6);
+    const rivals = await Promise.all(
+      [5, 6].map(async (count) => {
+        const tab = await importer();
+        const file = children(count);
+        return { tab, file, seen: await preflight(tab, file, undefined, 'sync') };
+      }),
+    );
 
-    const response = await sendConfirmation(slow, [child()], { fingerprint });
+    const answers = await Promise.all(
+      rivals.map(({ tab, file, seen: { fingerprint, progress } }) =>
+        sendConfirmation(tab, file, { fingerprint, progress, mode: 'sync' }),
+      ),
+    );
 
-    expect(batches).toBe(2);
-    expect(response.status).toBe(409);
-    expect(await codeOf(response)).toBe('CHANGED_MEANWHILE');
-    expect(await historyOf(other)).toHaveLength(1);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+    await refusedAsStale(answers.find(({ status }) => status === 409)!);
+    const winner = await answers.find(({ status }) => status === 200)!.json();
+    expect(await historyOf(rivals[0]!.tab)).toEqual([winner]);
     expect(await eventsOf('cleanup_epi_data')).toHaveLength(1);
+  });
+
+  it('is refused by the write transaction when the other Batch commits just before it', async () => {
+    await storedChildren(3);
+    const other = await importer();
+    const tab = await importer();
+    const typed = { existing_children: 2, mode: 'sync' };
+    const { fingerprint, progress } = await preflight(tab, [child()], undefined, 'sync');
+    let before: unknown;
+    const { slow, happened } = interrupted(tab, async () => {
+      await importFile(other, children(3));
+      before = await everythingStored();
+    });
+
+    const response = await sendConfirmation(slow, [child()], { fingerprint, progress, ...typed });
+
+    await refusedAsStale(response);
+    expect(happened()).toBe(true);
+    expect(await everythingStored()).toEqual(before);
+    expect(await pidsSeenBy(other, '2569/1yr')).toEqual(['1', '2', '3']);
+  });
+
+  it('is not made by a Batch of another Facility that commits just before it', async () => {
+    const other = await importer();
+    const tab = await importer();
+    const { fingerprint, progress } = await preflight(tab, [child()]);
+    const { slow, happened } = interrupted(tab, () =>
+      importFile(other, [child({ hoscode: '06422' })]),
+    );
+
+    const response = await sendConfirmation(slow, [child()], { fingerprint, progress });
+
+    expect(response.status).toBe(200);
+    expect(happened()).toBe(true);
+    expect((await historyOf(tab)).map(({ hoscodes }) => hoscodes)).toEqual([['00588'], ['06422']]);
   });
 });
 

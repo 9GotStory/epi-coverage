@@ -75,19 +75,20 @@ _หมายเหตุ: ทุกฟิลด์ที่มีคำว่�
 
 ### 2.2 `import_batches` (ชุดนำเข้าใน D1)
 
-ตารางใน D1 (`migrations/0007_create_import_batches.sql`, [ADR-0020](adr/0020-import-and-import-undo-are-one-transaction.md)) แทนชีต `epi_import_batches` หนึ่งแถวต่อหนึ่ง Batch ([`CONTEXT.md`](../CONTEXT.md) §28) เขียนพร้อมข้อมูลเด็กและ audit ใน transaction เดียว จึงไม่มีสถานะและไม่มีชุดที่ค้าง ไม่มีข้อมูลรายบุคคล
+ตารางใน D1 (`migrations/0007_create_import_batches.sql`, `0008_add_import_undone_at.sql`, [ADR-0020](adr/0020-import-and-import-undo-are-one-transaction.md)) แทนชีต `epi_import_batches` หนึ่งแถวต่อหนึ่ง Batch ([`CONTEXT.md`](../CONTEXT.md) §28) เขียนพร้อมข้อมูลเด็กและ audit ใน transaction เดียว จึงไม่มีสถานะและไม่มีชุดที่ค้าง ไม่มีข้อมูลรายบุคคล
 
-| Column                               | Type    | Description                                                                       |
-| :----------------------------------- | :------ | :-------------------------------------------------------------------------------- |
-| `batch_id`                           | Text    | UUID ที่ browser สร้างเป็นรหัสอ้างอิงของการยืนยัน ส่งซ้ำแล้วได้แถวเดิม (Primary Key)            |
-| `age_group`, `fiscal_year`           | —       | เหมือน §2.1                                                                        |
-| `sequence`                           | Integer | ลำดับ 1, 2, 3… ภายในกลุ่มอายุและปี ห้ามซ้ำ การนำเข้าสองชุดที่ตรวจจากข้อมูลเดียวกันจึงเขียนได้ชุดเดียว |
-| `mode`                               | Text    | `merge` (ค่าเริ่มต้น) หรือ `sync` (Full-File Sync ยังไม่มีผู้เขียน, Issue #248)              |
-| `fingerprint`                        | Text    | SHA-256 ของไฟล์ ชื่อไฟล์ ปี กลุ่มอายุ และ `id` ผู้นำเข้า                                     |
-| `hoscodes`                           | Text    | JSON array ของรหัสหน่วยบริการในไฟล์                                                   |
-| `inserted`, `updated`, `deactivated` | Integer | จำนวนรายการที่เพิ่ม อัปเดต และปิดสถานะ                                                  |
-| `imported_by`                        | Text    | อีเมลผู้นำเข้า ณ เวลานั้น                                                               |
-| `imported_at`                        | Text    | เวลาเดียวกับ `timestamp` ของเหตุการณ์ `cleanup_epi_data` ของชุดนี้                       |
+| Column                               | Type    | Description                                                                                        |
+| :----------------------------------- | :------ | :------------------------------------------------------------------------------------------------- |
+| `batch_id`                           | Text    | UUID ที่ browser สร้างเป็นรหัสอ้างอิงของการยืนยัน ส่งซ้ำแล้วได้แถวเดิม (Primary Key)                             |
+| `age_group`, `fiscal_year`           | —       | เหมือน §2.1                                                                                         |
+| `sequence`                           | Integer | ลำดับ 1, 2, 3… ภายในกลุ่มอายุและปี ห้ามซ้ำและห้ามว่าง ชุดที่มาจาก Stale Preflight ไม่ได้ลำดับ จึงเขียนไม่ได้ทั้งชุด      |
+| `mode`                               | Text    | `merge` (ค่าเริ่มต้น) หรือ `sync` (Full-File Sync)                                                      |
+| `fingerprint`                        | Text    | SHA-256 ของไฟล์ ชื่อไฟล์ ปี กลุ่มอายุ โหมด และ `id` ผู้นำเข้า                                                 |
+| `hoscodes`                           | Text    | JSON array ของรหัสหน่วยบริการในไฟล์                                                                    |
+| `inserted`, `updated`, `deactivated` | Integer | จำนวนรายการที่เพิ่ม อัปเดต และปิดสถานะ                                                                   |
+| `imported_by`                        | Text    | อีเมลผู้นำเข้า ณ เวลานั้น                                                                                |
+| `imported_at`                        | Text    | เวลาเดียวกับ `timestamp` ของเหตุการณ์ `cleanup_epi_data` ของชุดนี้                                        |
+| `undone_at`                          | Text    | เวลาที่ Import Undo ย้อนชุดนี้ `NULL` คือไม่ถูกย้อน ยังไม่มีผู้เขียน (Issue #249) แต่การตรวจ Stale Preflight อ่านแล้ว |
 
 ## 3. `Epi_2_Year` (ข้อมูลวัคซีนเด็ก 2 ปี)
 

@@ -14,6 +14,7 @@ import {
   importBatchSchema,
   importPreflightSchema,
   type ImportBatch,
+  type ImportMode,
   type ImportPreflight,
   type TypedConfirmations,
 } from '@shared/imports';
@@ -197,10 +198,14 @@ function formWith(file: File, fields: Record<string, string | undefined> = {}) {
 export async function preflightImport(
   fiscalYear: number,
   ageGroup: RuleAgeGroup,
+  mode: ImportMode,
   file: File,
 ): Promise<ImportPreflight> {
   const path = `/api/imports/${fiscalYear}/${ageGroup}/preflight`;
-  return checkAnswer(importPreflightSchema, await callWorker('POST', path, formWith(file)));
+  return checkAnswer(
+    importPreflightSchema,
+    await callWorker('POST', path, formWith(file, { mode })),
+  );
 }
 
 /**
@@ -211,10 +216,11 @@ export async function confirmImport(
   fiscalYear: number,
   ageGroup: RuleAgeGroup,
   reference: string,
-  { file, fingerprint, typed }: { file: File; fingerprint: string; typed: TypedConfirmations },
+  { file, preflight, typed }: { file: File; preflight: ImportPreflight; typed: TypedConfirmations },
 ): Promise<ImportBatch> {
   const path = `/api/imports/${fiscalYear}/${ageGroup}/${reference}`;
-  const form = formWith(file, { fingerprint, ...typed });
+  const { mode, fingerprint, progress } = preflight;
+  const form = formWith(file, { mode, fingerprint, progress: String(progress), ...typed });
   return checkAnswer(importBatchSchema, await callWorker('PUT', path, form));
 }
 

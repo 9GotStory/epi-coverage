@@ -1,6 +1,7 @@
 import {
   importBatchSchema,
   importHistoryAnswerSchema,
+  type ImportMode,
   importPreflightSchema,
 } from '@shared/imports';
 import { env } from 'cloudflare:workers';
@@ -43,10 +44,12 @@ export const workbookFile = (rows: Record<string, unknown>[], bookType: 'xlsx' |
 const asFile = (content: File | unknown[]) =>
   content instanceof File ? content : jsonFile(content, 'EPI.json');
 
-function formOf(file: File | unknown[], fields: Record<string, string> = {}) {
+type Fields = Record<string, string | number>;
+
+function formOf(file: File | unknown[], fields: Fields = {}) {
   const form = new FormData();
   form.set('file', asFile(file));
-  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  for (const [name, value] of Object.entries(fields)) form.set(name, String(value));
   return form;
 }
 
@@ -57,11 +60,20 @@ export const importer = (overrides: Parameters<typeof signedInAs>[0] = {}) => {
   return signedInAs({ id, google_id: id, role: 'admin', email: 'boss@example.test', ...overrides });
 };
 
-export const sendPreflight = (tab: Browser, file: File | unknown[], path = '2569/1yr') =>
-  tab.post(`/api/imports/${path}/preflight`, formOf(file));
+export const sendPreflight = (
+  tab: Browser,
+  file: File | unknown[],
+  path = '2569/1yr',
+  fields?: Fields,
+) => tab.post(`/api/imports/${path}/preflight`, formOf(file, fields));
 
-export async function preflight(tab: Browser, file: File | unknown[], path?: string) {
-  const response = await sendPreflight(tab, file, path);
+export async function preflight(
+  tab: Browser,
+  file: File | unknown[],
+  path?: string,
+  mode: ImportMode = 'merge',
+) {
+  const response = await sendPreflight(tab, file, path, { mode });
   expect(response.status, await response.clone().text()).toBe(200);
   return importPreflightSchema.parse(await response.json());
 }
@@ -70,7 +82,7 @@ export async function preflight(tab: Browser, file: File | unknown[], path?: str
 export const sendConfirmation = (
   tab: Browser,
   file: File | unknown[],
-  fields: Record<string, string>,
+  fields: Fields,
   batchId: string = crypto.randomUUID(),
   path = '2569/1yr',
 ) => tab.put(`/api/imports/${path}/${batchId}`, formOf(file, fields));
@@ -79,13 +91,14 @@ export const sendConfirmation = (
 export async function importFile(
   tab: Browser,
   file: File | unknown[],
-  { path = '2569/1yr', batchId = crypto.randomUUID() as string } = {},
+  { path = '2569/1yr', batchId = crypto.randomUUID() as string, mode = 'merge' as ImportMode } = {},
 ) {
-  const { fingerprint, required_confirmations } = await preflight(tab, file, path);
+  const seen = await preflight(tab, file, path, mode);
   const typed = Object.fromEntries(
-    Object.entries(required_confirmations ?? {}).map(([name, count]) => [name, String(count)]),
+    Object.entries(seen.required_confirmations ?? {}).map(([name, count]) => [name, String(count)]),
   );
-  const response = await sendConfirmation(tab, file, { fingerprint, ...typed }, batchId, path);
+  const fields = { mode, fingerprint: seen.fingerprint, progress: seen.progress, ...typed };
+  const response = await sendConfirmation(tab, file, fields, batchId, path);
   expect(response.status, await response.clone().text()).toBe(200);
   return importBatchSchema.parse(await response.json());
 }

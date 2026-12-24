@@ -15,6 +15,7 @@ import {
   parsedFile,
   riskyPreflight,
   safePreflight,
+  syncPreflight,
   syntheticRow,
   writtenBatch,
 } from '../../../shared/test/importAnswers';
@@ -178,13 +179,16 @@ describe('Issue #136 — no default Fiscal Year on the upload page', () => {
 });
 
 describe('Issue #247 — one confirmation imports the whole file', () => {
-  async function openConfirmation() {
+  const modeSelect = () =>
+    screen.getByRole('combobox', { name: 'วิธีปรับปรุงข้อมูล' }) as HTMLSelectElement;
+  async function openConfirmation(mode?: 'sync') {
     parser.parseHdcFile.mockResolvedValue(parsedFile);
     api.fetchApi.mockResolvedValue({ data: [] });
     const { container } = renderPage();
     fireEvent.change(screen.getByRole('combobox', { name: 'ปีงบประมาณ' }), {
       target: { value: '2569' },
     });
+    if (mode) fireEvent.change(modeSelect(), { target: { value: mode } });
     fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
       target: { files: [new File(['x'], 'EPI-1YEAR.json', { type: 'application/json' })] },
     });
@@ -216,7 +220,7 @@ describe('Issue #247 — one confirmation imports the whole file', () => {
   });
 
   it('after a refusal the file can be examined again without choosing it again', async () => {
-    api.confirmImport.mockRejectedValue(new ServerAnswerError('x', 'CHANGED_MEANWHILE'));
+    api.confirmImport.mockRejectedValue(new ServerAnswerError('x', 'STALE_PREFLIGHT'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     fireEvent.click(await openConfirmation());
     expect(await screen.findByText(/ข้อมูลเดิมเปลี่ยนไป/)).toBeTruthy();
@@ -226,14 +230,29 @@ describe('Issue #247 — one confirmation imports the whole file', () => {
     vi.restoreAllMocks();
   });
 
-  it('offers only the default mode until Full-File Sync is ported (Issue #248)', () => {
+  it('deactivates nobody unless Full-File Sync is chosen, and says what that needs (Issue #248)', () => {
     renderPage();
-    const mode = screen.getByRole('combobox', { name: 'วิธีปรับปรุงข้อมูล' }) as HTMLSelectElement;
-    expect(mode.value).toBe('merge');
-    expect([...mode.options].map(({ value, disabled }) => [value, disabled])).toEqual([
-      ['merge', false],
-      ['sync', true],
-    ]);
+    expect(modeSelect().value).toBe('merge');
+    expect(screen.queryByText(/ครบทุกคนของหน่วยบริการ/)).toBeNull();
+    fireEvent.change(modeSelect(), { target: { value: 'sync' } });
+    expect(modeSelect().value).toBe('sync');
+    expect(screen.getByText(/ครบทุกคนของหน่วยบริการ/)).toBeTruthy();
+  });
+
+  it('a Full-File Sync names the children it deactivates before and after it (Issue #248)', async () => {
+    api.preflightImport.mockResolvedValue(syncPreflight);
+    api.confirmImport.mockResolvedValue({ ...writtenBatch, mode: 'sync', deactivated: 3 });
+    const confirm = await openConfirmation('sync');
+
+    expect(api.preflightImport.mock.calls[0][2]).toBe('sync');
+    expect(screen.getByText(/จะปิดสถานะเด็กเดิม 3 จาก 5 คน/)).toBeTruthy();
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/พิมพ์ตัวเลข 3 /), { target: { value: '3' } });
+    fireEvent.click(confirm);
+
+    await screen.findByText('นำเข้าข้อมูลสำเร็จ');
+    expect(api.confirmImport.mock.calls[0][3].preflight).toEqual(syncPreflight);
+    expect(screen.getByText('ปิดสถานะจากการซิงค์').parentElement!.textContent).toMatch(/3$/);
   });
 });
 
