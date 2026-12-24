@@ -6,7 +6,7 @@ import { expect, test } from './test';
 import { syntheticUser } from './fixtures';
 import { mockGasApi, signInAs } from './helpers';
 
-/** Issues #247, #248 — an administrator imports workbooks into the real Worker and D1. All data is synthetic. */
+/** Issues #247–#249 — an administrator imports workbooks into, and undoes an Import in, the real Worker and D1. All data is synthetic. */
 
 /** Next year: no other spec has records there. */
 const FISCAL_YEAR = thaiFiscalYear(thaiCalendarDay(new Date())) + 1;
@@ -14,7 +14,8 @@ const SCOPE = `${FISCAL_YEAR}/1yr`;
 const birthYear = FISCAL_YEAR - 543 - 1;
 
 /** As Excel saves it: codes are numbers without their leading zeroes, dates are date cells. */
-function workbook(children: { cid: number; lname: string }[]) {
+function workbook(children: { cid: number; lname: string }[], age: 1 | 2 = 1) {
+  const birthYear = FISCAL_YEAR - 543 - age;
   const book = utils.book_new();
   const rows = children.map(({ cid, lname }) => ({
     hoscode: 588,
@@ -30,7 +31,7 @@ function workbook(children: { cid: number; lname: string }[]) {
   }));
   utils.book_append_sheet(book, utils.json_to_sheet(rows), 'HDC');
   return {
-    name: 'EPI-1YEAR.xlsx',
+    name: `EPI-${age}YEAR.xlsx`,
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     buffer: Buffer.from(write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer),
   };
@@ -125,4 +126,70 @@ test('admin ตรวจสอบไฟล์ ยืนยัน และนำ
     await (await page.request.get(`/api/epi-records/${SCOPE}`)).json(),
   );
   expect(left.records.map(({ cid }) => cid)).toEqual(['0000000000001', '0000000000002']);
+});
+
+test('admin ย้อนการซิงค์ไฟล์ผิดได้ครบในครั้งเดียว แม้คำตอบหายระหว่างทาง', async ({ page, context }) => {
+  await signInAs(
+    context,
+    syntheticUser({
+      id: 'e2e-undo-admin',
+      google_id: 'e2e-undo-admin-sub',
+      email: 'e2e-undo-admin@example.test',
+      hoscode: '00588',
+      role: 'admin',
+    }),
+  );
+  await mockGasApi(page, {}); // the Dashboard Summary step is still on GAS (Issue #252)
+  const scope = `${FISCAL_YEAR}/2yr`;
+  const activeCids = async () =>
+    epiRecordsAnswerSchema
+      .parse(await (await page.request.get(`/api/epi-records/${scope}`)).json())
+      .records.map(({ cid }) => Number(cid));
+
+  await page.goto('/upload');
+  const importFile = async (cids: number[], typed?: string) => {
+    const children = cids.map((cid) => ({ cid, lname: 'จำลอง' }));
+    await page.locator('input[type="file"]').setInputFiles(workbook(children, 2));
+    await page.getByRole('combobox', { name: 'วิธีปรับปรุงข้อมูล' }).selectOption('sync');
+    await page.getByRole('button', { name: /ตรวจสอบก่อนนำเข้า/ }).click();
+    if (typed) await page.getByLabel(new RegExp(`พิมพ์ตัวเลข ${typed} `)).fill(typed);
+    await page.getByRole('button', { name: 'ยืนยันนำเข้า' }).click();
+    await expect(
+      page.getByText(`ประมวลผลข้อมูลสำเร็จจำนวน ${cids.length} รายการ`, { exact: false }),
+    ).toBeVisible();
+  };
+  await page.getByRole('combobox', { name: 'ปีงบประมาณ', exact: true }).selectOption({
+    label: `ปีงบประมาณ ${FISCAL_YEAR}`,
+  });
+  await page.getByRole('button', { name: 'เด็ก 2 ปี' }).click();
+  await importFile([1, 2]);
+  await importFile([11, 12, 13], '2'); // the wrong file: it matches nobody
+  expect(await activeCids()).toEqual([11, 12, 13]);
+
+  await page.getByRole('combobox', { name: 'กลุ่มอายุที่จะย้อนการนำเข้า' }).selectOption('เด็ก 2 ปี');
+  const undoYear = page.getByRole('combobox', { name: 'ปีงบประมาณที่จะย้อนการนำเข้า' });
+  await undoYear.selectOption(`ปีงบประมาณ ${FISCAL_YEAR}`);
+  const undo = page.getByRole('region', { name: 'ย้อนการนำเข้าล่าสุด' });
+  await expect(undo.getByRole('row', { name: '00588 3 2' })).toBeVisible();
+  await expect(undo.getByText('e2e-undo-admin@example.test')).toBeVisible();
+  expect(await activeCids()).toEqual([11, 12, 13]); // the preview writes nothing
+
+  // The Worker undoes the Batch, but its answer never reaches the browser
+  let undos = 0;
+  await page.route(`**/api/imports/${scope}/*/undo`, async (route) => {
+    undos += 1;
+    expect((await route.fetch()).status()).toBe(200);
+    return route.abort('connectionreset');
+  });
+  await undo.getByRole('button', { name: 'ยืนยันย้อนการนำเข้า' }).click();
+  await expect(undo.getByText('ปิดสถานะ 3 รายการ · เปิดสถานะคืน 2 รายการ')).toBeVisible();
+  expect(undos).toBe(1);
+  expect(await activeCids()).toEqual([1, 2]);
+
+  // One step only: the Import before it stays
+  await page.reload();
+  await page.getByRole('combobox', { name: 'กลุ่มอายุที่จะย้อนการนำเข้า' }).selectOption('เด็ก 2 ปี');
+  await undoYear.selectOption(`ปีงบประมาณ ${FISCAL_YEAR}`);
+  await expect(undo.getByText(/การนำเข้าล่าสุดถูกย้อนไปแล้ว/)).toBeVisible();
+  await expect(undo.getByRole('button')).toHaveCount(0);
 });

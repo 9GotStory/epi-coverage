@@ -1,5 +1,11 @@
 import { parseHdcFile } from '@shared/import/parseHdcFile';
-import type { ImportMode, ImportPreflight, TypedConfirmations } from '@shared/imports';
+import type {
+  ImportMode,
+  ImportPreflight,
+  ImportUndoPreview,
+  ImportUndoRefusal,
+  TypedConfirmations,
+} from '@shared/imports';
 import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { useState, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,7 +17,9 @@ import {
   fetchVaccineRules,
   LostResponseError,
   preflightImport,
+  previewImportUndo,
   ServerAnswerError,
+  undoImport,
 } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { calcGroupSummary } from '../../../shared/utils/dashboardLogic';
@@ -135,96 +143,46 @@ function importRefusalText({ code, message }: ServerAnswerError) {
   return IMPORT_REFUSAL_TEXT[code ?? ''] ?? 'เซิร์ฟเวอร์ขัดข้อง ยังไม่ได้นำเข้าข้อมูล โปรดลองใหม่อีกครั้ง';
 }
 
-/** Issue #139/#140: why the server refused Import Undo (ADR-0009, ADR-0010); `stale` and `unfinished_mismatch` come only from the undo call itself. */
-export type UndoRefusalReason =
-  | 'no_batch'
-  | 'in_progress'
-  | 'already_undone'
-  | 'not_recorded'
-  | 'updated_existing'
-  | 'newer_import'
-  | 'stale'
-  | 'unfinished_mismatch';
-type UndoCallOnlyReason = 'stale' | 'unfinished_mismatch';
-
 const REIMPORT_RECOVERY = 'วิธีแก้: นำเข้าไฟล์ที่ถูกต้องอีกครั้งแบบ "ซิงค์ไฟล์เต็ม"';
-/** Thai wording of each refusal, with the recovery where one exists (CONTEXT.md §47). */
-export const UNDO_REFUSAL_TEXT: Record<UndoRefusalReason, { reason: string; recovery?: string }> = {
-  no_batch: { reason: 'ยังไม่มีการนำเข้าของกลุ่มอายุและปีงบประมาณนี้ จึงไม่มีการนำเข้าให้ย้อน' },
-  in_progress: {
-    reason: 'การนำเข้าล่าสุดยังอัปโหลดไม่เสร็จ จึงยังย้อนไม่ได้',
-    recovery: 'รอให้การนำเข้าเสร็จแล้วลองใหม่ หรือนำเข้าไฟล์ที่ถูกต้องอีกครั้งแบบ "ซิงค์ไฟล์เต็ม"',
-  },
-  already_undone: {
+/** Why an Import Undo is refused (ADR-0009), with the recovery where one exists (CONTEXT.md §47). */
+export const UNDO_REFUSAL_TEXT: Record<ImportUndoRefusal, { reason: string; recovery?: string }> = {
+  NO_BATCH: { reason: 'ยังไม่มีการนำเข้าของกลุ่มอายุและปีงบประมาณนี้ จึงไม่มีการนำเข้าให้ย้อน' },
+  ALREADY_UNDONE: {
     reason: 'การนำเข้าล่าสุดถูกย้อนไปแล้ว ระบบย้อนได้เพียงขั้นเดียว',
     recovery: REIMPORT_RECOVERY,
   },
-  not_recorded: {
-    reason: 'การนำเข้าล่าสุดทำก่อนมีระบบย้อนการนำเข้า ระบบจึงไม่ทราบแน่ชัดว่าแถวใดถูกเปลี่ยน',
-    recovery: REIMPORT_RECOVERY,
-  },
-  updated_existing: {
-    reason: 'การนำเข้าล่าสุดอัปเดตข้อมูลเด็กที่มีอยู่แล้ว ระบบคืนค่าวัคซีนที่ถูกเขียนทับไม่ได้',
-    recovery: REIMPORT_RECOVERY,
-  },
-  newer_import: {
+  NEWER_IMPORT: {
     reason: 'มีการนำเข้าที่ใหม่กว่าเขียนข้อมูลของกลุ่มอายุและปีงบประมาณนี้แล้ว',
     recovery: REIMPORT_RECOVERY,
   },
-  stale: { reason: 'ตัวอย่างล้าสมัยเพราะข้อมูลเปลี่ยนไปหลังแสดงผล โปรดตรวจตัวเลขใหม่แล้วยืนยันอีกครั้ง' },
-  unfinished_mismatch: {
-    reason: 'ข้อมูลไม่ตรงกับการย้อนที่ยังไม่เสร็จแล้ว ระบบจึงย้อนต่อให้เสร็จไม่ได้ โปรดติดต่อผู้ดูแลระบบ',
+  UPDATED_EXISTING: {
+    reason: 'การนำเข้าล่าสุดอัปเดตข้อมูลเด็กที่มีอยู่แล้ว ระบบคืนค่าวัคซีนที่ถูกเขียนทับไม่ได้',
+    recovery: REIMPORT_RECOVERY,
+  },
+  RECORDS_DIFFER: {
+    reason: 'รายการในฐานข้อมูลไม่ตรงกับที่การนำเข้าล่าสุดบันทึกไว้ ระบบจึงไม่ทราบแน่ชัดว่าแถวใดถูกเปลี่ยน',
+    recovery: REIMPORT_RECOVERY,
   },
 };
 
-interface UndoScope {
+/** What an administrator reads when the server gave no preview or no Import Undo. */
+function undoErrorText(err: unknown) {
+  if (!(err instanceof ServerAnswerError)) return 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ โปรดลองใหม่อีกครั้ง';
+  const { code = '' } = err;
+  if (code in UNDO_REFUSAL_TEXT) return UNDO_REFUSAL_TEXT[code as ImportUndoRefusal].reason;
+  if (code === 'TOO_MANY_IMPORT_REQUESTS') return 'ส่งคำขอถี่เกินไป โปรดรอ 1 นาทีแล้วลองใหม่';
+  if (code === 'SESSION_ENDED') return 'เซสชันสิ้นสุดแล้ว โปรดเข้าสู่ระบบใหม่';
+  if (code === 'FORBIDDEN') return 'บัญชีนี้ไม่มีสิทธิ์ย้อนการนำเข้า';
+  return 'เซิร์ฟเวอร์ขัดข้อง โปรดลองใหม่อีกครั้ง';
+}
+
+export interface ImportUndoResult {
   targetTable: TargetTable;
   fiscalYear: string;
-}
-/** Issue #139: the server-computed preview of Import Undo for the latest written Batch — counts and facility codes only. */
-export type ImportUndoPreview = UndoScope &
-  (
-    | {
-        eligible: true;
-        unfinished?: false;
-        batchId: string;
-        mode: 'merge' | 'sync';
-        importedAt: string | null;
-        importedBy: string | null;
-        wouldDeactivate: number;
-        wouldReactivate: number;
-        activeAfter: number;
-        summariesWillBeRemoved: boolean;
-        byHoscode: Array<{ hoscode: string; wouldDeactivate: number; wouldReactivate: number }>;
-      }
-    // Issue #140: an Unfinished Import Undo; the counts are its plan, so there is no per-facility breakdown.
-    | {
-        eligible: true;
-        unfinished: true;
-        batchId: string;
-        mode: 'merge' | 'sync';
-        importedAt: string | null;
-        importedBy: string | null;
-        startedBy: string | null;
-        startedAt: string;
-        wouldDeactivate: number;
-        wouldReactivate: number;
-        activeAfter: number;
-        summariesWillBeRemoved: boolean;
-      }
-    | {
-        eligible: false;
-        reason: Exclude<UndoRefusalReason, UndoCallOnlyReason>;
-        batchId?: string;
-        mode?: 'merge' | 'sync';
-        importedAt?: string | null;
-        importedBy?: string | null;
-      }
-  );
-export interface ImportUndoResult extends UndoScope {
   deactivated: number;
   reactivated: number;
-  summariesRemoved: boolean;
+  /** No Active Records are left, so there is no Dashboard Summary to write (CONTEXT.md §44). */
+  summarySkipped: boolean;
   summaryFailed: boolean;
 }
 
@@ -488,15 +446,12 @@ export function useUploadManager() {
     setUndoPreview(null);
     if (!table || !year) return;
     try {
-      const res = await fetchApi('previewEpiImportUndo', { targetTable: table, fiscalYear: year });
-      const payload = res.data;
-      if (!payload || payload.error || payload.success === false)
-        throw new Error(payload?.error || 'เกิดข้อผิดพลาด');
-      if (request === undoRequestRef.current) setUndoPreview(payload as ImportUndoPreview);
+      const preview = await previewImportUndo(Number(year), getAgeGroupFromTable(table));
+      if (request === undoRequestRef.current) setUndoPreview(preview);
     } catch (err) {
       console.error(err);
       if (request === undoRequestRef.current)
-        setUndoError(`ตรวจสอบการนำเข้าล่าสุดไม่สำเร็จ: ${errorMessage(err, 'เกิดข้อผิดพลาด')}`);
+        setUndoError(`ตรวจสอบการนำเข้าล่าสุดไม่สำเร็จ: ${undoErrorText(err)}`);
     }
   }, []);
 
@@ -525,70 +480,73 @@ export function useUploadManager() {
     [selectUndoScope, undoTable],
   );
 
-  /** One confirm click: the server re-checks everything against the previewed counts, then the summaries follow. */
+  /** One confirm click: the server checks again that the Batch can be undone, then the summaries follow. */
   const confirmUndo = useCallback(async () => {
-    const preview = undoPreview;
-    if (!preview?.eligible || isUndoing) return;
+    if (!undoPreview?.eligible || !undoTable || isUndoing) return;
+    const { fiscal_year, age_group, batch } = undoPreview;
+    const fiscalYear = String(fiscal_year);
+    const refreshQueries = () => {
+      queryClient.invalidateQueries({ queryKey: ['epiData'] });
+      // A Fiscal Year disappears with its last Active Records
+      queryClient.invalidateQueries({ queryKey: ['availableYears'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
+    };
     setIsUndoing(true);
     setUndoError('');
     try {
-      const res = await fetchApi('undoEpiImport', {
-        batchId: preview.batchId,
-        expected: {
-          wouldDeactivate: preview.wouldDeactivate,
-          wouldReactivate: preview.wouldReactivate,
-        },
-      });
-      const payload = res.data;
-      if (payload?.success !== true) {
-        const refusal = UNDO_REFUSAL_TEXT[payload?.reason as UndoRefusalReason];
-        setUndoError(
-          refusal ? refusal.reason : `ย้อนการนำเข้าไม่สำเร็จ: ${payload?.error || 'เกิดข้อผิดพลาด'}`,
-        );
-        await loadUndoPreview(preview.targetTable, preview.fiscalYear); // show what the server sees now
-        return;
-      }
-      let summaryFailed = false;
-      // The server deletes the summaries itself when no Active Records remain (CONTEXT.md §44); otherwise rewrite them.
-      if (!payload.summariesRemoved) {
-        try {
-          await writeTableSummaries(
-            preview.targetTable,
-            preview.fiscalYear,
-            thaiCalendarDay(new Date()),
-          );
-        } catch (err) {
-          console.error(err);
-          summaryFailed = true;
-          toast.error('ย้อนการนำเข้าแล้ว แต่สร้างสรุป Dashboard ไม่สำเร็จ โปรดกด "ประมวลผล Dashboard ใหม่"');
-        }
-      }
-      setUndoResult({
-        targetTable: preview.targetTable,
-        fiscalYear: preview.fiscalYear,
-        deactivated: payload.deactivated,
-        reactivated: payload.reactivated,
-        summariesRemoved: payload.summariesRemoved,
-        summaryFailed,
-      });
-      setUndoPreview(null);
-      queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
-      queryClient.invalidateQueries({ queryKey: ['epiData'] });
+      await undoImport(batch);
     } catch (err) {
       console.error(err);
-      setUndoError(`ย้อนการนำเข้าไม่สำเร็จ: ${errorMessage(err, 'เกิดข้อผิดพลาด')}`);
-      await loadUndoPreview(preview.targetTable, preview.fiscalYear); // Issue #140: the undo may now be unfinished
-      // Issue #217: the answer may be lost after the undo ran, so the summaries and records may have changed.
-      queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
-      queryClient.invalidateQueries({ queryKey: ['epiData'] });
-    } finally {
-      setIsUndoing(false);
+      const isLost = !(err instanceof ServerAnswerError);
+      const current = await previewImportUndo(fiscal_year, age_group).catch(() => null);
+      const isSameBatch = current?.batch?.batch_id === batch.batch_id;
+      // The Batch itself tells the outcome, whatever went wrong: an earlier request whose answer was lost
+      // may have undone it (CONTEXT.md §50), and then the summaries still have to follow
+      const isUndone =
+        isSameBatch && current?.eligible === false && current.refusal === 'ALREADY_UNDONE';
+      if (!isUndone) {
+        setUndoPreview(current);
+        if (!current) setUndoFiscalYearState(''); // choosing it again asks for the preview again
+        if (!isLost || isSameBatch) {
+          setUndoError(`ย้อนการนำเข้าไม่สำเร็จ: ${undoErrorText(err)}`);
+        } else {
+          setUndoError(
+            current
+              ? 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ และมีการนำเข้าที่ใหม่กว่าแล้ว รายการด้านล่างไม่ใช่การนำเข้าที่สั่งย้อน โปรดตรวจสอบก่อนยืนยัน'
+              : 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ การนำเข้าอาจถูกย้อนแล้ว โปรดเลือกปีงบประมาณอีกครั้งเพื่อตรวจสอบ',
+          );
+        }
+        if (isLost) refreshQueries();
+        setIsUndoing(false);
+        return;
+      }
     }
-  }, [undoPreview, isUndoing, loadUndoPreview, queryClient]);
+
+    let summarySkipped = false;
+    let summaryFailed = false;
+    try {
+      const evaluationDay = thaiCalendarDay(new Date());
+      summarySkipped = !(await writeTableSummaries(undoTable, fiscalYear, evaluationDay));
+    } catch (err) {
+      console.error(err);
+      summaryFailed = true;
+      toast.error('ย้อนการนำเข้าแล้ว แต่สร้างสรุป Dashboard ไม่สำเร็จ โปรดกด "ประมวลผล Dashboard ใหม่"');
+    }
+    setUndoResult({
+      targetTable: undoTable,
+      fiscalYear,
+      // An Import Undo changes exactly what its preview showed, or nothing (ADR-0009)
+      deactivated: undoPreview.would_deactivate,
+      reactivated: undoPreview.would_reactivate,
+      summarySkipped,
+      summaryFailed,
+    });
+    setUndoPreview(null);
+    refreshQueries();
+    setIsUndoing(false);
+  }, [undoPreview, undoTable, isUndoing, queryClient]);
 
   return {
     sourceColumns,

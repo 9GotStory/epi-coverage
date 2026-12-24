@@ -64,7 +64,7 @@ backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour 
 docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, reading, seeding, cloning and saving Vaccine Rules, suggesting their settings, Import, reading Individual EPI Records and the list of Fiscal Years, and reading the Audit Log. `pnpm seed` writes synthetic records. Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
+The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, reading, seeding, cloning and saving Vaccine Rules, suggesting their settings, Import, Import Undo, reading Individual EPI Records and the list of Fiscal Years, and reading the Audit Log. `pnpm seed` writes synthetic records. Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
 
 - **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
 - **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.
@@ -113,7 +113,7 @@ Do not infer public-health business rules from general medical knowledge when re
 
 - **Mandatory Import Preflight (`ADR-0007`):** Every EPI import runs a read-only, server-enforced preflight; risky imports require typed confirmation. The confirmation sends the file again with the fingerprint of its Preflight, and the Worker repeats the whole check.
 - **One Transaction (`ADR-0020`):** The Batch, every record change and exactly one `cleanup_epi_data` audit event commit in one D1 `batch()`, or nothing does. Never add a step between writing and finishing a Batch, or a status for an unfinished one. A confirmation carries a client-generated command reference; the same reference never writes twice.
-- **Exact-or-Refused Import Undo (`ADR-0009`, `ADR-0020`):** Import Undo reverses only record activity, exact or refused (batches that updated existing records cannot be undone), in one transaction. Until Issue #249 ports it, it exists only on GAS.
+- **Exact-or-Refused Import Undo (`ADR-0009`, `ADR-0020`):** Import Undo reverses only record activity, exact or refused (batches that updated existing records cannot be undone), in one transaction. The same condition decides in the preview and inside the transaction; never add a state for an undo that is not finished.
 
 ### 5.5 Authentication, RBAC, Public `/dashboard`, POST-Only API & Fail-Closed `doGet` 405
 

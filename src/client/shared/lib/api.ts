@@ -13,9 +13,13 @@ import { fiscalYearsAnswerSchema } from '@shared/fiscalYears';
 import {
   importBatchSchema,
   importPreflightSchema,
+  importUndoPreviewSchema,
+  importUndoSchema,
   type ImportBatch,
   type ImportMode,
   type ImportPreflight,
+  type ImportUndo,
+  type ImportUndoPreview,
   type TypedConfirmations,
 } from '@shared/imports';
 import {
@@ -222,6 +226,24 @@ export async function confirmImport(
   const { mode, fingerprint, progress } = preflight;
   const form = formWith(file, { mode, fingerprint, progress: String(progress), ...typed });
   return checkAnswer(importBatchSchema, await callWorker('PUT', path, form));
+}
+
+/** What an Import Undo of the latest Batch would change, or why there is none. Nothing is written. */
+export async function previewImportUndo(
+  fiscalYear: number,
+  ageGroup: RuleAgeGroup,
+): Promise<ImportUndoPreview> {
+  return readWorker(`/api/imports/${fiscalYear}/${ageGroup}/undo`, importUndoPreviewSchema);
+}
+
+/** Undoes the Batch, all or nothing. It can be undone once, so sending this again changes nothing. */
+export async function undoImport({
+  fiscal_year,
+  age_group,
+  batch_id,
+}: Pick<ImportBatch, 'fiscal_year' | 'age_group' | 'batch_id'>): Promise<ImportUndo> {
+  const path = `/api/imports/${fiscal_year}/${age_group}/${encodeURIComponent(batch_id)}/undo`;
+  return checkAnswer(importUndoSchema, await callWorker('POST', path));
 }
 
 /** The Fiscal Years to choose from, newest first; also for a visitor who is not signed in. */

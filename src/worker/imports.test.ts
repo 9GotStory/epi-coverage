@@ -9,18 +9,23 @@ import { apiErrorSchema } from '@shared/apiError';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { givenSession } from './test/accounts';
-import { answerTo, givenRecord, pidsSeenBy, resetRecords } from './test/epiRecords';
+import { answerTo, pidsSeenBy, resetRecords } from './test/epiRecords';
 import {
   child,
   children,
+  eventsOf,
   everythingStored,
   historyOf,
   importer,
   importFile,
+  interrupted,
   jsonFile,
   preflight,
   sendConfirmation,
   sendPreflight,
+  storedChild,
+  storedChildren,
+  undoLatest,
   workbookFile,
 } from './test/imports';
 import { type Browser, browser, signedInAs } from './test/signIn';
@@ -32,46 +37,6 @@ afterEach(() => {
 });
 
 const errorOf = async (response: Response) => apiErrorSchema.parse(await response.json()).error;
-const eventsOf = async (action: string) =>
-  (await env.DB.prepare('SELECT * FROM audit_logs WHERE action = ?').bind(action).all()).results;
-
-/** A record that is stored already and matches `child()`. */
-const storedChild = (overrides: Parameters<typeof givenRecord>[0] = {}) =>
-  givenRecord({
-    fiscal_year: 2569,
-    hoscode: '00588',
-    pid: '1',
-    cid: '0000000000001',
-    sex: '',
-    birth: '2025-01-01',
-    check_vhid: '',
-    ...overrides,
-  });
-
-const storedChildren = async (count: number, overrides: Parameters<typeof givenRecord>[0] = {}) => {
-  for (let i = 1; i <= count; i++) {
-    await storedChild({ pid: String(i), cid: String(i).padStart(13, '0'), ...overrides });
-  }
-};
-
-/** A browser of the same Session, for which `meanwhile` happens between reading the records and writing. */
-const interrupted = (tab: Browser, meanwhile: () => Promise<unknown>) => {
-  let batches = 0;
-  const batch: D1Database['batch'] = async (statements) => {
-    if (++batches === 2) await meanwhile();
-    return env.DB.batch(statements);
-  };
-  const db = new Proxy(env.DB, {
-    get: (target, name) => {
-      if (name === 'batch') return batch;
-      const value = Reflect.get(target, name) as unknown;
-      return typeof value === 'function' ? (value.bind(target) as unknown) : value;
-    },
-  });
-  const slow = browser(undefined, { ...env, DB: db } as typeof env);
-  for (const [name, value] of tab.cookies) slow.cookies.set(name, value);
-  return { slow, happened: () => batches === 2 };
-};
 
 describe('Preflight', () => {
   it('reports how the file would change the Active Records, per Facility too, and writes nothing', async () => {
@@ -913,12 +878,9 @@ describe('a Stale Preflight', () => {
 
   it('is refused after an Import Undo of such a Batch', async () => {
     const tab = await importer();
-    const { batch_id } = await importFile(tab, [child({ hoscode: '06422' })]);
+    await importFile(tab, [child({ hoscode: '06422' })]);
     const { fingerprint, progress } = await preflight(tab, twoFacilities);
-    // Issue #249 brings the request that does this
-    await env.DB.prepare('UPDATE import_batches SET undone_at = imported_at WHERE batch_id = ?')
-      .bind(batch_id)
-      .run();
+    await undoLatest(await importer());
     const before = await everythingStored();
 
     await refusedAsStale(await sendConfirmation(tab, twoFacilities, { fingerprint, progress }));

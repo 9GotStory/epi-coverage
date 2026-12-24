@@ -545,9 +545,7 @@ export function UploadDashboard() {
                 ปิดสถานะ {undoResult.deactivated.toLocaleString()} รายการ · เปิดสถานะคืน{' '}
                 {undoResult.reactivated.toLocaleString()} รายการ
               </p>
-              {undoResult.summariesRemoved && (
-                <p>ไม่มีรายการที่เปิดใช้งานเหลือ จึงลบสรุป Dashboard ของกลุ่มอายุและปีงบประมาณนี้แล้ว</p>
-              )}
+              {undoResult.summarySkipped && <p>ไม่ได้สร้างสรุปเพราะไม่มีรายการที่เปิดใช้งาน</p>}
               {undoResult.summaryFailed && (
                 <p className="text-[#ff3b30]">
                   สร้างสรุป Dashboard ไม่สำเร็จ โปรดกด "ประมวลผล Dashboard ใหม่" ด้านล่าง

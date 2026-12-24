@@ -83,3 +83,62 @@ export type ImportBatch = z.infer<typeof importBatchSchema>;
 export const importHistoryAnswerSchema = z.object({ batches: z.array(importBatchSchema) });
 
 export type ImportHistoryAnswer = z.infer<typeof importHistoryAnswerSchema>;
+
+/** Why a Batch cannot be undone (`CONTEXT.md` §47, ADR-0009). Also the error code of the refused request. */
+export const importUndoRefusalSchema = z.enum([
+  /** There is no such Batch. */
+  'NO_BATCH',
+  'ALREADY_UNDONE',
+  /** It is not the latest Batch of its scope, undone or not. */
+  'NEWER_IMPORT',
+  /** It wrote over stored values, which nobody kept. */
+  'UPDATED_EXISTING',
+  /** The stored records are not what the Batch says it left behind. */
+  'RECORDS_DIFFER',
+]);
+export type ImportUndoRefusal = z.infer<typeof importUndoRefusalSchema>;
+
+const undoScope = { fiscal_year: fiscalYearSchema, age_group: ruleAgeGroupSchema };
+
+const undoChanges = {
+  /** Active Records that the Batch added. */
+  would_deactivate: count,
+  /** Records that the Batch deactivated. */
+  would_reactivate: count,
+};
+
+/**
+ * `GET /api/imports/:fiscalYear/:ageGroup/undo`: what an Import Undo of the latest Batch would change.
+ * Nothing else changes these numbers without a newer Batch, so confirming it needs no more than the Batch.
+ */
+export const importUndoPreviewSchema = z.discriminatedUnion('eligible', [
+  z.object({
+    eligible: z.literal(true),
+    ...undoScope,
+    batch: importBatchSchema,
+    ...undoChanges,
+    /** Active Records of the whole scope afterwards. */
+    active_after: count,
+    /** Only those with a change. */
+    facilities: z.array(z.object({ hoscode: z.string(), ...undoChanges })),
+  }),
+  z.object({
+    eligible: z.literal(false),
+    ...undoScope,
+    batch: importBatchSchema.nullable(),
+    refusal: importUndoRefusalSchema,
+  }),
+]);
+
+export type ImportUndoPreview = z.infer<typeof importUndoPreviewSchema>;
+
+/** `POST /api/imports/:fiscalYear/:ageGroup/:batchId/undo`: what the Import Undo changed. */
+export const importUndoSchema = z.object({
+  ...undoScope,
+  batch_id: z.string(),
+  deactivated: count,
+  reactivated: count,
+  undone_at: z.string(),
+});
+
+export type ImportUndo = z.infer<typeof importUndoSchema>;

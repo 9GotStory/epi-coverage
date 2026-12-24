@@ -1,69 +1,56 @@
 // @vitest-environment jsdom
 /**
- * Issue #139 (#112) — Import Undo on the Upload page: the admin picks a table and Fiscal Year, sees the
- * server-computed preview, confirms once, and the Dashboard Summaries follow the Active Records.
+ * Issues #139, #249 — Import Undo on the Upload page: the admin picks an Age Group and Fiscal Year, sees
+ * the server-computed preview, confirms once, and the Dashboard Summaries follow the Active Records.
  *
- * Seam: `useUploadManager` with only external boundaries mocked (`fetchApi`, `sonner`). Synthetic counts only.
+ * Seam: `useUploadManager` with only external boundaries mocked (the API module, `sonner`); the real
+ * errors of the API module are kept. Synthetic counts only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, renderHook, act, waitFor } from '@testing-library/react';
+import { cleanup, renderHook, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
+import { LostResponseError, ServerAnswerError } from '../../../shared/lib/api';
+import {
+  syntheticRow,
+  undoPreview,
+  undoRefusedAs,
+  wrongBatch,
+  writtenBatch,
+} from '../../../shared/test/importAnswers';
 import { useUploadManager } from './useUploadManager';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
-vi.mock('../../../shared/lib/api', () => ({
-  fetchApi: api.fetchApi,
+const api = vi.hoisted(() => ({
+  fetchApi: vi.fn(),
+  previewImportUndo: vi.fn(),
+  undoImport: vi.fn(),
+}));
+vi.mock('../../../shared/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...api,
   fetchVaccineRules: async () => [],
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
-const eligible = {
-  success: true,
-  eligible: true,
-  batchId: 'wrong-file',
-  targetTable: 'Epi_1_Year',
-  fiscalYear: '2569',
-  mode: 'sync',
-  importedAt: '2026-11-11T03:00:00.000Z',
-  importedBy: 'admin@example.test',
-  wouldDeactivate: 143,
-  wouldReactivate: 181,
-  activeAfter: 181,
-  summariesWillBeRemoved: false,
-  byHoscode: [{ hoscode: '00001', wouldDeactivate: 143, wouldReactivate: 181 }],
-};
-const activeRecord = {
-  hoscode: '00001',
-  pid: '1',
-  sex: '1',
-  birth: '2024-11-15',
-  bcg_date: '2024-11-16',
-  is_active: true,
-};
+const REFRESHED = [
+  'epiData',
+  'availableYears',
+  'dashboardSummaries',
+  'dashboardSummariesMultiYear',
+  'dashboardSummaryYears',
+];
 
-function stubApi({
-  preview = eligible as Record<string, unknown>,
-  undo = { success: true, deactivated: 143, reactivated: 181, summariesRemoved: false } as Record<
-    string,
-    unknown
-  >,
-  summaryError = false,
-} = {}) {
-  api.fetchApi.mockImplementation(async (action: string) => {
-    if (action === 'previewEpiImportUndo') return { data: preview };
-    if (action === 'undoEpiImport') return { data: undo };
-    if (action === 'getEpiData') return { data: [activeRecord] };
-    if (action === 'saveDashboardSummary')
-      return { data: summaryError ? { success: false, error: 'write failed' } : { success: true } };
-    return { data: { success: true } };
-  });
-}
-const actions = () => api.fetchApi.mock.calls.map(([name]) => name as string);
-const calls = (action: string) =>
-  api.fetchApi.mock.calls.filter(([name]) => name === action).map(([, payload]) => payload);
+/** GAS still keeps the Dashboard Summaries (Issue #252). */
+const givenGas = ({ records = [syntheticRow] as unknown[], saved = true } = {}) =>
+  api.fetchApi.mockImplementation(async (action: string) => ({
+    data: action === 'getEpiData' ? records : { success: saved },
+  }));
+const savedQuarters = () =>
+  api.fetchApi.mock.calls
+    .filter(([action]) => action === 'saveDashboardSummary')
+    .map(([, payload]) => (payload as { quarter: unknown }).quarter);
 
 async function hookWithPreview() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -71,232 +58,182 @@ async function hookWithPreview() {
   const wrapper = ({ children }: { children?: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
   const { result } = renderHook(() => useUploadManager(), { wrapper });
-  await act(async () => {
-    result.current.setUndoTable('Epi_1_Year');
-  });
-  expect(actions()).not.toContain('previewEpiImportUndo'); // no year chosen yet
-  await act(async () => {
-    result.current.setUndoFiscalYear('2569');
-  });
-  await waitFor(() => expect(result.current.undoPreview).not.toBeNull());
-  return { result, invalidate };
+  await act(async () => result.current.setUndoTable('Epi_1_Year'));
+  expect(api.previewImportUndo).not.toHaveBeenCalled(); // no year chosen yet
+  await act(async () => result.current.setUndoFiscalYear('2569'));
+  const refreshed = () => invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
+  return { result, refreshed };
 }
+const confirm = (result: Awaited<ReturnType<typeof hookWithPreview>>['result']) =>
+  act(() => result.current.confirmUndo());
 
 beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
   api.fetchApi.mockReset();
+  givenGas();
+  api.previewImportUndo.mockReset().mockResolvedValue(undoPreview);
+  api.undoImport.mockReset().mockResolvedValue({});
   vi.mocked(toast.error).mockReset();
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
-describe('Issue #139 — Import Undo in useUploadManager', () => {
-  it('starts with no table or year and previews only after both are chosen', async () => {
-    stubApi();
+describe('Import Undo in useUploadManager', () => {
+  it('starts with no Age Group or year and previews only after both are chosen', async () => {
     const { result } = await hookWithPreview();
-    expect(calls('previewEpiImportUndo')).toEqual([
-      { targetTable: 'Epi_1_Year', fiscalYear: '2569' },
-    ]);
-    expect(result.current.undoPreview?.batchId).toBe('wrong-file');
-    expect(actions()).not.toContain('undoEpiImport');
+    expect(api.previewImportUndo.mock.calls).toEqual([[2569, '1yr']]);
+    expect(result.current.undoPreview).toEqual(undoPreview);
+    expect(api.undoImport).not.toHaveBeenCalled();
   });
 
-  it('confirms with the previewed counts, then rewrites the summaries and refreshes the dashboards', async () => {
-    stubApi();
-    const { result, invalidate } = await hookWithPreview();
-    await act(async () => {
-      await result.current.confirmUndo();
-    });
-    expect(calls('undoEpiImport')).toEqual([
-      { batchId: 'wrong-file', expected: { wouldDeactivate: 143, wouldReactivate: 181 } },
-    ]);
-    const order = actions();
-    expect(order.indexOf('previewEpiImportUndo')).toBeLessThan(order.indexOf('undoEpiImport'));
-    expect(order.indexOf('undoEpiImport')).toBeLessThan(order.indexOf('saveDashboardSummary'));
-    expect(
-      calls('saveDashboardSummary').map((payload) => (payload as { quarter: unknown }).quarter),
-    ).toEqual(['all', 1, 2, 3, 4]);
-    for (const queryKey of [
-      ['dashboardSummaries'],
-      ['dashboardSummariesMultiYear'],
-      ['dashboardSummaryYears'],
-    ]) {
-      expect(invalidate).toHaveBeenCalledWith({ queryKey });
-    }
-    expect(result.current.undoResult).toMatchObject({
+  it('undoes the previewed Batch, then rewrites the summaries and refreshes the pages', async () => {
+    const { result, refreshed } = await hookWithPreview();
+    await confirm(result);
+
+    expect(api.undoImport.mock.calls).toEqual([[wrongBatch]]);
+    expect(savedQuarters()).toEqual(['all', 1, 2, 3, 4]);
+    expect(refreshed()).toEqual(REFRESHED);
+    expect(result.current.undoResult).toEqual({
+      targetTable: 'Epi_1_Year',
+      fiscalYear: '2569',
       deactivated: 143,
       reactivated: 181,
-      summariesRemoved: false,
+      summarySkipped: false,
       summaryFailed: false,
     });
     expect(result.current.undoPreview).toBeNull();
+    expect(result.current.isUndoing).toBe(false);
   });
 
-  it('skips Summary Regeneration when the server already removed the summaries', async () => {
-    stubApi({
-      preview: { ...eligible, activeAfter: 0, summariesWillBeRemoved: true },
-      undo: { success: true, deactivated: 143, reactivated: 0, summariesRemoved: true },
-    });
-    const { result, invalidate } = await hookWithPreview();
-    await act(async () => {
-      await result.current.confirmUndo();
-    });
-    expect(actions()).not.toContain('saveDashboardSummary');
-    expect(actions()).not.toContain('getEpiData');
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboardSummaries'] });
-    expect(result.current.undoResult?.summariesRemoved).toBe(true);
+  it('writes no summary when no Active Records are left', async () => {
+    givenGas({ records: [] });
+    const { result } = await hookWithPreview();
+    await confirm(result);
+    expect(savedQuarters()).toEqual([]);
+    expect(result.current.undoResult).toMatchObject({ summarySkipped: true, summaryFailed: false });
   });
 
-  it('tells the admin to run Summary Regeneration when the summary write fails after the undo', async () => {
-    stubApi({ summaryError: true });
-    const { result, invalidate } = await hookWithPreview();
-    await act(async () => {
-      await result.current.confirmUndo();
-    });
-    expect(result.current.undoResult?.summaryFailed).toBe(true);
+  it('tells the admin to run Summary Regeneration when the summary step fails after the undo', async () => {
+    givenGas({ saved: false });
+    const { result, refreshed } = await hookWithPreview();
+    await confirm(result);
+    expect(result.current.undoResult).toMatchObject({ deactivated: 143, summaryFailed: true });
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
       expect.stringContaining('ประมวลผล Dashboard ใหม่'),
     );
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboardSummaries'] });
+    expect(refreshed()).toEqual(REFRESHED);
   });
 
   it('sends nothing when the admin cancels the preview', async () => {
-    stubApi();
     const { result } = await hookWithPreview();
-    await act(async () => {
-      result.current.cancelUndo();
-    });
+    await act(async () => result.current.cancelUndo());
     expect(result.current.undoPreview).toBeNull();
     expect(result.current.undoFiscalYear).toBe('');
-    expect(actions()).not.toContain('undoEpiImport');
+    expect(api.undoImport).not.toHaveBeenCalled();
   });
 
-  it('a refused undo writes no summary, says why and shows the current preview again', async () => {
-    stubApi({
-      undo: {
-        success: false,
-        reason: 'stale',
-        error: 'The undo preview is out of date. Review it again.',
-      },
-    });
-    const { result } = await hookWithPreview();
-    await act(async () => {
-      await result.current.confirmUndo();
-    });
-    expect(actions()).not.toContain('saveDashboardSummary');
-    expect(result.current.undoError).toMatch(/ตัวอย่างล้าสมัย/);
-    expect(calls('previewEpiImportUndo')).toHaveLength(2);
+  it('a refused undo writes no summary, says why and shows what the server sees now', async () => {
+    const { result, refreshed } = await hookWithPreview();
+    const newer = { ...undoPreview, batch: writtenBatch };
+    api.previewImportUndo.mockResolvedValue(newer);
+    api.undoImport.mockRejectedValue(new ServerAnswerError('x', 'NEWER_IMPORT'));
+    await confirm(result);
+
+    expect(result.current.undoError).toMatch(/ย้อนการนำเข้าไม่สำเร็จ: มีการนำเข้าที่ใหม่กว่า/);
+    expect(result.current.undoPreview).toEqual(newer);
     expect(result.current.undoResult).toBeNull();
+    expect(savedQuarters()).toEqual([]);
+    expect(refreshed()).toEqual([]);
+    expect(result.current.isUndoing).toBe(false);
+  });
+
+  it.each([
+    [new LostResponseError(), /ไม่ได้รับคำตอบจากเซิร์ฟเวอร์/],
+    [new ServerAnswerError('x', 'TOO_MANY_IMPORT_REQUESTS'), /รอ 1 นาที/],
+    [new ServerAnswerError('x', 'INTERNAL'), /เซิร์ฟเวอร์ขัดข้อง/],
+  ])('a preview that fails says so: %s', async (error, text) => {
+    api.previewImportUndo.mockRejectedValue(error);
+    const { result } = await hookWithPreview();
+    expect(result.current.undoPreview).toBeNull();
+    expect(result.current.undoError).toMatch(/ตรวจสอบการนำเข้าล่าสุดไม่สำเร็จ/);
+    expect(result.current.undoError).toMatch(text);
   });
 });
 
-/** Issue #140 (#142): an undo the server could not finish is shown and finished from its plan (ADR-0010). */
-const unfinished = {
-  success: true,
-  eligible: true,
-  unfinished: true,
-  batchId: 'wrong-file',
-  targetTable: 'Epi_1_Year',
-  fiscalYear: '2569',
-  mode: 'sync',
-  importedAt: '2026-11-11T03:00:00.000Z',
-  importedBy: 'importer@example.test',
-  startedBy: 'admin@example.test',
-  startedAt: '2026-11-12T03:00:00.000Z',
-  wouldDeactivate: 143,
-  wouldReactivate: 181,
-  activeAfter: 181,
-  summariesWillBeRemoved: false,
-};
+describe('a Lost Response to the undo', () => {
+  it('counts as undone when the Batch is undone, with the previewed counts, and is never sent again', async () => {
+    const { result } = await hookWithPreview();
+    api.undoImport.mockRejectedValue(new LostResponseError());
+    api.previewImportUndo.mockResolvedValue(undoRefusedAs('ALREADY_UNDONE'));
+    await confirm(result);
 
-describe('Issue #140 — Unfinished Import Undo in useUploadManager', () => {
-  it('finishes an unfinished undo with the planned counts and follows the normal success path', async () => {
-    stubApi({ preview: unfinished });
-    const { result, invalidate } = await hookWithPreview();
-    expect(result.current.undoPreview).toMatchObject({
-      unfinished: true,
-      startedBy: 'admin@example.test',
-    });
-    await act(async () => {
-      await result.current.confirmUndo();
-    });
-    expect(calls('undoEpiImport')).toEqual([
-      { batchId: 'wrong-file', expected: { wouldDeactivate: 143, wouldReactivate: 181 } },
-    ]);
-    expect(calls('saveDashboardSummary')).toHaveLength(5);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dashboardSummaries'] });
+    expect(api.undoImport).toHaveBeenCalledTimes(1);
+    expect(result.current.undoError).toBe('');
+    expect(result.current.undoPreview).toBeNull();
     expect(result.current.undoResult).toMatchObject({ deactivated: 143, reactivated: 181 });
+    expect(savedQuarters()).toHaveLength(5);
   });
 
-  it('shows the current preview again when the undo request itself fails', async () => {
-    stubApi();
+  it('counts as undone when confirming again is refused because the first request undid it after all', async () => {
+    const { result, refreshed } = await hookWithPreview();
+    api.undoImport
+      .mockRejectedValueOnce(new LostResponseError())
+      .mockRejectedValueOnce(new ServerAnswerError('x', 'ALREADY_UNDONE'));
+    await confirm(result); // the preview still says that it can be undone
+    expect(savedQuarters()).toEqual([]);
+    api.previewImportUndo.mockResolvedValue(undoRefusedAs('ALREADY_UNDONE'));
+    await confirm(result);
+
+    expect(result.current.undoError).toBe('');
+    expect(result.current.undoResult).toMatchObject({ deactivated: 143, reactivated: 181 });
+    expect(savedQuarters()).toHaveLength(5);
+    expect(refreshed()).toEqual([...REFRESHED, ...REFRESHED]);
+  });
+
+  it('warns that the preview is of another Batch when a newer Import came meanwhile', async () => {
     const { result } = await hookWithPreview();
-    const fetchApi = api.fetchApi.getMockImplementation()!;
-    api.fetchApi.mockImplementation(async (action: string, payload: unknown) => {
-      if (action === 'undoEpiImport') throw new Error('Network Error');
-      if (action === 'previewEpiImportUndo') return { data: unfinished };
-      return fetchApi(action, payload);
-    });
-    await act(async () => {
-      await result.current.confirmUndo();
-    });
-    expect(result.current.undoError).toMatch(/ย้อนการนำเข้าไม่สำเร็จ/);
-    await waitFor(() => expect(result.current.undoPreview).toMatchObject({ unfinished: true }));
-    expect(calls('previewEpiImportUndo')).toHaveLength(2);
+    api.undoImport.mockRejectedValue(new LostResponseError());
+    const newer = { ...undoPreview, batch: writtenBatch };
+    api.previewImportUndo.mockResolvedValue(newer);
+    await confirm(result);
+    expect(result.current.undoPreview).toEqual(newer);
+    expect(result.current.undoError).toMatch(/ไม่ใช่การนำเข้าที่สั่งย้อน/);
+    expect(result.current.undoError).not.toMatch(/ลองใหม่อีกครั้ง/);
   });
 
-  it("Issue #217: an undo whose answer is lost refreshes the summary queries once the preview shows the Batch's state", async () => {
-    stubApi();
-    const { result, invalidate } = await hookWithPreview();
-    const fetchApi = api.fetchApi.getMockImplementation()!;
-    let previewAnswered = false;
-    api.fetchApi.mockImplementation(async (action: string, payload: unknown) => {
-      if (action === 'undoEpiImport') throw new TypeError('Failed to fetch');
-      if (action === 'previewEpiImportUndo') {
-        expect(invalidate).not.toHaveBeenCalled(); // not before the Batch's state is known
-        previewAnswered = true;
-        return {
-          data: {
-            success: true,
-            eligible: false,
-            reason: 'already_undone',
-            targetTable: 'Epi_1_Year',
-            fiscalYear: '2569',
-            batchId: 'wrong-file',
-          },
-        };
-      }
-      return fetchApi(action, payload);
-    });
-    await act(async () => {
-      await result.current.confirmUndo();
-    });
-    expect(previewAnswered).toBe(true);
-    for (const queryKey of [
-      ['dashboardSummaries'],
-      ['dashboardSummariesMultiYear'],
-      ['dashboardSummaryYears'],
-      ['epiData'],
-    ]) {
-      expect(invalidate).toHaveBeenCalledWith({ queryKey });
-    }
-    expect(calls('undoEpiImport')).toHaveLength(1); // never resent
-  });
-
-  it('says in Thai to contact the system owner when the records no longer match the unfinished undo', async () => {
-    stubApi({
-      preview: unfinished,
-      undo: {
-        success: false,
-        reason: 'unfinished_mismatch',
-        error: 'The records no longer match the unfinished undo.',
-      },
-    });
+  it('does not take a newer Batch that was undone for this one', async () => {
     const { result } = await hookWithPreview();
-    await act(async () => {
-      await result.current.confirmUndo();
-    });
-    expect(result.current.undoError).toMatch(/ผู้ดูแลระบบ/);
-    expect(actions()).not.toContain('saveDashboardSummary');
+    api.undoImport.mockRejectedValue(new LostResponseError());
+    const other = { ...undoRefusedAs('ALREADY_UNDONE'), batch: writtenBatch };
+    api.previewImportUndo.mockResolvedValue(other);
+    await confirm(result);
+    expect(result.current.undoResult).toBeNull();
+    expect(result.current.undoPreview).toEqual(other);
+  });
+
+  it('keeps the preview when the Batch is not undone, so that it can be confirmed again', async () => {
+    const { result, refreshed } = await hookWithPreview();
+    api.undoImport.mockRejectedValueOnce(new LostResponseError());
+    await confirm(result);
+    expect(result.current.undoError).toMatch(/ไม่ได้รับคำตอบจากเซิร์ฟเวอร์/);
+    expect(result.current.undoPreview).toEqual(undoPreview);
+    expect(refreshed()).toEqual(REFRESHED); // Issue #217: the request may still run
+
+    await confirm(result);
+    expect(result.current.undoError).toBe('');
+    expect(result.current.undoResult).toMatchObject({ deactivated: 143 });
+  });
+
+  it('says that the outcome is unknown when the preview is lost too', async () => {
+    const { result } = await hookWithPreview();
+    api.undoImport.mockRejectedValue(new LostResponseError());
+    api.previewImportUndo.mockRejectedValue(new LostResponseError());
+    await confirm(result);
+    expect(result.current.undoError).toMatch(/อาจถูกย้อนแล้ว.*เลือกปีงบประมาณอีกครั้ง/);
+    expect(result.current.undoPreview).toBeNull();
+    expect(result.current.undoFiscalYear).toBe('');
+    expect(result.current.undoResult).toBeNull();
   });
 });
