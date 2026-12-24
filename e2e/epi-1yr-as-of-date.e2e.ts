@@ -38,8 +38,9 @@ test.describe('EPI 1 ปี (ตัวตนจำลอง role user)', () => {
     // ข้อมูลจำลอง 2 คน (active) ไหลถึงหน้าจอ
     await expect(page.getByText('เด็กจำลองหนึ่ง').first()).toBeVisible();
 
-    // กฎจาก D1 ไปถึงหน้าจอ (Issue #243): ไม่มีกฎก็ไม่มีวัคซีนให้ประเมิน
-    await expect(page.getByText('BCG').first()).toBeVisible();
+    // กฎจาก D1 ไปถึงหน้าจอ (Issue #243)
+    await page.getByText('รายการและขอบเขตการประเมิน').click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'HDC: 010' })).toBeVisible();
 
     // เรียกผ่าน endpoint ใหม่จริง ไม่ใช่ getAuditLogs ของเดิม
     expect(api.seenActions).toContain('getLatestImportTime');

@@ -206,7 +206,7 @@ export function RuleEditModal({
     return label === value ? value : `${label} (${value})`;
   };
 
-  // ขอคู่เข็มที่ถูกต้องจาก backend (แหล่งเดียว TARGET_AGE_MONTHS_BY_FIELD — ตรรกะเดียวกับตอน seed)
+  // ขอคู่เข็มที่ถูกต้องจาก backend (ตรรกะเดียวกับที่ Worker ใช้ตอน seed)
   // ปุ่มแนะนำแสดงเฉพาะ admin / superadmin
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';

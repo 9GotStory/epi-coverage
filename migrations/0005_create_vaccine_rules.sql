@@ -33,3 +33,11 @@ CREATE TABLE vaccine_rules (
 ) STRICT;
 
 CREATE INDEX vaccine_rules_scope ON vaccine_rules (fiscal_year, age_group);
+
+-- Results are keyed by display_name, so two active rules of one name would be counted twice (Issue #80).
+CREATE UNIQUE INDEX vaccine_rules_one_active_name ON vaccine_rules (
+  fiscal_year,
+  age_group,
+  view_type,
+  trim(display_name)
+) WHERE is_active = 1;

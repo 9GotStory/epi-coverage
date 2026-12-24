@@ -37,11 +37,11 @@ const TARGET_AGE_OF_FIELD: Record<string, number> = Object.fromEntries(
 
 type Dose = Omit<DefaultRule, 'age_group' | 'view_type' | 'date_checks'>;
 
+/** Its Target Age is that of its latest dose column unless `rest` says otherwise. */
 const dose = (
   vaccine_group: string,
   display_name: string,
   hdc_code: string,
-  target_age_months: number,
   required_fields: string[],
   rest: Partial<Dose> = {},
 ): Dose => ({
@@ -53,7 +53,11 @@ const dose = (
   branch_alt_fields: [],
   is_required_for_v2: true,
   is_active: true,
-  target_age_months,
+  target_age_months: Math.max(
+    ...[...required_fields, ...(rest.branch_alt_fields ?? [])].map(
+      (field) => TARGET_AGE_OF_FIELD[field]!,
+    ),
+  ),
   note: '',
   born_on_or_after: '',
   born_before: '',
@@ -61,54 +65,55 @@ const dose = (
 });
 
 // HDC codes: docs/research/hdc-je-indicators-and-epi-schedule-2569.md §3
-const bcg = dose('BCG', 'BCG 1 เข็ม', '010', 0, ['bcg_date']);
+const bcg = dose('BCG', 'BCG 1 เข็ม', '010', ['bcg_date']);
 const hbv = [
-  dose('HBV', 'HBV เข็ม 1 (0 เดือน)', '041', 0, ['hbv1_date']),
-  dose('HBV', 'HBV เข็ม 2 (2 เดือน)', '042', 2, ['hbv2_date']),
-  dose('HBV', 'HBV เข็ม 3 (4 เดือน)', '092/D22/D52', 4, ['hbv4_date']),
-  dose('HBV', 'HBV เข็ม 4 (6 เดือน)', '043/093/D23/D53', 6, ['hbv3_date']),
+  dose('HBV', 'HBV เข็ม 1 (0 เดือน)', '041', ['hbv1_date']),
+  dose('HBV', 'HBV เข็ม 2 (2 เดือน)', '042', ['hbv2_date']),
+  dose('HBV', 'HBV เข็ม 3 (4 เดือน)', '092/D22/D52', ['hbv4_date']),
+  dose('HBV', 'HBV เข็ม 4 (6 เดือน)', '043/093/D23/D53', ['hbv3_date']),
 ];
 const dtp1To3 = [
-  dose('DTP', 'DTP เข็ม 1', '031', 2, ['dtp1_date']),
-  dose('DTP', 'DTP เข็ม 2', '032', 4, ['dtp2_date']),
-  dose('DTP', 'DTP เข็ม 3', '033', 6, ['dtp3_date']),
+  dose('DTP', 'DTP เข็ม 1', '031', ['dtp1_date']),
+  dose('DTP', 'DTP เข็ม 2', '032', ['dtp2_date']),
+  dose('DTP', 'DTP เข็ม 3', '033', ['dtp3_date']),
 ];
-const dtp4 = dose('DTP', 'DTP เข็ม 4', '034', 18, ['dtp4_date']);
-const dtp5 = dose('DTP', 'DTP เข็ม 5', '035', 48, ['dtp5_date']);
+const dtp4 = dose('DTP', 'DTP เข็ม 4', '034', ['dtp4_date']);
+const dtp5 = dose('DTP', 'DTP เข็ม 5', '035', ['dtp5_date']);
 const hib = [
-  dose('Hib', 'Hib เข็ม 1', 'D21', 2, ['hib1_date']),
-  dose('Hib', 'Hib เข็ม 2', 'D22', 4, ['hib2_date']),
-  dose('Hib', 'Hib เข็ม 3', 'D23', 6, ['hib3_date']),
+  dose('Hib', 'Hib เข็ม 1', 'D21', ['hib1_date']),
+  dose('Hib', 'Hib เข็ม 2', 'D22', ['hib2_date']),
+  dose('Hib', 'Hib เข็ม 3', 'D23', ['hib3_date']),
 ];
 const ipv = [
-  dose('IPV', 'IPV เข็ม 1', 'I11', 2, ['ipv1_date']),
-  dose('IPV', 'IPV เข็ม 2', 'I12', 4, ['ipv2_date']),
+  dose('IPV', 'IPV เข็ม 1', 'I11', ['ipv1_date']),
+  dose('IPV', 'IPV เข็ม 2', 'I12', ['ipv2_date']),
 ];
-const opv3 = dose('OPV', 'OPV เข็ม 3', '083', 6, ['opv3_date']);
-const opv4 = dose('OPV', 'OPV เข็ม 4', '084', 18, ['opv4_date']);
-const opv5 = dose('OPV', 'OPV เข็ม 5', '085', 48, ['opv5_date']);
-const mmr1 = dose('MMR', 'MMR เข็ม 1', '061', 9, ['mmr1_date']);
-const mmr2 = dose('MMR', 'MMR เข็ม 2', '073', 18, ['mmr2_date']);
+const opv3 = dose('OPV', 'OPV เข็ม 3', '083', ['opv3_date']);
+const opv4 = dose('OPV', 'OPV เข็ม 4', '084', ['opv4_date']);
+const opv5 = dose('OPV', 'OPV เข็ม 5', '085', ['opv5_date']);
+const mmr1 = dose('MMR', 'MMR เข็ม 1', '061', ['mmr1_date']);
+const mmr2 = dose('MMR', 'MMR เข็ม 2', '073', ['mmr2_date']);
 /** Outside the national plan. */
 const pcv = [
-  dose('PCV', 'PCV เข็ม 1', 'P11', 2, ['pcv1_date'], { is_required_for_v2: false }),
-  dose('PCV', 'PCV เข็ม 2', 'P12', 4, ['pcv2_date'], { is_required_for_v2: false }),
-  dose('PCV', 'PCV เข็ม 3', 'P13', 6, ['pcv3_date'], { is_required_for_v2: false }),
+  dose('PCV', 'PCV เข็ม 1', 'P11', ['pcv1_date'], { is_required_for_v2: false }),
+  dose('PCV', 'PCV เข็ม 2', 'P12', ['pcv2_date'], { is_required_for_v2: false }),
+  dose('PCV', 'PCV เข็ม 3', 'P13', ['pcv3_date'], { is_required_for_v2: false }),
 ];
 /** Either the two-dose or the three-dose product. */
 const rota = [
-  dose('Rota', 'Rota เข็ม 1', 'R11/R21', 2, ['rv21_date'], { branch_alt_fields: ['rv31_date'] }),
-  dose('Rota', 'Rota (ครบถ้วนตามเกณฑ์)', 'R12/R23', 6, ['rv21_date', 'rv22_date'], {
+  dose('Rota', 'Rota เข็ม 1', 'R11/R21', ['rv21_date'], { branch_alt_fields: ['rv31_date'] }),
+  dose('Rota', 'Rota (ครบถ้วนตามเกณฑ์)', 'R12/R23', ['rv21_date', 'rv22_date'], {
     branch_alt_fields: ['rv31_date', 'rv32_date', 'rv33_date'],
   }),
 ];
 /** LAJE dose 1, or two doses of inactivated JE. */
-const je1 = dose('JE', 'LAJE/JE 1 ปี', 'J11/051', 12, ['j11_date'], {
+const je1 = dose('JE', 'LAJE/JE 1 ปี', 'J11/051', ['j11_date'], {
   branch_alt_fields: ['je1_date', 'je2_date'],
+  target_age_months: 12,
 });
 // Neither accepts je3_date: HDC files never contain it, so such a rule could not be evaluated (Issue #127)
-const laje2 = dose('JE', 'LAJE เข็ม 2', 'J12', 30, ['j12_date']);
-const laje1And2 = dose('JE', 'LAJE 2 เข็ม', 'J11/J12', 30, ['j11_date', 'j12_date']);
+const laje2 = dose('JE', 'LAJE เข็ม 2', 'J12', ['j12_date']);
+const laje1And2 = dose('JE', 'LAJE 2 เข็ม', 'J11/J12', ['j11_date', 'j12_date']);
 
 /**
  * The Polio Regimen changed on 1 July 2023. A child born before 1 May 2023 was 2 months old by then and
@@ -133,9 +138,9 @@ function bothPolioRegimens(removeFrom: number): Dose[] {
   );
   return [
     ...ipv.map((rule) => ({ ...rule, born_on_or_after: POLIO_REGIMEN_CUT_OFF })),
-    dose('IPV', 'IPV 4 เดือน (สูตรเดิม)', 'I12/D32/D42/D52', 4, ['ipv2_date'], singleIpv),
-    dose('OPV', 'โปลิโอ เข็ม 1 (สูตรเดิม)', '', 2, ['opv1_date'], anyPolioDose),
-    dose('OPV', 'โปลิโอ เข็ม 2 (สูตรเดิม)', '', 4, ['opv2_date'], anyPolioDose),
+    dose('IPV', 'IPV 4 เดือน (สูตรเดิม)', 'I12/D32/D42/D52', ['ipv2_date'], singleIpv),
+    dose('OPV', 'โปลิโอ เข็ม 1 (สูตรเดิม)', '', ['opv1_date'], anyPolioDose),
+    dose('OPV', 'โปลิโอ เข็ม 2 (สูตรเดิม)', '', ['opv2_date'], anyPolioDose),
   ];
 }
 

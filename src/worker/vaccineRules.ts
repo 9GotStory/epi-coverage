@@ -125,6 +125,9 @@ const rulesExist = (c: Context<AppEnv>, fiscalYear: number) =>
     409,
   );
 
+const yearOf = (c: Context<AppEnv>) =>
+  fiscalYearSchema.safeParse(Number(c.req.param('fiscalYear')));
+
 const invalidRequest = (c: Context<AppEnv>, message: string) =>
   c.json({ error: { code: 'INVALID_VACCINE_RULES_REQUEST', message } }, 400);
 
@@ -133,7 +136,7 @@ export const vaccineRules = new Hono<AppEnv>();
 
 /** Public, as on the GAS backend; so it does not say who changed a rule. */
 vaccineRules.get('/:fiscalYear/:ageGroup', async (c) => {
-  const fiscalYear = fiscalYearSchema.safeParse(Number(c.req.param('fiscalYear')));
+  const fiscalYear = yearOf(c);
   const ageGroup = ruleAgeGroupSchema.safeParse(c.req.param('ageGroup'));
   if (!fiscalYear.success || !ageGroup.success) {
     return invalidRequest(c, 'No such Fiscal Year or Age Group.');
@@ -148,7 +151,7 @@ vaccineRules.get('/:fiscalYear/:ageGroup', async (c) => {
 });
 
 vaccineRules.post('/:fiscalYear/defaults', requireUser, requireAdmin, async (c) => {
-  const fiscalYear = fiscalYearSchema.safeParse(Number(c.req.param('fiscalYear')));
+  const fiscalYear = yearOf(c);
   if (!fiscalYear.success) return invalidRequest(c, 'No such Fiscal Year.');
   const request = seedRulesSchema.safeParse(await c.req.json().catch(() => null));
   if (!request.success) return invalidRequest(c, 'replace must be true or false.');
@@ -173,7 +176,7 @@ vaccineRules.post('/:fiscalYear/defaults', requireUser, requireAdmin, async (c) 
 });
 
 vaccineRules.post('/:fiscalYear/clone', requireUser, requireAdmin, async (c) => {
-  const fiscalYear = fiscalYearSchema.safeParse(Number(c.req.param('fiscalYear')));
+  const fiscalYear = yearOf(c);
   if (!fiscalYear.success) return invalidRequest(c, 'No such Fiscal Year.');
   const request = cloneRulesSchema.safeParse(await c.req.json().catch(() => null));
   if (!request.success) return invalidRequest(c, 'from must be a Fiscal Year.');

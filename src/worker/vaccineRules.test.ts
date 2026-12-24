@@ -164,6 +164,15 @@ describe('what can be stored as a Vaccine Rule', () => {
   ])('not %s', async (_what, overrides) => {
     await expect(givenRule(overrides)).rejects.toThrow();
   });
+
+  it('not a second active rule of the same name in a view, where it would be counted twice (Issue #80)', async () => {
+    await givenRule();
+    await expect(givenRule({ rule_id: 'B', display_name: ' Rota เข็ม 1 ' })).rejects.toThrow();
+
+    await givenRule({ rule_id: 'C', is_active: 0 });
+    await givenRule({ rule_id: 'D', view_type: 2 });
+    expect((await rulesOf(2569, '1yr')).map((rule) => rule.rule_id)).toEqual(['rule-A', 'C', 'D']);
+  });
 });
 
 describe('POST /api/vaccine-rules/:fiscalYear/defaults', () => {
@@ -407,7 +416,11 @@ describe('the default rules', () => {
 
 describe('POST /api/vaccine-rules/:fiscalYear/clone', () => {
   /** What a clone must keep: everything but which rule it is and which year it is of. */
-  const settings = ({ rule_id, fiscal_year, ...rest }: StoredVaccineRule) => rest;
+  const settings = (rule: StoredVaccineRule) => ({
+    ...rule,
+    rule_id: undefined,
+    fiscal_year: undefined,
+  });
 
   it('copies every setting of every Age Group in order, and leaves the source year as it was', async () => {
     await givenRule({ rule_id: 'z-first' });
