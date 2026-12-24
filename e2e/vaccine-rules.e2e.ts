@@ -3,7 +3,7 @@ import { syntheticUser } from './fixtures';
 import { signInAs } from './helpers';
 import { seedEpiRecords } from './localWorker';
 
-/** Issues #243, #244 — the Vaccine Rules screen of an admin against the real Worker and D1. */
+/** Issues #243, #244, #246 — the Vaccine Rules screen of an admin against the real Worker and D1. */
 test('admin สร้างเกณฑ์เริ่มต้นของปีหนึ่ง คัดลอกไปปีถัดไป แล้วแก้และลบเกณฑ์', async ({ page, context }) => {
   const admin = syntheticUser({
     id: 'e2e-rules-admin',
@@ -32,6 +32,16 @@ test('admin สร้างเกณฑ์เริ่มต้นของป�
   await chooseYear(2562);
   await page.getByRole('button', { name: 'คัดลอกเกณฑ์จากปี 2561' }).click();
   await expect(bcg).toHaveCount(2);
+
+  // Issue #246: what the Worker suggests is what the default rules start with
+  const chooseTool = async (name: RegExp) => {
+    await page.getByRole('button', { name: 'เครื่องมือจัดการเกณฑ์' }).click();
+    await page.getByRole('menuitem', { name }).click();
+  };
+  await chooseTool(/อัปเดตอายุเป้าหมาย/);
+  await expect(page.getByText('อายุเป้าหมายทุกเกณฑ์ถูกตั้งค่าไว้ตรงกับค่าเริ่มต้นอยู่แล้ว')).toBeVisible();
+  await chooseTool(/อัปเดตคู่เข็มตรวจวันที่/);
+  await expect(page.getByText('คู่เข็มตรวจวันที่ทุกเกณฑ์ตรงกับค่าเริ่มต้นอยู่แล้ว')).toBeVisible();
 
   await page.getByRole('button', { name: 'แก้ไขเกณฑ์ MMR เข็ม 1' }).first().click();
   await page.getByLabel('ชื่อแสดงผล (Display Name)').fill('MMR เข็มแรก');

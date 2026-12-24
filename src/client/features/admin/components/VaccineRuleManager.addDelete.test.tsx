@@ -15,16 +15,16 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { VaccineRuleManager } from './VaccineRuleManager';
 import { AuthContext } from '../../../shared/contexts/AuthContext';
-import { fetchApi, saveVaccineRules } from '../../../shared/lib/api';
+import { saveVaccineRules, suggestRuleSettings } from '../../../shared/lib/api';
 import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 vi.mock('../../../shared/lib/api', async (original) => ({
   ...(await original<typeof import('../../../shared/lib/api')>()),
-  fetchApi: vi.fn(),
   fetchFiscalYears: vi.fn(async () => []),
   fetchVaccineRules: vi.fn(async () => []),
   saveVaccineRules: vi.fn(),
+  suggestRuleSettings: vi.fn(),
 }));
 // jsdom has no ResizeObserver; the Radix Switch/Select in the rule form measure themselves with it.
 vi.stubGlobal(
@@ -74,26 +74,18 @@ const peers = [
     target_age_months: 2,
   }),
 ];
-// The backend default map (TARGET_AGE_MONTHS_BY_FIELD) answers through suggestRuleTargetAges; a stand-in for the columns used here.
+// A stand-in for the default Target Ages of the Worker, for the columns used here.
 const suggestedAge: Record<string, number> = { hbv4_date: 4, hbv3_date: 6 };
 
 const mockApi = () => {
-  vi.mocked(fetchApi).mockImplementation(async (action: string, body?: object) => {
-    const { rules } = body as { rules: VaccineRule[] };
-    if (action === 'suggestRuleTargetAges') {
-      return {
-        data: {
-          suggestions: rules.map((r) => ({
-            rule_id: r.rule_id,
-            target_age_months:
-              r.required_fields.map((f) => suggestedAge[f]).find((age) => age !== undefined) ??
-              null,
-          })),
-        },
-      };
-    }
-    throw new Error(`unexpected ${action}`);
-  });
+  vi.mocked(suggestRuleSettings).mockImplementation(async (rules) =>
+    rules.map((r) => ({
+      rule_id: r.rule_id,
+      target_age_months:
+        r.required_fields.map((f) => suggestedAge[f]).find((age) => age !== undefined) ?? null,
+      date_checks: noChecks,
+    })),
+  );
 };
 
 const renderManager = (rules: VaccineRule[] = peers) => {
@@ -141,7 +133,7 @@ const openReview = () => {
 
 afterEach(() => {
   cleanup();
-  vi.mocked(fetchApi).mockReset();
+  vi.mocked(suggestRuleSettings).mockReset();
   vi.mocked(saveVaccineRules).mockReset();
 });
 
@@ -183,9 +175,9 @@ describe('Issue #148 — adding a Vaccine Rule', () => {
       fireEvent.click(dialog.getByRole('button', { name: 'เพิ่มฟิลด์' }));
       type(dialog.getAllByPlaceholderText('เช่น rv21_date')[1], 'hbv4_date');
       await vi.waitFor(() =>
-        expect(fetchApi).toHaveBeenLastCalledWith('suggestRuleTargetAges', {
-          rules: [expect.objectContaining({ required_fields: ['hbv3_date', 'hbv4_date'] })],
-        }),
+        expect(suggestRuleSettings).toHaveBeenLastCalledWith([
+          expect.objectContaining({ required_fields: ['hbv3_date', 'hbv4_date'] }),
+        ]),
       );
       await settle();
       // A recomputation would add same-day pairs for hbv4_date; the admin's choice stays as edited.
@@ -205,9 +197,7 @@ describe('Issue #148 — adding a Vaccine Rule', () => {
       fillNewRule(dialog, 'newvac1_date');
       expect(dialog.getByText(/newvac1_date.*ไม่มีในเกณฑ์อื่น/)).toBeTruthy();
       // The column is unknown to the default map, so there is no suggestion to prefill.
-      await vi.waitFor(() =>
-        expect(fetchApi).toHaveBeenCalledWith('suggestRuleTargetAges', expect.anything()),
-      );
+      await vi.waitFor(() => expect(suggestRuleSettings).toHaveBeenCalled());
       expect(targetAge(dialog).value).toBe('');
 
       fireEvent.click(dialog.getByRole('button', { name: 'ตกลง (บันทึกฉบับร่าง)' }));

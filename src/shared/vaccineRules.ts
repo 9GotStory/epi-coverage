@@ -64,6 +64,36 @@ export const cloneRulesSchema = z.object({ from: fiscalYearSchema });
 
 export type CloneRules = z.infer<typeof cloneRulesSchema>;
 
+/**
+ * `POST /api/vaccine-rules/suggestions`: the rules of one Age Group, stored or not, as far as a
+ * suggestion depends on them. A column may be unfinished, because the rule form asks while staff type.
+ */
+export const suggestRulesSchema = z.object({
+  rules: z.array(
+    z.object({
+      rule_id: z.string(),
+      required_fields: z.array(z.string()),
+      branch_alt_fields: z.array(z.string()).default([]),
+    }),
+  ),
+});
+
+export type SuggestRules = z.infer<typeof suggestRulesSchema>;
+
+const ruleSuggestionSchema = z.object({
+  rule_id: z.string(),
+  /** `null` when no column of the rule has a default Target Age. */
+  target_age_months: z.int().min(0).nullable(),
+  date_checks: dateChecksSchema,
+});
+
+export type RuleSuggestion = z.infer<typeof ruleSuggestionSchema>;
+
+/** One suggestion for each rule of the request, in the same order. */
+export const ruleSuggestionsAnswerSchema = z.object({ suggestions: z.array(ruleSuggestionSchema) });
+
+export type RuleSuggestionsAnswer = z.infer<typeof ruleSuggestionsAnswerSchema>;
+
 const notBlank = z.string().regex(/\S/);
 
 /** A dose column of an import file (docs/schema.md §9). */

@@ -1,7 +1,7 @@
 import { getRuleDateChecks } from '@shared/vaccine/dateWarnings';
 import { buildDoseLabeler } from '@shared/vaccine/rulePresentation';
 import { beInputToIso, isoToBeInput } from '@shared/vaccine/birthWindow';
-import { fetchApi } from '../../../shared/lib/api';
+import { suggestRuleSettings } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { useAuth } from '../../../shared/contexts/AuthContext';
 import { useEffect, useRef, useState } from 'react';
@@ -205,7 +205,6 @@ export function RuleEditModal({
     return label === value ? value : `${label} (${value})`;
   };
 
-  // ขอคู่เข็มที่ถูกต้องจาก backend (ตรรกะเดียวกับที่ Worker ใช้ตอน seed)
   // ปุ่มแนะนำแสดงเฉพาะ admin / superadmin
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
@@ -221,7 +220,6 @@ export function RuleEditModal({
       setSuggesting(true);
       const draft = {
         rule_id: rule?.rule_id || 'draft',
-        age_group: rule?.age_group || ageGroup,
         required_fields: required,
         branch_alt_fields: (values.branch_alt_fields || [])
           .map((f) => f.value.trim())
@@ -229,8 +227,7 @@ export function RuleEditModal({
       };
       // ตัดสำเนาเก่าของ rule ตัวเองออกจาก peers — ใช้เฉพาะฟิลด์ที่ admin พิมพ์ไว้ตอนนี้
       const peers = allRules.filter((r) => r.rule_id !== draft.rule_id);
-      const res = await fetchApi('suggestRuleDateChecks', { rules: [draft, ...peers] });
-      const suggestion = res.data?.suggestions?.[0]?.date_checks;
+      const suggestion = (await suggestRuleSettings([draft, ...peers]))[0]?.date_checks;
       if (!suggestion) throw new Error('ไม่ได้รับคำแนะนำจากระบบ');
       form.setValue('date_checks.same_day_pairs', suggestion.same_day_pairs, { shouldDirty: true });
       form.setValue('date_checks.ordered_pairs', suggestion.ordered_pairs, { shouldDirty: true });
@@ -274,18 +271,14 @@ export function RuleEditModal({
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const res = await fetchApi('suggestRuleTargetAges', {
-          rules: [
-            {
-              rule_id: 'draft',
-              required_fields: required.filter(Boolean),
-              branch_alt_fields: branch.filter(Boolean),
-            },
-          ],
-        });
-        const suggested = res.data?.suggestions?.[0]?.target_age_months;
-        if (!cancelled)
-          form.setValue('target_age_months', typeof suggested === 'number' ? suggested : null);
+        const [suggestion] = await suggestRuleSettings([
+          {
+            rule_id: 'draft',
+            required_fields: required.filter(Boolean),
+            branch_alt_fields: branch.filter(Boolean),
+          },
+        ]);
+        if (!cancelled) form.setValue('target_age_months', suggestion?.target_age_months ?? null);
       } catch {
         // no suggestion: the admin enters Target Age, which the form requires
       }

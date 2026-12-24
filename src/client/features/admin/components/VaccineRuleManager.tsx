@@ -30,9 +30,9 @@ import { useAuth } from '../../../shared/contexts/AuthContext';
 import {
   LostResponseError,
   cloneVaccineRules,
-  fetchApi,
   saveVaccineRules,
   seedVaccineRules,
+  suggestRuleSettings,
 } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { toast } from 'sonner';
@@ -53,10 +53,6 @@ import { useAvailableYears } from '../../../shared/hooks/useAvailableYears';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useBlocker } from 'react-router';
 import { AlertCircle, CheckCircle2, RotateCw, RotateCcw } from 'lucide-react'; // RotateCcw ใช้ในเมนูเครื่องมือ
-
-// หมายเหตุ: "ค่าเริ่มต้นอายุเป้าหมาย" ไม่ได้ฮาร์ดโค้ดที่นี่อีกต่อไป
-// ปุ่มใช้ TARGET_AGE_MONTHS_BY_FIELD ของ GAS (VaccineRules.js) จนกว่าจะย้าย (Issue #246) ส่วนการ seed ใช้ค่าเดียวกันใน Worker
-// ปุ่ม "อัปเดตอายุเป้าหมาย (Auto)" ดึงค่าผ่าน endpoint suggestRuleTargetAges
 
 interface VaccineRuleManagerProps {
   onDirtyChange?: (isDirty: boolean) => void;
@@ -264,11 +260,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
     try {
       setIsProcessing(true);
-      // ขอค่าเริ่มต้นจาก Backend (TARGET_AGE_MONTHS_BY_FIELD ใน VaccineRules.js)
-      const res = await fetchApi('suggestRuleTargetAges', { rules: currentRules });
-      const suggestions: { rule_id: string; target_age_months: number | null }[] =
-        res.data?.suggestions || [];
-
+      const suggestions = await suggestRuleSettings(currentRules);
       const byId = new Map(suggestions.map((s) => [s.rule_id, s.target_age_months]));
       let hasChanges = false;
       const newRules = currentRules.map((rule) => {
@@ -303,17 +295,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
     try {
       setIsProcessing(true);
-      // ขอคู่เข็มที่ถูกต้องจาก backend — ตรรกะเดียวกับที่ Worker ใช้ตอน seed
-      const res = await fetchApi('suggestRuleDateChecks', { rules: currentRules });
-      const suggestions: {
-        rule_id: string;
-        date_checks: NonNullable<VaccineRule['date_checks']>;
-      }[] = res.data?.suggestions || [];
-      const byId = new Map<string, NonNullable<VaccineRule['date_checks']>>(
-        suggestions.map(
-          (s) => [s.rule_id, s.date_checks] as [string, NonNullable<VaccineRule['date_checks']>],
-        ),
-      );
+      const suggestions = await suggestRuleSettings(currentRules);
+      const byId = new Map(suggestions.map((s) => [s.rule_id, s.date_checks]));
 
       let hasChanges = false;
       const newRules = currentRules.map((rule): VaccineRule => {
