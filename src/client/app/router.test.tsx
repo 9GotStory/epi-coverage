@@ -16,8 +16,6 @@ import type { SessionUser } from '@shared/auth';
 import { fakeWorkerSession, syntheticUser } from '../shared/testing/fakeWorkerSession';
 import { router } from './router';
 
-vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
-
 /** Text that only the page at that address shows. */
 const PAGE = {
   '/login': 'Welcome Back',

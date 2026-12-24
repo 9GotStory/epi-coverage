@@ -2,13 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fetchApi } from '../lib/api';
+import { fetchOpenData } from '../lib/api';
 import { HdcAgeAnnualComparison } from './HdcAgeAnnualComparison';
 import { getHdcAgeReport } from '../utils/hdcAnnualReference';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import type { LegacyCompatibleGroupSummary } from '../utils/dashboardLogic';
 
-vi.mock('../lib/api', () => ({ fetchApi: vi.fn() }));
+vi.mock('../lib/api', () => ({ fetchOpenData: vi.fn() }));
 const months = ['10', '11', '12', '01', '02', '03', '04', '05', '06', '07', '08', '09'];
 function makeSource(age: string, metric: string) {
   const config = getHdcAgeReport(age)!;
@@ -81,12 +81,9 @@ describe('HDC Dose Coverage panel for all 4 age groups', () => {
   ] as const)(
     'is lazy and shows HDC beside EPI with no difference for %s, even with equal denominators',
     async (age, table, metric) => {
-      vi.mocked(fetchApi).mockResolvedValue({
-        status: 200,
-        data: { statusCode: 200, data: [makeSource(age, metric)] },
-      });
+      vi.mocked(fetchOpenData).mockResolvedValue([makeSource(age, metric)]);
       fixture(age, metric);
-      expect(fetchApi).not.toHaveBeenCalled();
+      expect(fetchOpenData).not.toHaveBeenCalled();
       const toggle = screen.getByRole('button', { name: 'ความครอบคลุมรายวัคซีนตาม HDC' });
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       fireEvent.click(toggle);
@@ -104,16 +101,11 @@ describe('HDC Dose Coverage panel for all 4 age groups', () => {
           'HDC ใช้เกณฑ์ ตัวหาร และรอบประมวลผลของกระทรวง ผลจึงอาจต่างจากผลประเมินจากข้อมูลที่นำเข้า',
         ),
       ).toBeTruthy();
-      expect(fetchApi).toHaveBeenCalledWith('getOpenData', {
-        payload: { tableName: table, year: '2569' },
-      });
+      expect(fetchOpenData).toHaveBeenCalledWith(2569, table);
     },
   );
   it('shows each source with its own denominator and no alert when HDC and EPI targets differ', async () => {
-    vi.mocked(fetchApi).mockResolvedValue({
-      status: 200,
-      data: { statusCode: 200, data: [makeSource('5yr', 'dtp5')] },
-    });
+    vi.mocked(fetchOpenData).mockResolvedValue([makeSource('5yr', 'dtp5')]);
     fixture('5yr', 'dtp5', 5);
     fireEvent.click(screen.getByRole('button', { name: 'ความครอบคลุมรายวัคซีนตาม HDC' }));
     expect(await screen.findByText('75.00%')).toBeTruthy();
@@ -123,25 +115,22 @@ describe('HDC Dose Coverage panel for all 4 age groups', () => {
     expect(screen.queryByText(/จำนวนเด็กเป้าหมายต่างกัน|เทียบไม่ได้/)).toBeNull();
   });
   it('counts a matched vaccine whose EPI result is not evaluable as matched to the HDC report', async () => {
-    vi.mocked(fetchApi).mockResolvedValue({
-      status: 200,
-      data: { statusCode: 200, data: [makeSource('1yr', 'bcg')] },
-    });
+    vi.mocked(fetchOpenData).mockResolvedValue([makeSource('1yr', 'bcg')]);
     fixture('1yr', 'bcg', 0);
     fireEvent.click(screen.getByRole('button', { name: 'ความครอบคลุมรายวัคซีนตาม HDC' }));
     expect(await screen.findByText('75.00%')).toBeTruthy();
     expect(screen.getByText('ประเมินไม่ได้')).toBeTruthy();
     expect(screen.getByText('จับคู่กับรายงาน HDC ได้ 1 จาก 1 รายการ')).toBeTruthy();
   });
-  it('never substitutes a fabricated HDC percentage on an upstream error', async () => {
-    vi.mocked(fetchApi).mockResolvedValue({ status: 200, data: { statusCode: 503 } });
+  it('never substitutes a fabricated HDC percentage when the request fails', async () => {
+    vi.mocked(fetchOpenData).mockRejectedValue(new Error('synthetic failure'));
     fixture('2yr', 'mmr1');
     fireEvent.click(screen.getByRole('button', { name: 'ความครอบคลุมรายวัคซีนตาม HDC' }));
     expect((await screen.findByRole('alert')).textContent).toContain('ไม่สามารถดึงข้อมูล HDC ได้');
     expect(screen.queryByText('75.00%')).toBeNull();
   });
   it('says there is no HDC data yet instead of showing 0% when the year has no report', async () => {
-    vi.mocked(fetchApi).mockResolvedValue({ status: 200, data: { statusCode: 200, data: [] } });
+    vi.mocked(fetchOpenData).mockResolvedValue([]);
     fixture('1yr', 'bcg');
     fireEvent.click(screen.getByRole('button', { name: 'ความครอบคลุมรายวัคซีนตาม HDC' }));
     expect((await screen.findByText('ยังไม่มีข้อมูลจาก HDC ปีงบประมาณ 2569')).getAttribute('role')).toBe(

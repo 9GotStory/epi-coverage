@@ -32,6 +32,15 @@ describe('cloudflare.config', () => {
     });
   });
 
+  it.each(['staging', 'prod'])('syncs OpenData once a day at 02:00 in Thailand on %s', (mode) => {
+    vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
+    vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);
+
+    expect(resolve(mode)).toMatchObject({
+      worker: { triggers: [{ type: 'scheduled', schedule: '0 19 * * *' }] }, // in UTC
+    });
+  });
+
   it('counts every rate limit of every environment on its own', () => {
     vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
     vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);

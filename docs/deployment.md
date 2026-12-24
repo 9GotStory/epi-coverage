@@ -11,6 +11,8 @@ How the Cloudflare Worker and its D1 database reach staging and production ([ADR
 | GitHub Environment          | `staging`, `main` only               | `production`, `main` only, with approval |
 | Data                        | Synthetic only                       | Real                                     |
 
+Both Workers run the daily OpenData sync ([spec.md](spec.md) §3.1), so staging also asks MOPH once a day. It fetches aggregates that the Ministry publishes, not synthetic data. A new schedule can take 15 minutes to start working.
+
 Both workflows do nothing until the repository variable `ENABLE_CLOUDFLARE_DEPLOY` is `true`.
 
 ## Provision an environment

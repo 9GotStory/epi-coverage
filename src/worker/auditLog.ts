@@ -44,6 +44,24 @@ export function auditEvent(
   );
 }
 
+/**
+ * The statement that writes an event of the system itself, which no request caused. An event that is already
+ * there under this id stays as it is.
+ */
+export const systemEvent = (
+  db: D1Database,
+  logId: string,
+  action: string,
+  details: string,
+  at: Date,
+) =>
+  db
+    .prepare(
+      `INSERT INTO audit_logs (log_id, user_id, email, action, details, timestamp)
+       VALUES (?, 'SYSTEM', 'Cron', ?, ?, ?) ON CONFLICT (log_id) DO NOTHING`,
+    )
+    .bind(logId, action, details, at.toISOString());
+
 export const auditLog = new Hono<AppEnv>();
 
 auditLog.use(requireUser, requireAdmin);

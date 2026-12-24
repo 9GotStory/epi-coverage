@@ -11,6 +11,7 @@ import { facilities } from './facilities';
 import { fiscalYears } from './fiscalYears';
 import { googleSignIn } from './googleSignIn';
 import { imports } from './imports';
+import { openData } from './openData';
 import { apiHeaders, requireOwnOrigin } from './protections';
 import { registration } from './registration';
 import { endSession, readSession } from './session';
@@ -51,6 +52,7 @@ app.route('/api/vaccine-rules', vaccineRules);
 app.route('/api/fiscal-years', fiscalYears);
 app.route('/api/epi-records', epiRecords);
 app.route('/api/imports', imports);
+app.route('/api/opendata', openData);
 app.route('/api/audit-log', auditLog);
 
 app.get('/api/session', async (c) => {

@@ -1,4 +1,5 @@
 import type { VaccineBreakdownEntry } from '../types/dashboardSummary';
+import type { OpenDataTable } from '@shared/openData';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 export const HDC_EPI1_REPORT_ID = 'c88658f4d09acb8c76e6c06ffb58ebaf';
@@ -40,7 +41,7 @@ interface HdcMetricRuleMapping extends HdcRuleShape {
 }
 
 interface HdcAgeReport {
-  table: string;
+  table: OpenDataTable;
   reportId: string;
   mappings: readonly HdcMetricRuleMapping[];
 }

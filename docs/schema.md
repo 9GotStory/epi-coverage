@@ -133,7 +133,7 @@ _ใน D1 คือตาราง `facilities` (`migrations/0001_create_facili
 
 ## 6. `audit_logs` (บันทึกการทำงาน)
 
-_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility`, `update_facility`, `seed_vaccine_rules`, `clone_vaccine_rules`, `batch_save_rules` (§9), `cleanup_epi_data` (การนำเข้า) และ `undo_epi_import` (การย้อนการนำเข้า) ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
+_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility`, `update_facility`, `seed_vaccine_rules`, `clone_vaccine_rules`, `batch_save_rules` (§9), `cleanup_epi_data` (การนำเข้า) `undo_epi_import` (การย้อนการนำเข้า) และ `sync_opendata` (การซิงค์ HDC OpenData ซึ่ง `user_id` เป็น `SYSTEM` และ `email` เป็น `Cron`) ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
 
 ใน D1 มี `age_group` (`1yr`, `2yr`, `3yr`, `5yr`) และ `fiscal_year` (Integer) เพิ่มด้วย เหตุการณ์ `cleanup_epi_data` ต้องระบุทั้งสองช่อง เพราะ As-of Date ([`CONTEXT.md`](../CONTEXT.md) §31) อ่านจากเหตุการณ์ล่าสุดของกลุ่มอายุและปีนั้น เหตุการณ์ที่ไม่ระบุจะไม่ถูกนับ เหตุการณ์อื่นเป็น `NULL` `details` ของ Worker บอก Batch ขอบเขต จำนวน รหัสหน่วยบริการ และตัวเลขที่พิมพ์ยืนยัน ไม่มีข้อมูลรายบุคคล ส่วน `details` ในชีตบอกเพียง Batch การย้ายข้อมูลจากชีตจึงต้องหาขอบเขตจาก receipt ของ Batch นั้น
 
@@ -265,7 +265,26 @@ _ใน D1 มีตาราง `audit_logs` คอลัมน์เดีย�
 
 เก็บข้อมูลพื้นฐานและวัคซีนเช่นกลุ่ม 3 ปี เพิ่ม `dtp5_date`, `opv5_date`, `pcv4_date` พร้อม `*_hospcode` และ `*_input_hosp` ของทุกเข็ม รองรับ `je3_date` แม้ไฟล์ตัวอย่างไม่มีคอลัมน์นี้ มุมมองที่ 1 แสดงเฉพาะ DTP/OPV 4 ปี
 
+## `opendata_cache` ใน D1 (ข้อมูลรวม HDC OpenData)
+
+ตารางใน D1 (`migrations/0010_create_opendata_cache.sql`) แทนชีต `opendata_cache` หนึ่งแถวต่อหนึ่งรายการของ MOPH เฉพาะอำเภอสอง (`areacode` ขึ้นต้น `5406`) เป็นข้อมูลรวม ไม่ใช่ข้อมูลรายบุคคล ([ADR-0002](adr/0002-separate-individual-and-aggregate-epi-data.md)) ผู้เขียนมีที่เดียวคือการซิงค์ประจำวัน ([`spec.md`](spec.md) §3.1)
+
+| Column        | Type        | Description                                                                           |
+| :------------ | :---------- | :------------------------------------------------------------------------------------ |
+| `id`          | Integer     | ลำดับตามคำตอบของ MOPH (Primary Key)                                                    |
+| `table_name`  | Text        | `s_epi1`, `s_epi2`, `s_epi3`, `s_epi5`, `s_epi_complete`                              |
+| `fiscal_year` | Integer     | ปีงบประมาณ พ.ศ. 2500–2999 ที่ขอ                                                          |
+| `hospcode`    | Text        | รหัสหน่วยบริการตามที่ MOPH ส่งมา คงเลข 0 นำหน้า ว่างได้ (`''`) สำหรับแถวระดับพื้นที่                 |
+| `areacode`    | Text        | รหัสพื้นที่                                                                                |
+| `raw_json`    | Text (JSON) | รายการของ MOPH ทั้งรายการ                                                               |
+| `sync_id`     | Text        | รอบซิงค์ที่เขียนแถวนี้ ตรงกับ `log_id` ของเหตุการณ์ `sync_opendata` `NULL` คือแถวที่ย้ายมาและไม่ทราบ |
+| `updated_at`  | Text        | เวลาที่เขียนแถวนี้ `NULL` คือไม่ทราบ ห้ามสร้างค่าย้อนหลัง                                         |
+
+`opendata_sync` มีได้หนึ่งแถว คือรอบซิงค์ที่กำลังทำงาน (`sync_id`) และเวลาที่หมดสิทธิ์ (`expires_at`) รอบที่ถูกตัดกลางคันจึงไม่กั้นรอบถัดไป
+
 ## `opendata_cache` — Data Lake ข้อมูลรวมจาก HDC OpenData
+
+ชีตของ GAS ใช้โดย Pages + GAS เดิมเท่านั้น แอปจาก `main` ใช้ตารางด้านบน
 
 เก็บแถวข้อมูลรวม (aggregate) ที่ ETL ราตรีดึงจาก MOPH OpenData และให้ `getOpenData` อ่านกลับ ไม่ใช่ข้อมูลรายบุคคล
 

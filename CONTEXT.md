@@ -228,7 +228,7 @@ These are separate concepts.
 
 **View 3** was the aggregate HDC OpenData reporting view previously shown in EPI Tracking. Its frontend tab and OpenData dashboard implementation have been removed for all four age groups (1, 2, 3, and 5 years); View 3 is no longer an active frontend view.
 
-The underlying MOPH/HDC OpenData aggregate source, GAS read API, backend cache, sync, and audit contracts remain separate from the two active individual-record views. Aggregate values do not represent individual children and must not be treated as individual-record data or substituted for View 1 / View 2 results.
+The underlying MOPH/HDC OpenData aggregate source, read API, backend cache, sync, and audit contracts remain separate from the two active individual-record views. Aggregate values do not represent individual children and must not be treated as individual-record data or substituted for View 1 / View 2 results.
 
 Typical aggregate concepts include:
 

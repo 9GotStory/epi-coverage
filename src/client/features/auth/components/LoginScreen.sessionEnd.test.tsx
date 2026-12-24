@@ -17,7 +17,7 @@ import { RouterProvider } from 'react-router/dom';
 import { AuthProvider } from '../../../shared/contexts/AuthContext';
 import { ProtectedRoute } from '../../../shared/components/ProtectedRoute';
 import { SessionEndRedirect } from '../../../shared/components/SessionEndRedirect';
-import { fetchApi, fetchSession } from '../../../shared/lib/api';
+import { fetchSession } from '../../../shared/lib/api';
 import {
   fakeWorkerSession,
   syntheticUser,
@@ -27,8 +27,6 @@ import { GlobalNav } from '../../../widgets/layout/GlobalNav';
 import App from '../../../App';
 import { LoginScreen } from './LoginScreen';
 
-vi.hoisted(() => vi.stubEnv('VITE_GAS_API_URL', 'https://example.test/exec'));
-
 const SESSION_END_NOTICE = 'เซสชันสิ้นสุดแล้ว กรุณาเข้าสู่ระบบอีกครั้ง';
 
 /** Any request of a page to the Worker; which one it is does not matter to a Session End. */
@@ -37,10 +35,7 @@ function RequestButton({ label, send }: { label: string; send: () => Promise<unk
 }
 
 function renderApp(initialPath: string, session: SessionState = syntheticUser) {
-  const worker = fakeWorkerSession(session, () => ({
-    status: 401,
-    data: { error: 'Unauthorized: No token provided' },
-  }));
+  const worker = fakeWorkerSession(session);
   // Mirrors the app router: SessionEndRedirect wraps every route, LoginScreen is outside the App root
   const router = createMemoryRouter(
     [
@@ -72,7 +67,6 @@ function renderApp(initialPath: string, session: SessionState = syntheticUser) {
                         Records page
                         <GlobalNav />
                         <RequestButton label="Load records" send={fetchSession} />
-                        <RequestButton label="Load from GAS" send={() => fetchApi('getEpiData')} />
                       </div>
                     ),
                   },
@@ -340,14 +334,5 @@ describe('Issue #239 — what does not end a Session', () => {
 
     expect(await screen.findByText(/ยังไม่แน่ใจว่าออกจากระบบแล้ว/)).toBeTruthy();
     expect(screen.getByText('Records page')).toBeTruthy();
-  });
-
-  it('a 401 from the GAS backend, which does not know the Session', async () => {
-    renderApp('/records');
-
-    await click('Load from GAS');
-
-    expect(screen.getByText('Records page')).toBeTruthy();
-    expect(screen.queryByText(SESSION_END_NOTICE)).toBeNull();
   });
 });

@@ -17,14 +17,7 @@ export type SessionState =
   | 'ended' // the Worker refuses the Session the browser holds
   | 'no answer';
 
-export function fakeWorkerSession(
-  initial: SessionState,
-  /** Everything else, that is the GAS backend until it is ported. */
-  gas: (action: string) => unknown = () => ({
-    status: 400,
-    data: { error: 'synthetic: no data' },
-  }),
-) {
+export function fakeWorkerSession(initial: SessionState) {
   const worker = {
     session: initial,
     /** Requests about the Session. */
@@ -48,7 +41,10 @@ export function fakeWorkerSession(
         return new Response(null, { status: 204 });
       }
       if (url !== '/api/session') {
-        return Response.json(gas(new URL(url).searchParams.get('action') ?? ''));
+        return Response.json(
+          { error: { code: 'SYNTHETIC', message: 'synthetic: no data' } },
+          { status: 400 },
+        );
       }
       worker.requests.push(init?.method ?? 'GET');
       if (worker.session === 'no answer') throw new TypeError('Failed to fetch');

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { fetchApi } from '../lib/api';
+import { fetchOpenData } from '../lib/api';
 import { HDC_FULLY_IMMUNIZED_TABLE, summarizeHdcFullyImmunized } from '../utils/hdcAnnualReference';
 
 /**
@@ -18,20 +18,7 @@ export function useHdcFullyImmunizedReference(
     enabled,
     retry: false,
     staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
-      const response = await fetchApi('getOpenData', {
-        payload: { tableName: HDC_FULLY_IMMUNIZED_TABLE, year: String(fiscalYear) },
-      });
-      const envelope: unknown = response?.data;
-      if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
-        throw new Error('ข้อมูลตอบกลับ HDC ไม่ถูกต้อง');
-      }
-      const source = envelope as Record<string, unknown>;
-      if (source.statusCode !== 200 || !Array.isArray(source.data)) {
-        throw new Error('ไม่สามารถดึงผล HDC OpenData สำหรับปีที่เลือก');
-      }
-      return source.data as unknown[];
-    },
+    queryFn: () => fetchOpenData(fiscalYear, HDC_FULLY_IMMUNIZED_TABLE),
   });
   const figure = useMemo(() => {
     if (!query.data) return { reference: null, invalidReason: null };
