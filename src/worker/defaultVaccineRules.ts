@@ -7,12 +7,12 @@ import type { RuleAgeGroup, RuleSuggestion, StoredVaccineRule } from '@shared/va
 export type DefaultRule = Omit<StoredVaccineRule, 'rule_id' | 'fiscal_year' | 'metric_key'>;
 
 /**
- * Default Target Age in months of every dose column.
+ * Default age in months of every dose column. It orders the doses of a series, and gives a rule its Target
+ * Age except where `TARGET_AGE_EXCEPTIONS` says otherwise. It must match the table of GAS
+ * (docs/features.md §3.6).
  *
  * HOSxP names two HBV columns the other way round: `hbv4_date` holds the dose at 4 months and
- * `hbv3_date` the one at 6 months. `opv1_date` and `opv2_date` belong to the Old Polio Regimen. The ages
- * of the inactivated JE doses are not confirmed; 13 months only puts je2 after je1
- * (docs/research/hdc-je-indicators-and-epi-schedule-2569.md §3, §4).
+ * `hbv3_date` the one at 6 months. `opv1_date` and `opv2_date` belong to the Old Polio Regimen.
  */
 export const TARGET_AGE_OF_FIELD: Record<string, number> = Object.fromEntries(
   Object.entries({
@@ -35,6 +35,13 @@ export const TARGET_AGE_OF_FIELD: Record<string, number> = Object.fromEntries(
   }).flatMap(([months, fields]) => fields.map((field) => [field, Number(months)])),
 );
 
+/**
+ * Columns whose age above only puts them in order. HDC counts both inactivated JE doses under
+ * "LAJE/JE 1 ปี", and no source gives an age for each: 13 months only puts je2 after je1 (Issue #281;
+ * docs/research/hdc-je-indicators-and-epi-schedule-2569.md §3, §4).
+ */
+const TARGET_AGE_EXCEPTIONS: Record<string, number> = { je2_date: 12 };
+
 type DoseColumns = Pick<StoredVaccineRule, 'required_fields' | 'branch_alt_fields'>;
 
 const fieldsOf = (rule: DoseColumns) => [...rule.required_fields, ...rule.branch_alt_fields];
@@ -43,7 +50,7 @@ const fieldsOf = (rule: DoseColumns) => [...rule.required_fields, ...rule.branch
 function targetAgeOf(rule: DoseColumns): number | null {
   const ages = fieldsOf(rule)
     .filter((field) => Object.hasOwn(TARGET_AGE_OF_FIELD, field))
-    .map((field) => TARGET_AGE_OF_FIELD[field]!);
+    .map((field) => TARGET_AGE_EXCEPTIONS[field] ?? TARGET_AGE_OF_FIELD[field]!);
   return ages.length > 0 ? Math.max(...ages) : null;
 }
 
@@ -118,7 +125,6 @@ const rota = [
 /** LAJE dose 1, or two doses of inactivated JE. */
 const je1 = dose('JE', 'LAJE/JE 1 ปี', 'J11/051', ['j11_date'], {
   branch_alt_fields: ['je1_date', 'je2_date'],
-  target_age_months: 12,
 });
 // Neither accepts je3_date: HDC files never contain it, so such a rule could not be evaluated (Issue #127)
 const laje2 = dose('JE', 'LAJE เข็ม 2', 'J12', ['j12_date']);
@@ -190,8 +196,8 @@ const seriesOf = (field: string) =>
   /^(hbv|dtp|hib|ipv|opv|mmr|pcv|je|j1|rv2|rv3)\d+_date$/.exec(field)?.[1];
 
 /**
- * Pairs every dose of the rule with the other doses of its series in the Age Group. The Target Age puts
- * them in order, never the column number.
+ * Pairs every dose of the rule with the other doses of its series in the Age Group. Their ages in
+ * `TARGET_AGE_OF_FIELD` put them in order, never the column number.
  */
 function dateChecksOf(rule: DoseColumns, ageGroupFields: string[]) {
   const own = fieldsOf(rule);
