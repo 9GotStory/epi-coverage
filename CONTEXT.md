@@ -750,8 +750,8 @@ Do not call a Session End "logout" or "session expired"/"หมดอายุ" 
 
 A **Preflight** is the read-only check that every Import (§27) runs on its Batch (§28) before anything is written (Issue #111, ADR-0007). Thai UI wording: "ตรวจสอบก่อนนำเข้า". It reports how the file would change the Active Records (§30) and decides whether a typed confirmation is required.
 
-- A **Stale Preflight** is a Preflight that another Batch of the same Age Group (§9) and Fiscal Year (§10), touching the same facilities, has made out of date by progressing since it ran (Issue #177). Progress means writing a chunk, a Finalize (§48), or an Import Undo (§47). Staleness matters only before the Batch's first chunk is written. How an Import refuses a Stale Preflight is defined in ADR-0007.
-- A Preflight that has written nothing does not count as progress of its Batch, so it never makes another Preflight stale.
+- A **Stale Preflight** is a Preflight that progress in the same Age Group (§9) and Fiscal Year (§10), touching at least one of the same facilities, has made out of date since it ran (Issue #177). Progress means that another Batch was finalized (§48) or that an Import Undo (§47) ran (Issue #248). An Import never writes on a Stale Preflight: it is refused, and the file has to be checked again. How it is refused is defined in ADR-0020.
+- A Preflight writes nothing, so it is not progress and never makes another Preflight stale.
 
 Do not call it a "dry run" or "validation".
 

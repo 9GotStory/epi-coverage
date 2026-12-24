@@ -14,6 +14,7 @@ const risky: ImportPreflight = {
   age_group: '1yr',
   fiscal_year: 2569,
   mode: 'sync',
+  progress: 0,
   matched: 0,
   new_records: 143,
   would_deactivate: 181,

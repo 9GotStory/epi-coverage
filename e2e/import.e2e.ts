@@ -6,7 +6,7 @@ import { expect, test } from './test';
 import { syntheticUser } from './fixtures';
 import { mockGasApi, signInAs } from './helpers';
 
-/** Issue #247 — an administrator imports a workbook into the real Worker and D1. All data is synthetic. */
+/** Issues #247, #248 — an administrator imports workbooks into the real Worker and D1. All data is synthetic. */
 
 /** Next year: no other spec has records there. */
 const FISCAL_YEAR = thaiFiscalYear(thaiCalendarDay(new Date())) + 1;
@@ -51,8 +51,9 @@ test('admin ตรวจสอบไฟล์ ยืนยัน และนำ
   const batches = async () =>
     importHistoryAnswerSchema.parse(await (await page.request.get(`/api/imports/${SCOPE}`)).json())
       .batches;
-  const examine = async (children: Parameters<typeof workbook>[0]) => {
+  const examine = async (children: Parameters<typeof workbook>[0], mode = 'merge') => {
     await page.locator('input[type="file"]').setInputFiles(workbook(children));
+    await page.getByRole('combobox', { name: 'วิธีปรับปรุงข้อมูล' }).selectOption(mode);
     await page.getByRole('button', { name: /ตรวจสอบก่อนนำเข้า/ }).click();
   };
   const confirm = page.getByRole('button', { name: 'ยืนยันนำเข้า' });
@@ -106,4 +107,22 @@ test('admin ตรวจสอบไฟล์ ยืนยัน และนำ
   await confirm.click();
   await expect(page.getByText(/ประมวลผลข้อมูลสำเร็จจำนวน 1 รายการ/)).toBeVisible();
   expect(await batches()).toHaveLength(2);
+
+  // A Full-File Sync deactivates the child that is not in the file: one of three, so the number is typed
+  await examine(
+    [
+      { cid: 1, lname: 'หนึ่ง' },
+      { cid: 2, lname: 'สอง' },
+    ],
+    'sync',
+  );
+  await expect(page.getByText(/จะปิดสถานะเด็กเดิม 1 จาก 3 คน/)).toBeVisible();
+  await page.getByLabel(/พิมพ์ตัวเลข 1 /).fill('1');
+  await confirm.click();
+  await expect(page.getByText(/ประมวลผลข้อมูลสำเร็จจำนวน 2 รายการ/)).toBeVisible();
+  expect((await batches())[0]).toMatchObject({ mode: 'sync', updated: 2, deactivated: 1 });
+  const left = epiRecordsAnswerSchema.parse(
+    await (await page.request.get(`/api/epi-records/${SCOPE}`)).json(),
+  );
+  expect(left.records.map(({ cid }) => cid)).toEqual(['0000000000001', '0000000000002']);
 });

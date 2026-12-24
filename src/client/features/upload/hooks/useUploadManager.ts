@@ -1,5 +1,5 @@
 import { parseHdcFile } from '@shared/import/parseHdcFile';
-import type { ImportPreflight, TypedConfirmations } from '@shared/imports';
+import type { ImportMode, ImportPreflight, TypedConfirmations } from '@shared/imports';
 import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { useState, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -123,7 +123,7 @@ const IMPORT_REFUSAL_TEXT: Record<string, string> = {
   DIFFERENT_FILE: 'ไฟล์ไม่ตรงกับไฟล์ที่ตรวจสอบ ยังไม่ได้นำเข้าข้อมูล โปรดกด "ตรวจสอบก่อนนำเข้า" อีกครั้ง',
   // The panel accepts only the numbers of the Preflight, so a mismatch means that they have changed
   TYPED_NUMBER_MISMATCH: EXAMINE_AGAIN,
-  CHANGED_MEANWHILE: EXAMINE_AGAIN,
+  STALE_PREFLIGHT: EXAMINE_AGAIN,
   IMPORT_FILE_TOO_LARGE: 'ไฟล์ใหญ่เกิน 10 MB ยังไม่ได้นำเข้าข้อมูล',
   TOO_MANY_IMPORT_REQUESTS: 'ส่งคำขอนำเข้าถี่เกินไป ยังไม่ได้นำเข้าข้อมูล โปรดรอ 1 นาทีแล้วกดอีกครั้ง',
   SESSION_ENDED: 'เซสชันสิ้นสุดแล้ว ยังไม่ได้นำเข้าข้อมูล โปรดเข้าสู่ระบบใหม่',
@@ -257,6 +257,7 @@ export function useUploadManager() {
   // Issue #136: no default — a preselected current year caused a wrong-year import; the admin must choose.
   const [fiscalYear, setFiscalYear] = useState<string>('');
   const [targetTable, setTargetTable] = useState<TargetTable>('Epi_1_Year');
+  const [importMode, setImportMode] = useState<ImportMode>('merge');
 
   const [isUploading, setIsUploading] = useState(false);
   const [status, setStatus] = useState<UploadStatus>('idle');
@@ -332,7 +333,7 @@ export function useUploadManager() {
       // A copy: the file on the disk may be changed or moved before it is sent again
       const copy = new File([await file.arrayBuffer()], file.name, { type: file.type });
       const ageGroup = getAgeGroupFromTable(targetTable);
-      setPreflight(await preflightImport(Number(fiscalYear), ageGroup, copy));
+      setPreflight(await preflightImport(Number(fiscalYear), ageGroup, importMode, copy));
       pendingRef.current = { reference: uuidv4(), file: copy, fiscalYear, targetTable };
       setStatus('confirming');
     } catch (err) {
@@ -346,7 +347,7 @@ export function useUploadManager() {
     } finally {
       setIsUploading(false);
     }
-  }, [file, fiscalYear, targetTable, isUploading, status]);
+  }, [file, fiscalYear, targetTable, importMode, isUploading, status]);
 
   const cancelPreflight = useCallback(() => {
     pendingRef.current = null;
@@ -369,7 +370,7 @@ export function useUploadManager() {
         const confirm = () =>
           confirmImport(Number(fiscalYear), getAgeGroupFromTable(targetTable), reference, {
             file,
-            fingerprint: preflight.fingerprint,
+            preflight,
             typed,
           });
         // After a Lost Response the same reference answers with the original outcome (CONTEXT.md §50)
@@ -598,6 +599,8 @@ export function useUploadManager() {
     setFiscalYear,
     targetTable,
     setTargetTable,
+    importMode,
+    setImportMode,
     isUploading,
     status,
     errorMsg,

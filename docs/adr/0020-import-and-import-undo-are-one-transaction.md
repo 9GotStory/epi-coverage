@@ -16,9 +16,10 @@ D1 (ADR-0016) runs the statements of one `batch()` as [one transaction](https://
 
 1. **An Import is one request and one transaction.** The browser sends the whole file. The Worker reads, normalises and validates it, and writes the Batch, every record change and the one `cleanup_epi_data` event together, or nothing.
 2. **There is no unfinished Batch.** A Batch has no status. Chunks, the `uploading` state, receipt markers and the rebuilding of events are gone.
-3. **Preflight stays mandatory (ADR-0007) and keeps nothing.** It answers a fingerprint: a SHA-256 of the file, its name, the Fiscal Year, the Age Group and the administrator. The confirmation sends the file again with the fingerprint. The Worker computes the fingerprint again, repeats the whole check, and compares the typed numbers with the counts of that moment, so a client can skip nothing.
+3. **Preflight stays mandatory (ADR-0007) and keeps nothing.** It answers a fingerprint: a SHA-256 of the file, its name, the Fiscal Year, the Age Group, the import mode and the administrator. The confirmation sends the file again with the fingerprint. The Worker computes the fingerprint again, repeats the whole check, and compares the typed numbers with the counts of that moment, so a client can skip nothing.
 4. **A confirmation carries a command reference that the client makes up, and it becomes the Batch id.** The same reference with the same fingerprint answers the original outcome and writes nothing. With another fingerprint it is refused. After a Lost Response (`CONTEXT.md` §50) the client sends the same confirmation again.
 5. **Batches of one Fiscal Year and Age Group are numbered**, and the number is unique. A confirmation claims the number after the latest Batch it saw. Of two that were decided on the same records only one can commit.
+   - **Amended 2026-12-24 (Issue #248):** the number no longer decides this, because it also refused Imports of other facilities and missed what happened between the Preflight and the confirmation. The Preflight now answers `progress`: how many Batches and Import Undos have touched its facilities in this Fiscal Year and Age Group. The confirmation brings it back. The statement that writes the Batch counts again inside the transaction and gives the Batch a number only when the count is the same. Without a number the Batch cannot be written, and everything is rolled back. This is how a Stale Preflight (`CONTEXT.md` §52) is refused.
 6. **Import Undo is one transaction too.** Undoing a Batch changes the records, marks the Batch and writes `undo_epi_import` together, or nothing. Issue #249 builds it.
 
 What the superseded ADRs protected still holds:
@@ -36,7 +37,8 @@ What the superseded ADRs protected still holds:
 
 - Recovery steps are code that runs only after a failure, so they are the least tested. A transaction needs none.
 - Repeating the check at the confirmation costs a second reading of the file. In return the server stores no state between the two requests, an abandoned Preflight leaves nothing behind, and typed numbers are always compared with current data.
-- An UPDATE that matches no row does not fail a D1 batch, so a condition inside the statements could commit half of an Import without notice. A unique number makes the conflict an error, and an error rolls everything back.
+- An UPDATE that matches no row does not fail a D1 batch, so a condition inside the statements could commit half of an Import without notice. A missing number makes the conflict an error, and an error rolls everything back.
+- `progress` is a count, not a time, so two changes in the same millisecond still differ (Issue #177). It only grows: a Batch is never deleted and is undone at most once.
 
 ## Consequences
 
@@ -56,6 +58,6 @@ What the superseded ADRs protected still holds:
 ## References
 
 - Issues #229, #247, #248, #249
-- `../../migrations/0007_create_import_batches.sql`, `../../src/worker/imports.ts`, `../../src/worker/importPlan.ts`, `../../src/shared/import/`
+- `../../migrations/0007_create_import_batches.sql`, `../../migrations/0008_add_import_undone_at.sql`, `../../src/worker/imports.ts`, `../../src/worker/importPlan.ts`, `../../src/shared/import/`
 - `../features.md` §2, `../schema.md` §2.2, `../spec.md` §3.1, `../../CONTEXT.md` §27, §28, §47, §48, §50, §52
 - ADR-0007, ADR-0009, ADR-0016, ADR-0018, ADR-0019

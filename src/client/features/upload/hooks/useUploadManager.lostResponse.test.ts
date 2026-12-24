@@ -87,7 +87,7 @@ describe('a Lost Response to the confirmation', () => {
   it('a refusal of the second attempt is the outcome', async () => {
     api.confirmImport
       .mockRejectedValueOnce(lost())
-      .mockRejectedValueOnce(new ServerAnswerError('x', 'CHANGED_MEANWHILE'));
+      .mockRejectedValueOnce(new ServerAnswerError('x', 'STALE_PREFLIGHT'));
     const result = await confirmed();
     expect(api.confirmImport).toHaveBeenCalledTimes(2);
     expect(result.current.status).toBe('error');

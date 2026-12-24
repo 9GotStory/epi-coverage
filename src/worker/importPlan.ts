@@ -1,4 +1,9 @@
-import { type ImportPreflight, RISK_CONFIRMATIONS, type TypedConfirmations } from '@shared/imports';
+import {
+  type ImportMode,
+  type ImportPreflight,
+  RISK_CONFIRMATIONS,
+  type TypedConfirmations,
+} from '@shared/imports';
 import { HdcFileError, recordIdentityKey } from '@shared/import/parseHdcFile';
 import { AGE_OF } from '@shared/vaccine/hdcSourceFields';
 import type { Scope } from './address';
@@ -68,13 +73,18 @@ const noChanges = () => ({
   outside_cohort: 0,
 });
 
-export type ImportPlan = Omit<ImportPreflight, 'fingerprint'>;
+export type ImportPlan = Omit<ImportPreflight, 'fingerprint' | 'progress'>;
 
 /**
- * Compares a file with the stored records of its scope, in the default mode: nobody is deactivated.
- * Refuses a file that would give a stored person the CID of someone else.
+ * Compares a file with the stored records of its Facilities. Only a Full-File Sync deactivates: those who
+ * are active and not in the file. Refuses a file that would give a stored person the CID of someone else.
  */
-export function planImport(scope: Scope, rows: ImportRow[], stored: StoredIdentity[]): ImportPlan {
+export function planImport(
+  scope: Scope,
+  mode: ImportMode,
+  rows: ImportRow[],
+  stored: StoredIdentity[],
+): ImportPlan {
   const hoscodes = [...new Set(rows.map((row) => row.hoscode))].sort();
   const facilities = new Map(hoscodes.map((hoscode) => [hoscode, { hoscode, ...noChanges() }]));
   const known = new Map(stored.map((record) => [recordIdentityKey(record), record]));
@@ -105,7 +115,14 @@ export function planImport(scope: Scope, rows: ImportRow[], stored: StoredIdenti
     }
   }
 
+  const isSync = mode === 'sync';
   const perFacility = [...facilities.values()];
+  if (isSync) {
+    for (const facility of perFacility) {
+      facility.would_deactivate =
+        facility.active_before - (currentMatches.get(facility.hoscode) ?? 0);
+    }
+  }
   const total = noChanges();
   for (const facility of perFacility) {
     for (const name of Object.keys(total) as (keyof typeof total)[]) total[name] += facility[name];
@@ -114,20 +131,24 @@ export function planImport(scope: Scope, rows: ImportRow[], stored: StoredIdenti
     .filter(({ hoscode, active_before }) => active_before > 0 && !currentMatches.has(hoscode))
     .map(({ hoscode }) => hoscode);
   const matchingCurrent = [...currentMatches.values()].reduce((sum, count) => sum + count, 0);
+  const shrinks =
+    total.active_before > 0 && total.would_deactivate / total.active_before > SHRINK_THRESHOLD;
   // One number for each risk, so that no warning can hide another (Issue #136)
   const required = {
-    ...(zeroMatch.length > 0 && { existing_children: rows.length - matchingCurrent }),
+    ...((zeroMatch.length > 0 || shrinks) && {
+      existing_children: isSync ? total.would_deactivate : rows.length - matchingCurrent,
+    }),
     ...(total.outside_cohort > 0 && { outside_cohort: total.outside_cohort }),
   };
 
   return {
     ...scope,
-    mode: 'merge',
+    mode,
     ...total,
     facilities: perFacility,
     risk: {
       zero_match_hoscodes: zeroMatch,
-      shrink_over_threshold: false,
+      shrink_over_threshold: shrinks,
       outside_cohort_birth_range: total.outside_cohort > 0,
     },
     shrink_threshold: SHRINK_THRESHOLD,

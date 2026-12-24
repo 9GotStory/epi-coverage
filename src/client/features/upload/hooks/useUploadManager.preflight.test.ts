@@ -74,15 +74,16 @@ describe('Preflight before any import', () => {
     const result = await preflighted();
 
     expect(api.preflightImport).toHaveBeenCalledTimes(1);
-    const [fiscalYear, ageGroup, file] = api.preflightImport.mock.calls[0];
-    expect([fiscalYear, ageGroup, file.name]).toEqual([2569, '1yr', 'EPI-1YEAR.xlsx']);
+    const [fiscalYear, ageGroup, mode, file] = api.preflightImport.mock.calls[0];
+    expect([fiscalYear, ageGroup, mode]).toEqual([2569, '1yr', 'merge']);
+    expect(file.name).toBe('EPI-1YEAR.xlsx');
     expect(await file.text()).toBe('synthetic bytes');
     expect(api.confirmImport).not.toHaveBeenCalled();
     expect(result.current.status).toBe('confirming');
     expect(result.current.preflight).toEqual(riskyPreflight);
   });
 
-  it('confirms with the same file, the fingerprint, the typed numbers and a reference of its own', async () => {
+  it('confirms with the same file, the Preflight, the typed numbers and a reference of its own', async () => {
     api.preflightImport.mockResolvedValue(riskyPreflight);
     const result = await preflighted();
     const typed = { existing_children: '3', outside_cohort: '2' };
@@ -90,8 +91,8 @@ describe('Preflight before any import', () => {
 
     expect(api.confirmImport).toHaveBeenCalledTimes(1);
     expect(api.confirmImport).toHaveBeenCalledWith(2569, '1yr', expect.stringMatching(UUID), {
-      file: api.preflightImport.mock.calls[0][2],
-      fingerprint: 'synthetic-fingerprint',
+      file: api.preflightImport.mock.calls[0][3],
+      preflight: riskyPreflight,
       typed,
     });
     expect(result.current.status).toBe('success');
@@ -131,7 +132,7 @@ describe('a confirmation that the Worker refuses imports nothing', () => {
   it.each([
     ['DIFFERENT_FILE', /ไฟล์ไม่ตรงกับไฟล์ที่ตรวจสอบ/],
     ['TYPED_NUMBER_MISMATCH', /ข้อมูลเดิมเปลี่ยนไป/],
-    ['CHANGED_MEANWHILE', /ข้อมูลเดิมเปลี่ยนไป/],
+    ['STALE_PREFLIGHT', /ข้อมูลเดิมเปลี่ยนไป/],
     ['INTERNAL', /ยังไม่ได้นำเข้าข้อมูล/],
   ])('after %s the file has to be examined again', async (code, text) => {
     api.confirmImport.mockRejectedValue(new ServerAnswerError('Synthetic refusal', code));

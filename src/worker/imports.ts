@@ -1,6 +1,8 @@
 import {
   type ImportBatch,
   type ImportHistoryAnswer,
+  type ImportMode,
+  importModeSchema,
   type ImportPreflight,
   RISK_CONFIRMATIONS,
   type TypedConfirmations,
@@ -53,55 +55,70 @@ const limitBody = bodyLimit({
   onError: (c) => refuse(c, 413, 'IMPORT_FILE_TOO_LARGE', 'The file is larger than 10 MB.'),
 });
 
-type Upload = { file: File; fields: Record<string, string> };
+type Upload = { file: File; mode: ImportMode; fields: Record<string, string> };
 
-/** The file and the text fields of the form, or `null` when there is no file in it. */
+/**
+ * The file, the mode and the other text fields of the form, or `null` when there is no file in it or the
+ * mode does not exist. Without a mode it is the default one, which deactivates nobody.
+ */
 async function uploadOf(c: Context<AppEnv>): Promise<Upload | null> {
   const form = await c.req.formData().catch(() => null);
   const file = form?.get('file');
   if (!form || !(file instanceof File)) return null;
   const fields: Record<string, string> = {};
   for (const [name, value] of form) if (typeof value === 'string') fields[name] = value;
-  return { file, fields };
+  const mode = importModeSchema.default('merge').safeParse(fields.mode);
+  return mode.success ? { file, mode: mode.data, fields } : null;
 }
 
 /**
- * Stands for a file, the scope it was preflighted for and who did it. The confirmation sends the file
- * again and this with it, so nothing has to be kept between the two requests.
+ * Stands for a file, the scope and mode it was preflighted for and who did it. The confirmation sends the
+ * file again and this with it, so nothing has to be kept between the two requests.
  */
-async function fingerprintOf(c: Context<AppEnv>, scope: Scope, file: File) {
-  const about = JSON.stringify([scope.fiscal_year, scope.age_group, c.var.user.id, file.name]);
+async function fingerprintOf(c: Context<AppEnv>, scope: Scope, { file, mode }: Upload) {
+  const about = JSON.stringify([
+    scope.fiscal_year,
+    scope.age_group,
+    mode,
+    c.var.user.id,
+    file.name,
+  ]);
   const bytes = await new Blob([about, '\n', file]).arrayBuffer();
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const sequenceOf = (c: Context<AppEnv>, { age_group, fiscal_year }: Scope) =>
-  c.env.DB.prepare(
-    `SELECT coalesce(max(sequence), 0) AS sequence FROM import_batches
-     WHERE age_group = ? AND fiscal_year = ?`,
-  ).bind(age_group, fiscal_year);
+/**
+ * How many Batches and Import Undos have touched these Facilities in the scope. It only ever grows: a Batch
+ * is never deleted and is undone at most once. Another number than the Preflight saw makes it a Stale
+ * Preflight (`CONTEXT.md` §52).
+ */
+const progressOf = (scope: Scope, hoscodes: string[]) => ({
+  sql: `SELECT count(*) + count(undone_at) AS progress FROM import_batches
+    WHERE age_group = ? AND fiscal_year = ? AND EXISTS (
+      SELECT 1 FROM json_each(import_batches.hoscodes) AS touched
+      WHERE touched.value IN (SELECT value FROM json_each(?)))`,
+  params: [scope.age_group, scope.fiscal_year, JSON.stringify(hoscodes)],
+});
 
 /** Reads the file and compares it with the stored records. Writes nothing. */
-async function examine(c: Context<AppEnv>, scope: Scope, file: File) {
+async function examine(c: Context<AppEnv>, scope: Scope, { file, mode }: Upload) {
   const { rows: parsed } = await parseHdcFile(file, AGE_OF[scope.age_group]);
   const rows = parsed.map(toImportRow);
-  const [stored, latest] = await c.env.DB.batch([
+  const hoscodes = [...new Set(rows.map((row) => row.hoscode))];
+  const progress = progressOf(scope, hoscodes);
+  const [stored, made] = await c.env.DB.batch([
     c.env.DB.prepare(
       `SELECT hoscode, pid, cid, sex, birth, check_vhid, is_active FROM epi_records
        WHERE age_group = ? AND fiscal_year = ? AND hoscode IN (SELECT value FROM json_each(?))`,
-    ).bind(
-      scope.age_group,
-      scope.fiscal_year,
-      JSON.stringify([...new Set(rows.map((row) => row.hoscode))]),
-    ),
-    sequenceOf(c, scope),
+    ).bind(scope.age_group, scope.fiscal_year, JSON.stringify(hoscodes)),
+    c.env.DB.prepare(progress.sql).bind(...progress.params),
   ]);
   return {
     rows,
-    plan: planImport(scope, rows, stored!.results as StoredIdentity[]),
-    /** The number of the latest Batch when the records were read. */
-    sequence: (latest!.results[0] as { sequence: number }).sequence,
+    plan: planImport(scope, mode, rows, stored!.results as StoredIdentity[]),
+    /** As it was when the records were read. */
+    progress: (made!.results[0] as { progress: number }).progress,
   };
 }
 
@@ -142,15 +159,27 @@ const writeRows = (c: Context<AppEnv>, scope: Scope, batchId: string, rows: Impo
   ).bind(scope.age_group, scope.fiscal_year, batchId, JSON.stringify(rows));
 
 /**
- * Writes everything about a Batch in one transaction. Throws when any of it fails, and when another
- * Batch has taken `sequence`: the plan was then made on records that have changed since.
+ * Deactivates the Active Records of the Batch's Facilities that the Batch has not written, so it has to run
+ * after `writeRows`. They are kept, and name the Batch for an Import Undo (ADR-0009).
+ */
+const deactivateAbsent = (c: Context<AppEnv>, batch: ImportBatch) =>
+  c.env.DB.prepare(
+    `UPDATE epi_records SET is_active = 0, deactivated_by_batch = ?1
+     WHERE age_group = ?2 AND fiscal_year = ?3 AND is_active = 1 AND last_seen_batch <> ?1
+       AND hoscode IN (SELECT value FROM json_each(?4))`,
+  ).bind(batch.batch_id, batch.age_group, batch.fiscal_year, JSON.stringify(batch.hoscodes));
+
+/**
+ * Writes everything about a Batch in one transaction. Throws when any of it fails, and when `progress` is no
+ * longer what it was: the plan was then made on records that have changed since. The Batch gets no `sequence`
+ * in that case, which the table refuses, and that rolls everything back.
  */
 async function writeBatch(
   c: Context<AppEnv>,
   batchId: string,
   plan: ImportPlan,
   rows: ImportRow[],
-  { fingerprint, sequence }: { fingerprint: string; sequence: number },
+  { fingerprint, progress }: { fingerprint: string; progress: number },
 ): Promise<ImportBatch> {
   const now = new Date();
   const batch: ImportBatch = {
@@ -165,10 +194,13 @@ async function writeBatch(
     imported_at: now.toISOString(),
     imported_by: c.var.user.email,
   };
+  const current = progressOf(plan, batch.hoscodes);
   const statements = [
     c.env.DB.prepare(
       `INSERT INTO import_batches (${BATCH_COLUMNS}, fingerprint, sequence)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+         CASE WHEN (${current.sql}) = ? THEN coalesce(max(sequence), 0) + 1 END
+       FROM import_batches WHERE age_group = ? AND fiscal_year = ?`,
     ).bind(
       batch.batch_id,
       batch.fiscal_year,
@@ -181,12 +213,16 @@ async function writeBatch(
       batch.imported_at,
       batch.imported_by,
       fingerprint,
-      sequence,
+      ...current.params,
+      progress,
+      batch.age_group,
+      batch.fiscal_year,
     ),
   ];
   for (let from = 0; from < rows.length; from += ROWS_PER_STATEMENT) {
     statements.push(writeRows(c, plan, batchId, rows.slice(from, from + ROWS_PER_STATEMENT)));
   }
+  if (batch.mode === 'sync') statements.push(deactivateAbsent(c, batch));
   statements.push(
     auditEvent(
       c,
@@ -218,7 +254,7 @@ imports.get('/:fiscalYear/:ageGroup', async (c) => {
   return c.json<ImportHistoryAnswer>({ batches: results.map(fromRow) });
 });
 
-const NO_FILE = 'The request must be a form with a file.';
+const NO_UPLOAD = 'The request must be a form with a file and, if any, a mode that exists.';
 
 /** The text of an `HdcFileError` is for the administrator and never quotes the file. */
 const refuseFile = (c: Context<AppEnv>, error: unknown) => {
@@ -230,11 +266,11 @@ imports.post('/:fiscalYear/:ageGroup/preflight', async (c) => {
   const scope = addressOf(c);
   if (!scope) return invalidRequest(c, NO_SUCH_ADDRESS);
   const upload = await uploadOf(c);
-  if (!upload) return invalidRequest(c, NO_FILE);
+  if (!upload) return invalidRequest(c, NO_UPLOAD);
   try {
-    const { plan } = await examine(c, scope, upload.file);
-    const fingerprint = await fingerprintOf(c, scope, upload.file);
-    return c.json<ImportPreflight>({ ...plan, fingerprint });
+    const { plan, progress } = await examine(c, scope, upload);
+    const fingerprint = await fingerprintOf(c, scope, upload);
+    return c.json<ImportPreflight>({ ...plan, fingerprint, progress });
   } catch (error) {
     return refuseFile(c, error);
   }
@@ -248,10 +284,10 @@ imports.put('/:fiscalYear/:ageGroup/:batchId', async (c) => {
   if (!reference.success) return invalidRequest(c, 'The command reference must be a UUID.');
   const batchId = reference.data;
   const upload = await uploadOf(c);
-  if (!upload) return invalidRequest(c, NO_FILE);
-  const { file, fields } = upload;
+  if (!upload) return invalidRequest(c, NO_UPLOAD);
+  const { fields } = upload;
 
-  const fingerprint = await fingerprintOf(c, scope, file);
+  const fingerprint = await fingerprintOf(c, scope, upload);
   if (fields.fingerprint !== fingerprint) {
     return refuse(c, 409, 'DIFFERENT_FILE', 'This is not the file that was preflighted.');
   }
@@ -264,16 +300,25 @@ imports.put('/:fiscalYear/:ageGroup/:batchId', async (c) => {
       ? c.json<ImportBatch>(fromRow(batch))
       : refuse(c, 409, 'REFERENCE_USED', 'Another Import has used this command reference.');
   };
+  const refuseAsStale = () =>
+    refuse(
+      c,
+      409,
+      'STALE_PREFLIGHT',
+      'An Import or Import Undo changed these Facilities since the Preflight. Run it again.',
+    );
   const before = await answerOfBefore();
   if (before) return before;
 
   let examined: Awaited<ReturnType<typeof examine>>;
   try {
-    examined = await examine(c, scope, file);
+    examined = await examine(c, scope, upload);
   } catch (error) {
     return refuseFile(c, error);
   }
-  const { plan, rows } = examined;
+  const { plan, rows, progress } = examined;
+  // The same confirmation may have arrived twice, and the other one is what changed the records
+  if (fields.progress !== String(progress)) return (await answerOfBefore()) ?? refuseAsStale();
   const typed: TypedConfirmations = Object.fromEntries(
     RISK_CONFIRMATIONS.map((name) => [name, fields[name]]),
   );
@@ -281,20 +326,19 @@ imports.put('/:fiscalYear/:ageGroup/:batchId', async (c) => {
     return refuse(c, 409, 'TYPED_NUMBER_MISMATCH', 'A typed number does not match the Preflight.');
   }
 
-  const sequence = examined.sequence + 1;
   try {
-    return c.json(await writeBatch(c, batchId, plan, rows, { fingerprint, sequence }));
+    return c.json(await writeBatch(c, batchId, plan, rows, { fingerprint, progress }));
   } catch (error) {
-    // The same confirmation may have arrived twice, or another Import may have been faster
     const meanwhile = await answerOfBefore();
     if (meanwhile) return meanwhile;
-    const latest = await sequenceOf(c, scope).first<{ sequence: number }>();
-    if (latest!.sequence < sequence) throw error;
-    return refuse(
-      c,
-      409,
-      'CHANGED_MEANWHILE',
-      'Another Import changed these records meanwhile. Run the Preflight again.',
+    const { sql, params } = progressOf(
+      scope,
+      plan.facilities.map(({ hoscode }) => hoscode),
     );
+    const latest = await c.env.DB.prepare(sql)
+      .bind(...params)
+      .first<number>('progress');
+    if (latest === progress) throw error;
+    return refuseAsStale();
   }
 });

@@ -9,7 +9,7 @@
  * `window`. All payloads are synthetic.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { safePreflight, writtenBatch } from '../test/importAnswers';
+import { safePreflight, syncPreflight, writtenBatch } from '../test/importAnswers';
 import {
   changeUser,
   confirmImport,
@@ -267,34 +267,41 @@ describe('Issue #247 — Import', () => {
 
   it('sends the whole file to the Preflight', async () => {
     const fetchStub = answerWith(Response.json(safePreflight));
-    await expect(preflightImport(2569, '1yr', file)).resolves.toEqual(safePreflight);
+    await expect(preflightImport(2569, '1yr', 'sync', file)).resolves.toEqual(safePreflight);
     expect(fetchStub).toHaveBeenCalledWith(
       '/api/imports/2569/1yr/preflight',
       expect.objectContaining({ method: 'POST' }),
     );
     const form = sentForm(fetchStub);
     expect((form.get('file') as File).name).toBe('EPI.xlsx');
+    expect(form.get('mode')).toBe('sync');
   });
 
-  it('confirms with the file, its fingerprint and the typed numbers under a reference', async () => {
+  it('confirms with the file, what its Preflight answered and the typed numbers under a reference', async () => {
     const fetchStub = answerWith(Response.json(writtenBatch));
-    const confirmation = { file, fingerprint: 'f', typed: { outside_cohort: '2' } };
+    const confirmation = { file, preflight: syncPreflight, typed: { existing_children: '3' } };
     await expect(confirmImport(2569, '1yr', 'ref-1', confirmation)).resolves.toEqual(writtenBatch);
     expect(fetchStub).toHaveBeenCalledWith(
       '/api/imports/2569/1yr/ref-1',
       expect.objectContaining({ method: 'PUT' }),
     );
     const form = sentForm(fetchStub);
-    expect([...form.keys()]).toEqual(['file', 'fingerprint', 'outside_cohort']);
-    expect([form.get('fingerprint'), form.get('outside_cohort')]).toEqual(['f', '2']);
+    const { file: sent, ...fields } = Object.fromEntries(form);
+    expect((sent as File).name).toBe('EPI.xlsx');
+    expect(fields).toEqual({
+      mode: 'sync',
+      fingerprint: 'synthetic-fingerprint',
+      progress: '4',
+      existing_children: '3',
+    });
   });
 
   it('a refusal carries its code', async () => {
-    const error = { code: 'CHANGED_MEANWHILE', message: 'x' };
+    const error = { code: 'STALE_PREFLIGHT', message: 'x' };
     answerWith(Response.json({ error }, { status: 409 }));
-    const refusal = await failureOf(preflightImport(2569, '1yr', file));
+    const refusal = await failureOf(preflightImport(2569, '1yr', 'merge', file));
     expect(refusal).toBeInstanceOf(ServerAnswerError);
-    expect(refusal.code).toBe('CHANGED_MEANWHILE');
+    expect(refusal.code).toBe('STALE_PREFLIGHT');
   });
 });
 

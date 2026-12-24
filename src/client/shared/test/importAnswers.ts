@@ -31,6 +31,7 @@ export const safePreflight: ImportPreflight = {
   age_group: '1yr',
   mode: 'merge',
   fingerprint: 'synthetic-fingerprint',
+  progress: 4,
   active_before: 5,
   matched: 2,
   new_records: 0,
@@ -46,6 +47,16 @@ export const safePreflight: ImportPreflight = {
   cohort_birth_range: { start: '2024-10-01', end: '2025-09-30' },
   outside_cohort_fiscal_year: null,
   required_confirmations: null,
+};
+
+/** The same file in a Full-File Sync, which would deactivate the three children that it does not have. */
+export const syncPreflight: ImportPreflight = {
+  ...safePreflight,
+  mode: 'sync',
+  would_deactivate: 3,
+  facilities: [{ ...facility, would_deactivate: 3 }],
+  risk: { ...safePreflight.risk, shrink_over_threshold: true },
+  required_confirmations: { existing_children: 3 },
 };
 
 /** A file that matches no current child, with two births of the year before. */

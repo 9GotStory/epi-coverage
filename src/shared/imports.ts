@@ -6,7 +6,8 @@ import { z } from './zod';
 const count = z.number().int().nonnegative();
 
 /** `merge` is the default mode; `sync` is the Full-File Sync (`CONTEXT.md` §29). */
-const importModeSchema = z.enum(['merge', 'sync']);
+export const importModeSchema = z.enum(['merge', 'sync']);
+export type ImportMode = z.infer<typeof importModeSchema>;
 
 const scope = {
   fiscal_year: fiscalYearSchema,
@@ -33,8 +34,13 @@ export type TypedConfirmations = Partial<Record<RiskConfirmation, string>>;
 export const importPreflightSchema = z.object({
   ...scope,
   ...changes,
-  /** Stands for this file, this scope and this administrator. The confirmation has to bring it back. */
+  /** Stands for this file, this scope and mode, and this administrator. The confirmation has to bring it back. */
   fingerprint: z.string(),
+  /**
+   * How many Batches and Import Undos had touched these Facilities in this scope. The confirmation has to
+   * bring it back: another number by then means a Stale Preflight (`CONTEXT.md` §52).
+   */
+  progress: count,
   facilities: z.array(z.object({ hoscode: z.string(), ...changes })),
   risk: z.object({
     /** Facilities with Active Records of which the file has none. */
