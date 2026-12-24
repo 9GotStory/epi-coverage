@@ -196,6 +196,8 @@ pnpm db:migrate:local
 pnpm dev
 ```
 
+To check a screen as any Role without a Google account, run `pnpm session --role admin` and put the cookie it shows in your browser ([docs/deployment.md](docs/deployment.md#sign-in-without-a-google-account)). In an empty database this takes the place of `FIRST_SUPERADMIN_EMAIL`.
+
 A new database has no Facilities, so nobody can register into it. Sign in as the first `superadmin` before anyone registers, then add a synthetic Facility under **สถานบริการ** on `/admin`.
 
 `/api/health` reports the environment, the deployed commit and whether D1 answers. Build and preview the production output locally with:

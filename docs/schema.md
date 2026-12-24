@@ -134,6 +134,8 @@ _ใน D1 มีตาราง `audit_logs` คอลัมน์เดีย�
 
 ไม่มีคอลัมน์ใดเก็บ Google token หรือ digest ของ token IP และ User-Agent ของการเข้าสู่ระบบอยู่ใน `audit_logs`
 
+ข้อยกเว้น: ผู้ใช้จำลองจาก `pnpm session` (เฉพาะ local และ staging) มี `id` และ `google_id` เป็น `synthetic-<role>-<hoscode>` และเซสชันมีอายุ 1 ชั่วโมง ([`deployment.md`](deployment.md#sign-in-without-a-google-account))
+
 **ชีต `sessions` ของ Pages + GAS เดิม (จนกว่าจะถูกลบ):** `session_id` (UUID), `user_id`, `token`, `ip_address`, `user_agent`, `expires_at`, `created_at` การยืนยันตัวตนใช้ `session_id` ส่วน `token` เก็บเฉพาะ SHA-256 hex digest ของ Google access token เพื่อสอบทาน ห้ามเก็บ token ดิบ แถวเก่าที่มี token ดิบเยียวยาครั้งเดียวด้วย `migrateSessionsTokenDigest` (GAS editor)
 
 ### 8.1 `registrations` (การลงทะเบียนที่ยังไม่ได้เลือกสถานบริการ)
