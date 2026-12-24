@@ -29,8 +29,10 @@ import { MemoryRouter } from 'react-router';
 import { YearComparisonDetail as YearComparison } from './YearComparison';
 import type { DashboardSummaryRow, VaccineBreakdownEntry } from '../shared/types/dashboardSummary';
 import { formatDateTimeStr } from '../shared/utils/dateUtils';
+import type { CoverageGoal } from '@shared/coverageGoals';
+import { goal } from '../shared/testing/coverageGoal';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
 
 HTMLElement.prototype.hasPointerCapture ??= () => false;
 HTMLElement.prototype.setPointerCapture ??= () => undefined;
@@ -38,7 +40,7 @@ HTMLElement.prototype.releasePointerCapture ??= () => undefined;
 HTMLElement.prototype.scrollIntoView ??= () => undefined;
 window.PointerEvent = window.MouseEvent as unknown as typeof PointerEvent;
 
-vi.mock('../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../shared/lib/api', () => api);
 vi.mock('recharts', () => {
   const stub = () => null;
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
@@ -132,10 +134,11 @@ interface Setup {
   byYear: Record<number, { v1?: ForwardEntry[]; v2?: ForwardEntry[] }>;
   /** Extra rows returned in the same API response (other age groups / unselected FYs). */
   extraRows?: DashboardSummaryRow[];
-  targetConfig?: Record<string, number>;
+  goals?: CoverageGoal[];
 }
 
-function stubApi({ years, byYear, extraRows = [], targetConfig = {} }: Setup) {
+function stubApi({ years, byYear, extraRows = [], goals = [] }: Setup) {
+  api.fetchCoverageGoals.mockResolvedValue(goals);
   api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
     if (action === 'getDashboardSummaryYears')
       return { data: { success: true, tables: { Epi_1_Year: years, Epi_2_Year: [] } } };
@@ -144,7 +147,6 @@ function stubApi({ years, byYear, extraRows = [], targetConfig = {} }: Setup) {
       const summaries = requested.flatMap((fy) => (byYear[fy] ? [summaryRow(fy, byYear[fy])] : []));
       return { data: { success: true, summaries: [...summaries, ...extraRows] } };
     }
-    if (action === 'getTargetConfig') return { data: targetConfig };
     return { data: {} };
   });
 }
@@ -406,7 +408,10 @@ describe('#26 — vaccine cross-year comparison (RED)', () => {
       },
       // Existing target authority: vaccine-group-specific keys resolved through the real hook
       // (getTarget('all', VIEW_TYPE, entry.vaccine_group, fiscalYear) semantics).
-      targetConfig: { target_DTP_q4_2570: 90, target_MMR_q4_2570: 0 },
+      goals: [
+        goal({ fiscal_year: 2570, vaccine_group: 'DTP', percent: 90 }),
+        goal({ fiscal_year: 2570, vaccine_group: 'MMR', percent: 0 }),
+      ],
     });
     // DTP: 92 − 90 → +2.00 pp proves the snapshot-time vaccine_group reached the lookup.
     expect(joinedText(['DTP เข็ม 1'])).toContain('+2.00');

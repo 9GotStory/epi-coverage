@@ -1,58 +1,52 @@
 /**
- * Issue #80 RED contracts — non-numeric target config values must not become NaN.
+ * Which Coverage Goal (CONTEXT.md §55) a coverage value is compared against.
  *
- * `useTargetSettings.getTarget` wrapped every config lookup in a bare
- * `Number(...)`: a hand-edited `configs_system` value like "ร้อยละ 95" or an
- * empty string became NaN, rendering "เป้าหมาย: NaN%" and forcing
- * `coverage >= NaN` to false — a permanently red "ต่ำกว่าเป้าหมาย" badge.
- *
- * Seam under test: `resolveTargetValue()` (useTargetSettings.ts) — the pure
- * resolver the hook delegates to. A value that is not a finite number resolves
- * to undefined ("ยังไม่กำหนดเป้า"), exactly like a missing key.
+ * Seam under test: `resolveTargetValue()` (useTargetSettings.ts) — the pure resolver the hook delegates
+ * to. `undefined` is "ยังไม่กำหนดเป้า", never a goal of 0. That a goal is a number at all is the promise of
+ * the database and of `fetchCoverageGoals` (Issue #80: a hand-written "ร้อยละ 95" once became NaN).
  *
  * All fixtures are synthetic. No real health data or identifiers.
  */
 import { describe, expect, it } from 'vitest';
+import { goal } from '../testing/coverageGoal';
 import { resolveTargetValue } from './useTargetSettings';
 
 describe('resolveTargetValue', () => {
-  it('resolves numbers and numeric strings from configs_system', () => {
-    expect(resolveTargetValue({ target_q4: 95 }, 'all', undefined, undefined, undefined)).toBe(95);
-    expect(resolveTargetValue({ target_q4: '95' }, 'all', undefined, undefined, undefined)).toBe(
-      95,
-    );
-    expect(resolveTargetValue({ target_view2_q4: '90.5' }, 'all', 2, undefined, undefined)).toBe(
-      90.5,
-    );
+  it('prefers a goal of the vaccine, then of the view, then the general one', () => {
+    const goals = [
+      goal({ percent: 50 }),
+      goal({ view: 2, percent: 60 }),
+      goal({ vaccine_group: 'mmr', percent: 70 }),
+    ];
+    expect(resolveTargetValue(goals, 'all', 2, 'mmr')).toBe(70);
+    expect(resolveTargetValue(goals, 'all', 2, 'unknown-vaccine')).toBe(60);
+    expect(resolveTargetValue(goals, 'all', 2)).toBe(60);
+    expect(resolveTargetValue(goals, 'all', 1)).toBe(50);
+    expect(resolveTargetValue(goals, 'all')).toBe(50);
   });
 
-  it('treats a non-numeric config value as no target — never NaN', () => {
-    expect(
-      resolveTargetValue({ target_q4: 'ร้อยละ 95' }, 'all', undefined, undefined, undefined),
-    ).toBeUndefined();
-    expect(
-      resolveTargetValue({ target_q4: '' }, 'all', undefined, undefined, undefined),
-    ).toBeUndefined();
-    // null ไม่อยู่ในประเภท ConfigMap ปกติ แต่ resolver ต้องรับมือค่าผิดรูปจาก JSON ได้
-    const nullValue = { target_q4: null } as unknown as Record<string, string>;
-    expect(resolveTargetValue(nullValue, 'all', undefined, undefined, undefined)).toBeUndefined();
+  it('prefers a goal of the Fiscal Year over one of every year, within the same scope', () => {
+    const goals = [
+      goal({ percent: 50 }),
+      goal({ fiscal_year: 2569, percent: 80 }),
+      goal({ view: 2, percent: 60 }),
+    ];
+    expect(resolveTargetValue(goals, 'all', undefined, undefined, 2569)).toBe(80);
+    expect(resolveTargetValue(goals, 'all', undefined, undefined, 2570)).toBe(50);
+    // The view wins over the year: a goal of the view for every year comes before the general one of 2569
+    expect(resolveTargetValue(goals, 'all', 2, undefined, 2569)).toBe(60);
   });
 
-  it('keeps the documented lookup precedence (vaccine → view → base; year-suffixed first)', () => {
-    const config = {
-      target_q4: 50,
-      target_view2_q4: 60,
-      target_mmr_q4: 70,
-      target_q4_2569: 80,
-    };
-    expect(resolveTargetValue(config, 'all', 2, 'mmr', undefined)).toBe(70);
-    expect(resolveTargetValue(config, 'all', 2, 'unknown-vaccine', undefined)).toBe(60);
-    expect(resolveTargetValue(config, 'all', undefined, undefined, undefined)).toBe(50);
-    expect(resolveTargetValue(config, 'all', undefined, undefined, 2569)).toBe(80);
+  it('never uses the goal of another Fiscal Year or quarter', () => {
+    const goals = [goal({ fiscal_year: 2569, percent: 80 }), goal({ quarter: 2, percent: 40 })];
+    expect(resolveTargetValue(goals, 'all', undefined, undefined, 2570)).toBeUndefined();
+    expect(resolveTargetValue(goals, 'all')).toBeUndefined();
+    expect(resolveTargetValue(goals, 2)).toBe(40);
+    expect(resolveTargetValue(goals, 1)).toBeUndefined();
   });
 
-  it('maps quarter lookups and treats an explicitly configured 0 as a real target', () => {
-    expect(resolveTargetValue({ target_q2: '40' }, 2, undefined, undefined, undefined)).toBe(40);
-    expect(resolveTargetValue({ target_q4: 0 }, 'all', undefined, undefined, undefined)).toBe(0);
+  it('reads the whole year as quarter 4, and 0 as a real goal', () => {
+    expect(resolveTargetValue([goal({ quarter: 4, percent: 0 })], 'all')).toBe(0);
+    expect(resolveTargetValue([], 'all')).toBeUndefined();
   });
 });

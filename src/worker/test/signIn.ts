@@ -74,7 +74,7 @@ export function browser(ip = nextAddress(), bindings = env) {
 
   /** A request from a page of the app, unless `origin` says otherwise. */
   const sendBody =
-    (method: 'POST' | 'PATCH') =>
+    (method: 'POST' | 'PUT' | 'PATCH') =>
     (url: string, body: unknown, origin = ORIGIN) =>
       send(url, {
         method,
@@ -86,6 +86,7 @@ export function browser(ip = nextAddress(), bindings = env) {
     cookies,
     get: (url: string) => send(url),
     post: sendBody('POST'),
+    put: sendBody('PUT'),
     patch: sendBody('PATCH'),
   };
 }

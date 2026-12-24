@@ -53,7 +53,7 @@ Each environment has its own token with two permissions: `Editor` on its own Wor
 
 Set all of them for an environment before its first deployment; `cloudflare.config.ts` declares them as required. Production has no `FIRST_SUPERADMIN_EMAIL`, because its Users come from the data migration, which needs an empty database.
 
-In a new staging database, sign in with that address before anyone else registers: one registration is enough for the database to have a User, and then nobody becomes `superadmin`. Registration needs an active Facility, and a new database has none.
+In a new staging database, sign in with that address before anyone else registers: one registration is enough for the database to have a User, and then nobody becomes `superadmin`. Registration needs an active Facility, and a new database has none: that `superadmin` adds them under **สถานบริการ** on `/admin`.
 
 Use one Google OAuth client (type **Web application**) per environment. Its only authorized redirect address is `$APP_URL/api/auth/google/callback`.
 

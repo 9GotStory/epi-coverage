@@ -49,6 +49,16 @@ export function seedFacility(facility: { hoscode: string; hosname: string }) {
   writeToLocalD1([facilityRow(facility)]);
 }
 
+/** Writes a general Coverage Goal: for every Fiscal Year, view and vaccine without one of its own. */
+export function seedCoverageGoal({ quarter, percent }: { quarter: number; percent: number }) {
+  writeToLocalD1([
+    {
+      sql: 'INSERT OR REPLACE INTO coverage_goals (quarter, percent) VALUES (?, ?)',
+      params: [String(quarter), String(percent)], // `cf` accepts text only; D1 converts it
+    },
+  ]);
+}
+
 /**
  * Writes a Facility and what the Worker holds after a new Google account signed in, and returns the id
  * for the cookie: a test cannot sign in with Google (Issue #240).

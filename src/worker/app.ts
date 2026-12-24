@@ -3,6 +3,7 @@ import type { HealthStatus } from '@shared/health';
 import { Hono } from 'hono';
 import { sessionEnded } from './access';
 import { auditLog } from './auditLog';
+import { coverageGoals } from './coverageGoals';
 import type { AppEnv } from './env';
 import { facilities } from './facilities';
 import { googleSignIn } from './googleSignIn';
@@ -39,6 +40,7 @@ app.route('/api/auth/google', googleSignIn);
 app.route('/api/registration', registration);
 app.route('/api/users', users);
 app.route('/api/facilities', facilities);
+app.route('/api/coverage-goals', coverageGoals);
 app.route('/api/audit-log', auditLog);
 
 app.get('/api/session', async (c) => {

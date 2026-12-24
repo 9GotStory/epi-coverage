@@ -15,14 +15,15 @@ import type {
   VaccineBreakdownEntry,
 } from '../shared/types/dashboardSummary';
 import { YearComparison } from './YearComparison';
+import { goal } from '../shared/testing/coverageGoal';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchCoverageGoals: vi.fn() }));
 const charts = vi.hoisted(() => ({
   rendered: [] as Array<
     Array<{ fiscalYear: string; coverage: number | null; target: number | null }>
   >,
 }));
-vi.mock('../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../shared/lib/api', () => api);
 vi.mock('recharts', () => {
   const stub = () => null;
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
@@ -163,6 +164,12 @@ function mount({
   summaries?: DashboardSummaryRow[];
   years?: Record<string, number[]>;
 } = {}) {
+  api.fetchCoverageGoals.mockResolvedValue([
+    goal({ fiscal_year: 2568, view: 1, percent: 85 }),
+    goal({ fiscal_year: 2569, view: 1, percent: 95 }),
+    goal({ fiscal_year: 2569, view: 2, percent: 90 }),
+    goal({ fiscal_year: 2569, vaccine_group: 'dtp', percent: 93 }),
+  ]);
   api.fetchApi.mockImplementation(async (action: string, payload?: { fiscalYears?: number[] }) => {
     if (action === 'getDashboardSummaryYears') return { data: { success: true, tables: years } };
     if (action === 'getDashboardSummariesMultiYear')
@@ -170,15 +177,6 @@ function mount({
         data: {
           success: true,
           summaries: summaries.filter((r) => (payload?.fiscalYears ?? []).includes(r.fiscalYear)),
-        },
-      };
-    if (action === 'getTargetConfig')
-      return {
-        data: {
-          target_view1_q4_2568: 85,
-          target_view1_q4_2569: 95,
-          target_view2_q4_2569: 90,
-          target_dtp_q4_2569: 93,
         },
       };
     return { data: {} };

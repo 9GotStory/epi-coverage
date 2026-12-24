@@ -1,3 +1,4 @@
+import type { Facility } from '@shared/facilities';
 import type { ColumnDef, TableMeta } from '@tanstack/react-table';
 import { Badge } from '../../../shared/components/ui/badge';
 import { Switch } from '../../../shared/components/ui/switch';
@@ -12,12 +13,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../../shared/components/ui/alert-dialog';
-
-interface Facility {
-  hoscode: string;
-  hosname: string;
-  is_active: boolean;
-}
 
 export const facilityColumns: ColumnDef<Facility>[] = [
   {
@@ -40,8 +35,7 @@ export const facilityColumns: ColumnDef<Facility>[] = [
     accessorKey: 'is_active',
     header: 'สถานะการทำงาน',
     cell: ({ row }) => {
-      const isActive = String(row.getValue('is_active')).toUpperCase() === 'TRUE';
-      return isActive ? (
+      return row.original.is_active ? (
         <Badge className="bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border-0">
           เปิดใช้งาน
         </Badge>
@@ -63,7 +57,7 @@ export const facilityColumns: ColumnDef<Facility>[] = [
 
 const FacilityCellActions = ({ fac, meta }: { fac: Facility; meta?: TableMeta<Facility> }) => {
   const [isAlertOpen, setIsAlertOpen] = useState(false);
-  const isActive = String(fac.is_active).toUpperCase() === 'TRUE';
+  const isActive = fac.is_active;
 
   const handleToggleAttempt = () => {
     setIsAlertOpen(true);

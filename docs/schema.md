@@ -85,7 +85,7 @@ _หมายเหตุ: โครงสร้างเหมือนเด�
 
 ## 5. `facilities` (หน่วยบริการ)
 
-_ใน D1 คือตาราง `facilities` (`migrations/0001_create_facilities.sql`) โดย `is_active` เก็บเป็น 0/1 การลงทะเบียนและการย้ายสังกัดผู้ใช้อ่านตารางนี้ งานอื่นรวมถึงหน้าจัดการสถานบริการยังใช้ชีต_
+_ใน D1 คือตาราง `facilities` (`migrations/0001_create_facilities.sql`) โดย `is_active` เก็บเป็น 0/1 การลงทะเบียน การย้ายสังกัดผู้ใช้ และหน้าจัดการสถานบริการใช้ตารางนี้ งานที่ยังอยู่ใน GAS ใช้ชีต_
 
 | Column      | Type    | Description                   |
 | :---------- | :------ | :---------------------------- |
@@ -95,7 +95,7 @@ _ใน D1 คือตาราง `facilities` (`migrations/0001_create_facili
 
 ## 6. `audit_logs` (บันทึกการทำงาน)
 
-_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status` และ `update_user_facility` ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
+_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility` และ `update_facility` ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
 
 | Column      | Type     | Description                                                                                                                                      |
 | :---------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -106,13 +106,20 @@ _ใน D1 มีตาราง `audit_logs` คอลัมน์เดีย�
 | `details`   | String   | รายละเอียด (เช่น "อัปเดตไฟล์ วัคซีน 1 ปี จำนวน 500 records")                                                                                            |
 | `timestamp` | DateTime | วันเวลาที่กระทำ (ใช้แสดง As of Date ใน Dashboard) เหตุการณ์ `cleanup_epi_data` ที่สร้างคืนภายหลังใช้เวลาของการ finalize เดิม แถวจึงอาจไม่เรียงตามเวลา (ADR-0012) |
 
-## 7. `configs_system` (ค่าตั้งต้นระบบ)
+## 7. `coverage_goals` (เป้าหมายร้อยละ)
 
-| Column         | Type   | Description                                             |
-| :------------- | :----- | :------------------------------------------------------ |
-| `config_key`   | String | ชื่อตัวแปร (เช่น `target_coverage_percent`, `current_year`) |
-| `config_value` | String | ค่าของตัวแปร                                              |
-| `description`  | String | คำอธิบาย                                                 |
+ตารางใน D1 (`migrations/0004_create_coverage_goals.sql`) แทนชีต `configs_system` เก็บ Coverage Goal ([`CONTEXT.md`](../CONTEXT.md) §55) หนึ่งแถวต่อหนึ่งเป้าหมาย ไม่มีหน้าจอสำหรับแก้ไข เจ้าหน้าที่แก้ในฐานข้อมูลโดยตรงเหมือนที่แก้ในชีต ฐานข้อมูลจึงเป็นผู้ปฏิเสธค่าที่ผิด และไม่ยอมให้มีสองแถวของขอบเขตเดียวกัน ลำดับการเลือกใช้ดู [`features.md`](features.md) §3.5
+
+| Column          | Type    | Description                                             |
+| :-------------- | :------ | :------------------------------------------------------ |
+| `fiscal_year`   | Integer | ปีงบประมาณ พ.ศ. 2500–2999 ว่างคือใช้ทุกปีที่ไม่มีเป้าหมายของตัวเอง  |
+| `quarter`       | Integer | ไตรมาส 1–4 มุมมองทั้งปีใช้ไตรมาส 4                           |
+| `view`          | Integer | 1 หรือ 2 ว่างคือไม่เจาะจงมุมมอง ระบุพร้อม `vaccine_group` ไม่ได้ |
+| `vaccine_group` | Text    | กลุ่มวัคซีน ว่างคือไม่เจาะจงวัคซีน เทียบแบบตรงตัวพิมพ์               |
+| `percent`       | Real    | ร้อยละ 0–100 ต้องมีเสมอ                                    |
+| `description`   | Text    | คำอธิบายสำหรับผู้แก้ ว่างได้                                   |
+
+ชีตเดิมมีคอลัมน์ `config_key`, `config_value`, `description` และเก็บเป้าหมายในชื่อ `target_[<กลุ่มวัคซีน>_|view<1|2>_]q<ไตรมาส>[_<ปีงบประมาณ>]` เช่น `target_view2_q4_2569` แต่ละส่วนของชื่อคือหนึ่งคอลัมน์ของตารางนี้ คีย์อื่นไม่มีงานใดอ่าน
 
 ## 8. `sessions` (จัดการเซสชันการเข้าสู่ระบบ)
 

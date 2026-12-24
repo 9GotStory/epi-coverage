@@ -34,6 +34,8 @@ import type { ReactNode } from 'react';
 import { YearComparisonDetail as YearComparison } from './YearComparison';
 import { getCurrentFiscalYear } from '../shared/utils/dateUtils';
 import type { DashboardSummaryRow } from '../shared/types/dashboardSummary';
+import type { CoverageGoal } from '@shared/coverageGoals';
+import { goal } from '../shared/testing/coverageGoal';
 
 // --- behavior-capturing mocks -------------------------------------------------
 
@@ -89,6 +91,9 @@ vi.mock('../widgets/layout/SubNav', () => ({
 
 vi.mock('../shared/lib/api', () => ({
   fetchApi: vi.fn(async () => {
+    throw new Error('network is disabled in YearComparison executive tests');
+  }),
+  fetchCoverageGoals: vi.fn(async () => {
     throw new Error('network is disabled in YearComparison executive tests');
   }),
 }));
@@ -151,7 +156,7 @@ const executiveRows: DashboardSummaryRow[] = [
 interface RenderOptions {
   rows?: DashboardSummaryRow[];
   yearsByTable?: Record<string, number[]>;
-  targetConfig?: Record<string, number>;
+  goals?: CoverageGoal[];
   errorYears?: boolean;
   errorSummaries?: boolean;
 }
@@ -160,12 +165,12 @@ async function renderComparison(options: RenderOptions = {}): Promise<string> {
   const {
     rows = executiveRows,
     yearsByTable = { Epi_1_Year: [previousYear, currentYear] },
-    targetConfig = {},
+    goals = [],
   } = options;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['dashboardSummariesMultiYear', [previousYear, currentYear]], rows);
   client.setQueryData(['dashboardSummaryYears'], yearsByTable);
-  client.setQueryData(['targetConfig'], targetConfig);
+  client.setQueryData(['coverageGoals'], goals);
 
   if (options.errorYears) {
     await client
@@ -241,13 +246,13 @@ describe('#24 L/M/N — latest-year KPI area', () => {
 
   it('shows the FY-specific target gap in pp via the real target convention (all → Q4)', async () => {
     const html = await renderComparison({
-      targetConfig: { [`target_view2_q4_${currentYear}`]: 90 },
+      goals: [goal({ fiscal_year: currentYear, view: 2, percent: 90 })],
     });
     expect(html).toContain('+2.40'); // 92.40 - 90
   });
 
   it('shows ไม่ได้กำหนดเป้าหมาย when the FY has no configured target (never 0)', async () => {
-    const html = await renderComparison({ targetConfig: {} });
+    const html = await renderComparison({ goals: [] });
     expect(html).toContain('ไม่ได้กำหนดเป้าหมาย');
   });
 
@@ -319,7 +324,7 @@ describe('#24 O/P — legacy degradation and current composition', () => {
 describe('#24 R/S — detailed table and snapshot semantics', () => {
   it('renders the detailed comparison surface with per-year summary timestamps (ข้อมูลสรุป ณ วันที่ …)', async () => {
     const html = await renderComparison({
-      targetConfig: { [`target_view2_q4_${currentYear}`]: 90 },
+      goals: [goal({ fiscal_year: currentYear, view: 2, percent: 90 })],
     });
     expect(html).toContain('ข้อมูลสรุป ณ วันที่');
     expect((html.match(/ข้อมูลสรุป ณ วันที่/g) ?? []).length).toBeGreaterThanOrEqual(2); // one per selected FY
