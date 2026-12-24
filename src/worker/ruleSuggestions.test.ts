@@ -27,7 +27,14 @@ describe('POST /api/vaccine-rules/suggestions', () => {
     ['of its one dose', ['mmr1_date'], [], 9],
     ['at birth', ['bcg_date'], [], 0],
     ['of the latest Required Field', ['rv21_date', 'rv22_date'], [], 4],
-    ['of the latest dose of the Alternative Branch', ['j11_date'], ['je1_date', 'je2_date'], 13],
+    ['of the latest dose of the Alternative Branch', ['rv21_date'], ['rv31_date', 'rv33_date'], 6],
+    [
+      'of 1 year for LAJE dose 1 or two inactivated JE doses',
+      ['j11_date'],
+      ['je1_date', 'je2_date'],
+      12,
+    ],
+    ['that keeps je2 after a je1 in another rule', ['je2_date'], [], 13],
     ['by age and not by column number: hbv3 is the dose at 6 months', ['hbv3_date'], [], 6],
     ['by age and not by column number: hbv4 is the dose at 4 months', ['hbv4_date'], [], 4],
     ['of the columns it knows', ['newvac1_date', 'dtp4_date'], [], 18],
@@ -74,7 +81,13 @@ describe('POST /api/vaccine-rules/suggestions', () => {
     ]);
   });
 
-  it('suggests the Vaccine Date Checks that the default rules start with', async () => {
+  it('puts the first inactivated JE dose before the second, though both are due at 1 year', async () => {
+    const [suggestion] = await suggestionsFor([rule('je', ['j11_date'], ['je1_date', 'je2_date'])]);
+    const pairs = [{ field: 'je1_date', other_field: 'je2_date' }];
+    expect(suggestion!.date_checks).toMatchObject({ same_day_pairs: pairs, ordered_pairs: pairs });
+  });
+
+  it('suggests the Target Ages and Vaccine Date Checks that the default rules start with', async () => {
     const tab = await admin();
     await tab.post('/api/vaccine-rules/2570/defaults', { replace: false });
     const rules = await yearOf(2570);
@@ -82,8 +95,12 @@ describe('POST /api/vaccine-rules/suggestions', () => {
     for (const ageGroup of AGE_GROUPS) {
       const ofGroup = rules.filter((stored) => stored.age_group === ageGroup);
       const suggestions = await suggestionsFor(ofGroup, tab);
-      expect(suggestions.map(({ rule_id, date_checks }) => [rule_id, date_checks])).toEqual(
-        ofGroup.map(({ rule_id, date_checks }) => [rule_id, date_checks]),
+      expect(suggestions).toEqual(
+        ofGroup.map(({ rule_id, target_age_months, date_checks }) => ({
+          rule_id,
+          target_age_months,
+          date_checks,
+        })),
       );
     }
   });
