@@ -14,7 +14,10 @@ import { UploadDashboard } from './UploadDashboard';
 
 const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
 const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../../../shared/lib/api', () => ({
+  fetchApi: api.fetchApi,
+  fetchVaccineRules: async () => [],
+}));
 vi.mock('../utils/parseHdcFile', () => ({ parseHdcFile: parser.parseHdcFile }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
@@ -199,7 +202,6 @@ describe('Issue #217 — import result when the summary step fails after Finaliz
           data: { success: true, inserted: 1, updated: 0, finalized: true, deactivated: 0 },
         };
       if (action === 'getEpiData') return { data: rows };
-      if (action === 'getVaccineRules') return { data: [] };
       if (action === 'saveDashboardSummary')
         return { data: { success: false, error: 'write failed' } };
       return { data: { success: true } };

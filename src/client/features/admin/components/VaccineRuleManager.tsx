@@ -27,7 +27,12 @@ import {
 } from '../../../shared/components/ui/dropdown-menu';
 import { useVaccineRules } from '../../../shared/hooks/useVaccineRules';
 import { useAuth } from '../../../shared/contexts/AuthContext';
-import { fetchApi } from '../../../shared/lib/api';
+import {
+  LostResponseError,
+  cloneVaccineRules,
+  fetchApi,
+  seedVaccineRules,
+} from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { toast } from 'sonner';
 import { RuleEditModal } from './RuleEditModal';
@@ -166,22 +171,38 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
     setAgeGroup(v);
   };
 
-  const handleSeedRules = async () => {
+  const discardDraft = () => {
+    setDraftRules(null);
+    setDeletedRuleIds([]);
+    setHasUnsavedChanges(false);
+  };
+
+  /** Seeds, restores or clones the Fiscal Year on screen, then shows the rules the server has. */
+  const replaceYear = async (
+    change: () => Promise<void>,
+    messages: { done: string; failed: string },
+  ) => {
+    setIsProcessing(true);
     try {
-      setIsProcessing(true);
-      const res = await fetchApi('seedVaccineRules', { fiscalYear });
-      if (res.data?.success) {
-        toast.success(`สร้างกฎเริ่มต้นสำหรับปี ${fiscalYear} สำเร็จ`);
-        window.location.reload(); // Simple reload to refresh hook data
-      } else {
-        toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการสร้างกฎ');
-      }
+      await change();
+      toast.success(messages.done);
+      discardDraft();
     } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการสร้างกฎ'));
+      toast.error(errorMessage(err, messages.failed));
+      // The rules may have been replaced, and then the draft is of rules that no longer exist
+      if (err instanceof LostResponseError) discardDraft();
     } finally {
+      // After a failure too: only the server knows what a Lost Response did
+      await queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
       setIsProcessing(false);
     }
   };
+
+  const handleSeedRules = () =>
+    replaceYear(() => seedVaccineRules(fiscalYear, false), {
+      done: `สร้างกฎเริ่มต้นสำหรับปี ${fiscalYear} สำเร็จ`,
+      failed: 'เกิดข้อผิดพลาดในการสร้างกฎ',
+    });
 
   const handleRestoreDefaults = async () => {
     if (
@@ -190,41 +211,17 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       )
     )
       return;
-    try {
-      setIsProcessing(true);
-      const res = await fetchApi('seedVaccineRules', { fiscalYear, force: true });
-      if (res.data?.success) {
-        toast.success(`คืนค่าเริ่มต้นสำหรับปี ${fiscalYear} สำเร็จ`);
-        setDraftRules(null);
-        setDeletedRuleIds([]);
-        setHasUnsavedChanges(false);
-        queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
-      } else {
-        toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น');
-      }
-    } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น'));
-    } finally {
-      setIsProcessing(false);
-    }
+    await replaceYear(() => seedVaccineRules(fiscalYear, true), {
+      done: `คืนค่าเริ่มต้นสำหรับปี ${fiscalYear} สำเร็จ`,
+      failed: 'เกิดข้อผิดพลาดในการคืนค่าเริ่มต้น',
+    });
   };
 
-  const handleCloneRules = async (fromYear: number) => {
-    try {
-      setIsProcessing(true);
-      const res = await fetchApi('cloneVaccineRules', { fromYear, toYear: fiscalYear });
-      if (res.data?.success) {
-        toast.success(`คัดลอกกฎจากปี ${fromYear} สำเร็จ`);
-        queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
-      } else {
-        toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการคัดลอกกฎ');
-      }
-    } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการคัดลอกกฎ'));
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+  const handleCloneRules = (fromYear: number) =>
+    replaceYear(() => cloneVaccineRules(fromYear, fiscalYear), {
+      done: `คัดลอกกฎจากปี ${fromYear} สำเร็จ`,
+      failed: 'เกิดข้อผิดพลาดในการคัดลอกกฎ',
+    });
 
   const handleSaveModal = (updatedRule: VaccineRule) => {
     const currentRules = draftRules || rules;

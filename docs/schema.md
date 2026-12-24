@@ -147,7 +147,31 @@ _ใน D1 มีตาราง `audit_logs` คอลัมน์เดีย�
 | `email`, `name` | Text     | ตามที่ Google รายงาน                                                                                       |
 | `expires_at`    | DateTime | 10 นาทีหลังเข้าสู่ระบบ (ISO 8601 UTC) แถวถูกลบเมื่อลงทะเบียนสำเร็จ หรือเมื่อหมดอายุแล้วมีคนเข้าสู่ระบบหรือเริ่มลงทะเบียนครั้งถัดไป |
 
-## 9. `vaccine_rules` — การตั้งค่าตรวจวันที่
+## 9. `vaccine_rules` (เกณฑ์วัคซีน)
+
+ตารางใน D1 (`migrations/0005_create_vaccine_rules.sql`) เก็บ Vaccine Rule ([`CONTEXT.md`](../CONTEXT.md) §19) หนึ่งแถวต่อหนึ่งกฎของหนึ่งปีงบประมาณ กลุ่มอายุ และมุมมอง หน้าจอแสดงตามลำดับที่เพิ่ม ฐานข้อมูลปฏิเสธค่าที่ไม่ตรงตารางนี้ การอ่าน สร้างค่าเริ่มต้น และคัดลอกปีใช้ตารางนี้ ([`spec.md`](spec.md) §3.1)
+
+| Column                            | Type    | Description                                                                                       |
+| :-------------------------------- | :------ | :------------------------------------------------------------------------------------------------ |
+| `rule_id`                         | Text    | รหัสของกฎ (UUID, Primary Key) กฎที่คัดลอกได้รหัสใหม่                                                     |
+| `fiscal_year`                     | Integer | ปีงบประมาณ พ.ศ. 2500–2999                                                                          |
+| `age_group`                       | Text    | `1yr`, `2yr`, `3yr`, `5yr`                                                                        |
+| `view_type`                       | Integer | 1 หรือ 2                                                                                           |
+| `vaccine_group`, `display_name`   | Text    | ต้องไม่ว่าง                                                                                          |
+| `hdc_code`, `note`                | Text    | ว่างได้ (`''`) รหัสเช่น `010` คงเลข 0 นำหน้า                                                           |
+| `required_fields`                 | Text    | JSON array ของชื่อคอลัมน์ (Required Fields) อย่างน้อยหนึ่งรายการ                                          |
+| `logic_type`                      | Text    | `ALL`, `ANY`, `BRANCH`                                                                            |
+| `branch_alt_fields`               | Text    | JSON array (Alternative Branch) กฎ `BRANCH` ต้องมีอย่างน้อยหนึ่งรายการ                                  |
+| `is_required_for_v2`, `is_active` | Integer | 0 หรือ 1                                                                                           |
+| `target_age_months`               | Integer | Target Age ไม่ติดลบ `NULL` คือไม่ได้ตั้งค่า                                                               |
+| `metric_key`                      | Text    | รหัสเชื่อมโยงข้ามปี ต้องไม่ว่าง: กฎที่ไม่ได้มาจากการคัดลอกใช้ `rule_id` ของตัวเอง กฎที่คัดลอกคงค่าของต้นทาง           |
+| `date_checks`                     | Text    | JSON object ตามหัวข้อด้านล่าง `NULL` คือไม่ได้ตั้งค่า engine ใช้ค่าเริ่มต้นจากคอลัมน์เข็ม                           |
+| `born_on_or_after`, `born_before` | Text    | Birth Window เป็นวันปฏิทิน ค.ศ. `yyyy-MM-dd` `NULL` คือไม่จำกัด ถ้ามีทั้งสองด้าน `born_on_or_after` ต้องน้อยกว่า |
+| `updated_at`, `updated_by`        | Text    | เวลา (ISO 8601 UTC) และอีเมลผู้แก้ล่าสุด ไม่อยู่ในคำตอบของการอ่าน                                           |
+
+แถวที่ย้ายมาจากชีตและมี `metric_key` ว่างต้องเติมด้วย `rule_id` ของแถวนั้นก่อน ตารางนี้ไม่รับค่าว่าง
+
+ส่วนที่เหลือของหัวข้อนี้อธิบายความหมายของค่า ซึ่งใช้กับทั้งสองที่เก็บ และการทำงานของชีตบน GAS ซึ่งการบันทึกกฎยังใช้จนกว่าจะย้าย (Issue #244)
 
 การอ่านผ่าน `getVaccineRules` (endpoint สาธารณะ — เรียกได้โดยไม่ต้อง authenticate) ส่งเฉพาะคอลัมน์ที่ engine ใช้เท่านั้น ไม่รวม `updated_by` (อีเมล admin) และห้ามมี `display_name` ของกฎที่ active ซ้ำกันภายใน (`fiscal_year`, `age_group`, `view_type`) เดียวกัน — ผลประเมินถูกคีย์ด้วย `display_name` ชื่อซ้ำจะยุบรวมผลแต่นับซ้ำ ทำให้ coverage เกิน 100% ได้ (การบันทึกเดี่ยว/ชุดปฏิเสธชุดที่ซ้ำชื่อ ต่าง view_type หรือกฎที่ปิดอยู่ไม่กระทบกัน)
 

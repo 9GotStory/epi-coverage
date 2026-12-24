@@ -65,25 +65,26 @@ export const dashboardYearsFixture = {
   tables: { Epi_1_Year: [2569], Epi_2_Year: [2569] },
 };
 
-/** กฎวัคซีนจำลองขั้นต่ำสำหรับหน้า EPI (รูปแบบเดียวกับ getVaccineRules หลัง projection) */
-export const vaccineRulesFixture = [
-  {
-    rule_id: 'e2e-rule-bcg',
-    fiscal_year: 2570,
-    age_group: '1yr',
-    view_type: 1,
-    vaccine_group: 'BCG',
-    display_name: 'BCG',
-    hdc_code: '010',
-    required_fields: ['bcg_date'],
-    logic_type: 'ALL',
-    branch_alt_fields: [],
-    is_required_for_v2: true,
-    is_active: true,
-    target_age_months: 0,
-    metric_key: 'e2e-rule-bcg',
-  },
-];
+/** กฎวัคซีนจำลองขั้นต่ำสำหรับหน้า EPI (แถวใน D1) */
+export const vaccineRuleFixture = {
+  rule_id: 'e2e-rule-bcg',
+  fiscal_year: '2570',
+  age_group: '1yr',
+  view_type: '1',
+  vaccine_group: 'BCG',
+  display_name: 'BCG',
+  hdc_code: '010',
+  required_fields: '["bcg_date"]',
+  logic_type: 'ALL',
+  branch_alt_fields: '[]',
+  is_required_for_v2: '1',
+  is_active: '1',
+  target_age_months: '0',
+  note: '',
+  metric_key: 'e2e-rule-bcg',
+  updated_at: '2026-10-01T00:00:00.000Z',
+  updated_by: 'e2e@example.test',
+};
 
 /** รายบุคคลจำลอง 2 คน — active ทั้งคู่ เกิดในหน้าต่าง FY2570 ของกลุ่มอายุ 1 ปี (ต.ค. 68–ก.ย. 69) */
 export const epiRecordsFixture = [

@@ -11,6 +11,7 @@ import { apiHeaders, requireOwnOrigin } from './protections';
 import { registration } from './registration';
 import { endSession, readSession } from './session';
 import { users } from './users';
+import { vaccineRules } from './vaccineRules';
 
 export const app = new Hono<AppEnv>();
 
@@ -41,6 +42,7 @@ app.route('/api/registration', registration);
 app.route('/api/users', users);
 app.route('/api/facilities', facilities);
 app.route('/api/coverage-goals', coverageGoals);
+app.route('/api/vaccine-rules', vaccineRules);
 app.route('/api/audit-log', auditLog);
 
 app.get('/api/session', async (c) => {

@@ -19,6 +19,7 @@ const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
 vi.mock('../../../shared/lib/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchApi: api.fetchApi,
+  fetchVaccineRules: async () => [],
 }));
 vi.mock('../utils/parseHdcFile', () => ({ parseHdcFile: parser.parseHdcFile }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
@@ -92,7 +93,6 @@ function stubApi({ lostChunk, preview }: { lostChunk: number; preview: Preview }
       }
       if (action === 'previewEpiImportUndo') return { data: preview(batchOf()) };
       if (action === 'getEpiData') return { data: syntheticRows(1) };
-      if (action === 'getVaccineRules') return { data: [] };
       return { data: { success: true } };
     },
   );

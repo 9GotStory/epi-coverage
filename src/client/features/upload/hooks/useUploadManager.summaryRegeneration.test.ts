@@ -16,9 +16,9 @@ import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useUploadManager } from './useUploadManager';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchVaccineRules: vi.fn() }));
 const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../../../shared/lib/api', () => api);
 vi.mock('../utils/parseHdcFile', () => ({ parseHdcFile: parser.parseHdcFile }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
@@ -44,7 +44,6 @@ function stubApi(activeRecords: Partial<Record<Table, Record<string, unknown>[]>
   api.fetchApi.mockImplementation(async (action: string, payload?: Record<string, unknown>) => {
     if (action === 'getEpiData')
       return { data: activeRecords[payload?.targetTable as Table] ?? [] };
-    if (action === 'getVaccineRules') return { data: [] };
     if (action === 'saveDashboardSummary') {
       saved.push(payload as unknown as SaveCall);
       return { data: { success: true } };
@@ -119,6 +118,7 @@ const allFiveRows = (table: Table) => [
 
 beforeEach(() => {
   api.fetchApi.mockReset();
+  api.fetchVaccineRules.mockReset().mockResolvedValue([]);
   parser.parseHdcFile.mockReset();
   vi.mocked(toast.success).mockReset();
   vi.mocked(toast.warning).mockReset();
@@ -160,12 +160,10 @@ describe('Issue #134 — Summary Regeneration skips Age Group tables with no Act
       Epi_1_Year: [recordInQ1.Epi_1_Year],
       Epi_2_Year: [recordInQ1.Epi_2_Year],
     });
-    const fallback = api.fetchApi.getMockImplementation()!;
-    api.fetchApi.mockImplementation(async (action: string, payload?: Record<string, unknown>) =>
-      action === 'getVaccineRules' && payload?.ageGroup === '2yr'
-        ? { data: { error: 'boom' } }
-        : fallback(action, payload),
-    );
+    api.fetchVaccineRules.mockImplementation(async (_fiscalYear: number, ageGroup: string) => {
+      if (ageGroup === '2yr') throw new Error('boom');
+      return [];
+    });
     const result = renderManager();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     await act(async () => {
@@ -292,14 +290,11 @@ describe('Issue #238 — one Thai calendar day per operation decides the summari
   async function pendingCounts(startedAt: string, clockAfterFirstSave = startedAt) {
     vi.setSystemTime(new Date(startedAt));
     const saved = stubApi(dueOnTenDecember);
+    api.fetchVaccineRules.mockImplementation(async (_fiscalYear: number, ageGroup: string) =>
+      [mmrRule('1yr', 9), mmrRule('2yr', 21)].filter((r) => r.age_group === ageGroup),
+    );
     const fallback = api.fetchApi.getMockImplementation()!;
     api.fetchApi.mockImplementation(async (action: string, payload?: Record<string, unknown>) => {
-      if (action === 'getVaccineRules')
-        return {
-          data: [mmrRule('1yr', 9), mmrRule('2yr', 21)].filter(
-            (r) => r.age_group === payload?.ageGroup,
-          ),
-        };
       if (action === 'saveDashboardSummary') vi.setSystemTime(new Date(clockAfterFirstSave));
       return fallback(action, payload);
     });

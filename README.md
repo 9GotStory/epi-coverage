@@ -2,7 +2,7 @@
 
 ระบบติดตามและวิเคราะห์ความครอบคลุมการได้รับวัคซีนเด็ก สำหรับสนับสนุนการดำเนินงานระดับพื้นที่และสำนักงานสาธารณสุขอำเภอ
 
-EPI Coverage แสดงผลข้อมูลรายบุคคลจากแหล่งข้อมูล EPI ที่นำเข้า โดยประเมินตามเกณฑ์วัคซีนที่เจ้าหน้าที่ตั้งค่าในชีต `vaccine_rules` ส่วนข้อมูลสถิติรวมจาก MOPH/HDC OpenData จัดเก็บใน Backend cache แยกต่างหาก (ADR-0002) และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน GAS action `getOpenData` โดยไม่มีแท็บ OpenData บนหน้า EPI Tracking
+EPI Coverage แสดงผลข้อมูลรายบุคคลจากแหล่งข้อมูล EPI ที่นำเข้า โดยประเมินตามเกณฑ์วัคซีนที่เจ้าหน้าที่ตั้งค่าใน `vaccine_rules` ส่วนข้อมูลสถิติรวมจาก MOPH/HDC OpenData จัดเก็บใน Backend cache แยกต่างหาก (ADR-0002) และแสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน GAS action `getOpenData` โดยไม่มีแท็บ OpenData บนหน้า EPI Tracking
 
 ---
 
@@ -32,7 +32,7 @@ EPI Coverage แสดงผลข้อมูลรายบุคคลจา�
 
 ### View 2 — Individual Fully Immunized
 
-ใช้ข้อมูลรายบุคคลที่นำเข้า โดยตัดสินผล Fully Immunized ตามกฎ View 2 ที่เจ้าหน้าที่ตั้งค่าในชีต `vaccine_rules` เป็นหลัก (Accepted [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md)) และแสดงค่า `result` ที่นำเข้าจาก HDC ประกอบเคียงข้างพร้อมป้าย **“ผลไม่ตรงกับ HDC”** เมื่อคำตัดสินผ่าน/ไม่ผ่านขัดกัน เพื่อให้เจ้าหน้าที่ตรวจสอบ
+ใช้ข้อมูลรายบุคคลที่นำเข้า โดยตัดสินผล Fully Immunized ตามกฎ View 2 ที่เจ้าหน้าที่ตั้งค่าใน `vaccine_rules` เป็นหลัก (Accepted [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md)) และแสดงค่า `result` ที่นำเข้าจาก HDC ประกอบเคียงข้างพร้อมป้าย **“ผลไม่ตรงกับ HDC”** เมื่อคำตัดสินผ่าน/ไม่ผ่านขัดกัน เพื่อให้เจ้าหน้าที่ตรวจสอบ
 
 ข้อมูล MOPH/HDC OpenData เป็นข้อมูลรวม (aggregate) ที่ซิงค์และจัดเก็บใน Backend cache แยกต่างหาก (ADR-0002, ADR-0004) ไม่มีแท็บ OpenData / View 3 บนหน้า EPI Tracking แต่แสดงเป็นแผงอ้างอิงแบบพับ/ขยายได้บนหน้า Summary Dashboard (`/dashboard`) ผ่าน GAS action `getOpenData` (`docs/features.md` §3.5, `docs/spec.md` §3.1) โดยไม่เปลี่ยนแปลงผลประเมินรายบุคคลหรือคะแนน EPI
 
@@ -66,7 +66,7 @@ Google Apps Script
 - **Authentication:** Google OAuth ผ่าน Cloudflare Worker, Session อยู่ใน cookie ([ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md))
 - **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การอ่าน สร้างค่าเริ่มต้น และคัดลอก Vaccine Rules (ยังไม่รวมการแก้ไข) และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
 
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 

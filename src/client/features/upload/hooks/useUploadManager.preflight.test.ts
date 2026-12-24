@@ -15,7 +15,10 @@ import { useUploadManager } from './useUploadManager';
 
 const api = vi.hoisted(() => ({ fetchApi: vi.fn() }));
 const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: api.fetchApi }));
+vi.mock('../../../shared/lib/api', () => ({
+  fetchApi: api.fetchApi,
+  fetchVaccineRules: async () => [],
+}));
 vi.mock('../utils/parseHdcFile', () => ({ parseHdcFile: parser.parseHdcFile }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
@@ -127,7 +130,6 @@ function stubApi(
     if (action === 'upsertEpiData')
       return { data: { success: true, inserted: 2, updated: 0, finalized: true, deactivated: 5 } };
     if (action === 'getEpiData') return { data: [] };
-    if (action === 'getVaccineRules') return { data: [] };
     return { data: { success: true } };
   });
 }

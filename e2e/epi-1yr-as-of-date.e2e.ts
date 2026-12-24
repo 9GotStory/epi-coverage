@@ -1,10 +1,11 @@
 import { expect, test } from './test';
 import { mockGasApi, signInAs } from './helpers';
+import { seedVaccineRule } from './localWorker';
 import {
   epiRecordsFixture,
   latestImportTimeFixture,
   syntheticUser,
-  vaccineRulesFixture,
+  vaccineRuleFixture,
 } from './fixtures';
 
 /**
@@ -18,10 +19,10 @@ test.describe('EPI 1 ปี (ตัวตนจำลอง role user)', () => {
     context,
   }) => {
     await signInAs(context, syntheticUser());
+    seedVaccineRule(vaccineRuleFixture);
     const api = await mockGasApi(page, {
       getEpiData: () => epiRecordsFixture,
       getLatestImportTime: () => latestImportTimeFixture,
-      getVaccineRules: () => vaccineRulesFixture,
       getAvailableYears: () => [2570],
     });
     await page.goto('/dashboard/epi-1yr');
@@ -36,6 +37,9 @@ test.describe('EPI 1 ปี (ตัวตนจำลอง role user)', () => {
 
     // ข้อมูลจำลอง 2 คน (active) ไหลถึงหน้าจอ
     await expect(page.getByText('เด็กจำลองหนึ่ง').first()).toBeVisible();
+
+    // กฎจาก D1 ไปถึงหน้าจอ (Issue #243): ไม่มีกฎก็ไม่มีวัคซีนให้ประเมิน
+    await expect(page.getByText('BCG').first()).toBeVisible();
 
     // เรียกผ่าน endpoint ใหม่จริง ไม่ใช่ getAuditLogs ของเดิม
     expect(api.seenActions).toContain('getLatestImportTime');

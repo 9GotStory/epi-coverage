@@ -14,6 +14,12 @@ import {
   type RegistrationRequest,
 } from '@shared/registration';
 import { usersAnswerSchema, type UserAccount, type UserChange } from '@shared/users';
+import {
+  vaccineRulesAnswerSchema,
+  type CloneRules,
+  type SeedRules,
+  type StoredVaccineRule,
+} from '@shared/vaccineRules';
 import type { z } from 'zod';
 
 /** The only module that talks to a backend. */
@@ -143,6 +149,27 @@ export async function switchFacility(hoscode: string, isActive: boolean): Promis
 /** Every Coverage Goal; also for a visitor who is not signed in. */
 export async function fetchCoverageGoals(): Promise<CoverageGoal[]> {
   return (await readWorker('/api/coverage-goals', coverageGoalsAnswerSchema)).goals;
+}
+
+/** The Vaccine Rules of a Fiscal Year and Age Group; also for a visitor who is not signed in. */
+export async function fetchVaccineRules(
+  fiscalYear: number,
+  ageGroup: string,
+): Promise<StoredVaccineRule[]> {
+  const path = `/api/vaccine-rules/${fiscalYear}/${encodeURIComponent(ageGroup)}`;
+  return (await readWorker(path, vaccineRulesAnswerSchema)).rules;
+}
+
+/** Writes the default rules. `replace` first deletes every rule the Fiscal Year has. */
+export async function seedVaccineRules(fiscalYear: number, replace: boolean): Promise<void> {
+  const request: SeedRules = { replace };
+  await callWorker('POST', `/api/vaccine-rules/${fiscalYear}/defaults`, request);
+}
+
+/** Copies the rules of one Fiscal Year into another that has none. */
+export async function cloneVaccineRules(from: number, to: number): Promise<void> {
+  const request: CloneRules = { from };
+  await callWorker('POST', `/api/vaccine-rules/${to}/clone`, request);
 }
 
 const GAS_URL = import.meta.env.VITE_GAS_API_URL;

@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchApi } from '../lib/api';
+import { fetchVaccineRules } from '../lib/api';
 import { markSourceAware } from '@shared/vaccine/ruleEngine';
-import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
 export const useVaccineRules = (fiscalYear: number, ageGroup: string) => {
   const queryKey = ['vaccineRules', fiscalYear, ageGroup];
@@ -12,13 +11,7 @@ export const useVaccineRules = (fiscalYear: number, ageGroup: string) => {
     error,
   } = useQuery({
     queryKey,
-    queryFn: async () => {
-      const res = await fetchApi('getVaccineRules', { fiscalYear, ageGroup });
-      if (res && res.data) {
-        return markSourceAware(res.data as VaccineRule[]);
-      }
-      throw new Error('Failed to load rules or no rules returned');
-    },
+    queryFn: async () => markSourceAware(await fetchVaccineRules(fiscalYear, ageGroup)),
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   });
 
