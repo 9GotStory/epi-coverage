@@ -479,7 +479,10 @@ describe('what the Audit Log says about edited rules (Issue #277)', () => {
     ]);
   });
 
-  it('lists nothing when nothing changed, however the stored date_checks are written', async () => {
+  it('lists nothing when nothing changed, whatever the stored rules lack or how they are written', async () => {
+    await env.DB.prepare(
+      `UPDATE vaccine_rules SET target_age_months = NULL, date_checks = NULL WHERE rule_id = 'bcg'`,
+    ).run();
     await env.DB.prepare(`UPDATE vaccine_rules SET date_checks = ? WHERE rule_id = 'rota'`)
       .bind(
         '{"ordered_pairs":[{"other_field":"rv22_date","field":"rv21_date"}],' +

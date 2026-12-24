@@ -95,7 +95,7 @@ _ใน D1 คือตาราง `facilities` (`migrations/0001_create_facili
 
 ## 6. `audit_logs` (บันทึกการทำงาน)
 
-_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility` และ `update_facility` ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
+_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility`, `update_facility`, `seed_vaccine_rules`, `clone_vaccine_rules` และ `batch_save_rules` (§9) ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
 
 | Column      | Type     | Description                                                                                                                                      |
 | :---------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |

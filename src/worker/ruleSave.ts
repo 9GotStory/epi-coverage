@@ -17,9 +17,10 @@ export type SaveDecision =
     }
   | Refused;
 
-/** The old and the new value of every field that differs, `null` where the rule has none. */
+/** A stored rule that the save changes. */
 type RuleEdit = {
   before: StoredVaccineRule;
+  /** The old and the new value of every field that differs, `null` where the rule has none. */
   changes: Record<string, [old: unknown, new: unknown]>;
 };
 
@@ -208,8 +209,9 @@ export function decideSave(
     added: rules.filter((rule) => !storedById.has(rule.rule_id)),
     edited: rules.flatMap((rule) => {
       const before = storedById.get(rule.rule_id);
-      const changes = before && changesOf(before, rule);
-      return changes && Object.keys(changes).length > 0 ? [{ before, changes }] : [];
+      if (!before) return [];
+      const changes = changesOf(before, rule);
+      return Object.keys(changes).length > 0 ? [{ before, changes }] : [];
     }),
     deleted: stored.filter((rule) => deletedIds.includes(rule.rule_id)),
   };
