@@ -165,7 +165,9 @@ export function HdcRecordsView({
         cell: ({ row }) => (
           <div>
             {formatDateStr(row.original.birth)}
-            <div className="text-xs text-zinc-500">(อายุ {formatAgeStr(row.original.birth)})</div>
+            <div className="text-xs text-zinc-500">
+              (อายุ {formatAgeStr(row.original.birth, evaluationDay)})
+            </div>
           </div>
         ),
       },
@@ -218,7 +220,7 @@ export function HdcRecordsView({
         ),
       },
     ],
-    [],
+    [evaluationDay],
   );
 
   if (isLoading)

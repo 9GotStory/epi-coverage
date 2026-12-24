@@ -1,3 +1,4 @@
+import { calendarDay, fullMonthsBetween, thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { z } from '@shared/zod';
 // Date parser helper
 
@@ -31,16 +32,20 @@ export const parseDate = (val: unknown): string | null => {
     }
   }
 
-  // JS Date (from SheetJS cellDates) or an ISO timestamp string. Issue #216: no other string reaches
-  // new Date(), which reads "01/05/2567" as month/day/year and turns "5" or "2567" into a date.
-  if (val instanceof Date || (typeof val === 'string' && ISO_TIMESTAMP.test(val))) {
-    const d = new Date(val);
-    if (!isNaN(d.getTime())) {
-      const year = toGregorianYear(d.getFullYear());
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    }
+  // Issue #267: a timestamp is its Thai calendar day on any machine. The year becomes Gregorian first,
+  // because 29 February exists in 2024 but not in 2567. Issue #216: no string outside this format is
+  // read as a date, so "01/05/2567" is never guessed to be month/day/year.
+  if (typeof val === 'string' && ISO_TIMESTAMP.test(val)) {
+    const year = toGregorianYear(parseInt(val.slice(0, 4), 10));
+    return calendarDay(`${year}${val.slice(4)}`) || null;
+  }
+
+  // SheetJS (cellDates) returns a date cell as midnight in the machine's time zone, so read it in local time.
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    const year = toGregorianYear(val.getFullYear());
+    const month = String(val.getMonth() + 1).padStart(2, '0');
+    const day = String(val.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   // แปลงไม่ได้ = รูปแบบวันที่ผิด (null) — cleanData ปฏิเสธไฟล์ ไม่เดาลำดับวัน/เดือน และไม่เก็บ string ขยะ
@@ -139,18 +144,11 @@ export const getAgeFromTable = (table: string): number => {
   }
 };
 
+/** Issue #267: the rule engine's count of full months, on the Thai calendar day. */
 export const getAgeString = (birthDateString: string): string => {
-  if (!birthDateString) return '';
-  const birth = new Date(birthDateString);
-  if (isNaN(birth.getTime())) return '';
-  const now = new Date();
-
-  let months = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
-  if (now.getDate() < birth.getDate()) {
-    months--;
-  }
-
-  if (months < 0) return '0 เดือน';
+  const birthDay = calendarDay(birthDateString);
+  if (!birthDay) return '';
+  const months = fullMonthsBetween(birthDay, thaiCalendarDay(new Date()));
 
   const y = Math.floor(months / 12);
   const m = months % 12;

@@ -91,3 +91,42 @@ describe.each([
     expect(countWith('2025-12-09T18:30:00Z', missing)).toBe('แสดง 1 จาก 1 คน');
   });
 });
+
+describe('Issue #267 — the age shown in the View 2 list', () => {
+  // The virtualizer measures its scroll container; jsdom reports 0, which renders no rows.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is reckoned on the same day as the result, also when the list stays open past midnight', () => {
+    const client = new QueryClient();
+    client.setQueryData(['vaccineRules', 2569, '1yr'], markSourceAware([rule(2)]));
+    const data = [child];
+    const list = () => (
+      <QueryClientProvider client={client}>
+        <HdcRecordsView
+          age={1}
+          fiscalYear={2569}
+          quarter="all"
+          data={data}
+          isLoading={false}
+          error={null}
+          asOfDate={null}
+        />
+      </QueryClientProvider>
+    );
+    const row = () => screen.getByText('0000000000000').closest('tr')?.textContent;
+
+    vi.setSystemTime(new Date('2025-12-09T23:30:00+07:00'));
+    const { rerender } = render(list());
+    expect(row()).toContain('(อายุ 8 เดือน)');
+    expect(row()).toContain('ยังไม่ถึงเกณฑ์');
+
+    vi.setSystemTime(new Date('2025-12-10T00:30:00+07:00'));
+    rerender(list());
+    expect(row()).toContain('(อายุ 9 เดือน)');
+    expect(row()).toContain('ไม่ผ่าน');
+  });
+});
