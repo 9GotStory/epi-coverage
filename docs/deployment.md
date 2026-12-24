@@ -98,7 +98,7 @@ To change to another User later, replace only the value.
 
 ## Synthetic records
 
-Import still runs on GAS, so a local or staging database has no Individual EPI Records. This command writes synthetic ones:
+A new local or staging database has no Individual EPI Records. This command writes synthetic ones without an Import:
 
 ```bash
 pnpm seed              # local database

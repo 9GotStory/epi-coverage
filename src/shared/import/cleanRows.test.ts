@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanData, parseDate } from './uploadHelpers';
+import { cleanData, parseDate } from './cleanRows';
 import { parseHdcFile } from './parseHdcFile';
 
 // Synthetic values only.

@@ -14,12 +14,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
+import { parsedFile, safePreflight, writtenBatch } from '../../../shared/test/importAnswers';
 import { useUploadManager } from './useUploadManager';
 
-const api = vi.hoisted(() => ({ fetchApi: vi.fn(), fetchVaccineRules: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchApi: vi.fn(),
+  fetchVaccineRules: vi.fn(),
+  preflightImport: vi.fn(),
+  confirmImport: vi.fn(),
+}));
 const parser = vi.hoisted(() => ({ parseHdcFile: vi.fn() }));
-vi.mock('../../../shared/lib/api', () => api);
-vi.mock('../utils/parseHdcFile', () => ({ parseHdcFile: parser.parseHdcFile }));
+vi.mock('../../../shared/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...api,
+}));
+vi.mock('@shared/import/parseHdcFile', () => parser);
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
 
 type Table = 'Epi_1_Year' | 'Epi_2_Year' | 'Epi_3_Year' | 'Epi_5_Year';
@@ -48,41 +57,10 @@ function stubApi(activeRecords: Partial<Record<Table, Record<string, unknown>[]>
       saved.push(payload as unknown as SaveCall);
       return { data: { success: true } };
     }
-    if (action === 'preflightEpiImport') return { data: safePreflight };
-    if (action === 'upsertEpiData')
-      return { data: { success: true, inserted: 0, updated: 2, finalized: true, deactivated: 7 } }; // Issue #144: the last chunk finalizes
     return { data: { success: true } };
   });
   return saved;
 }
-
-const safePreflight = {
-  success: true,
-  batchId: 'server-echo',
-  targetTable: 'Epi_1_Year',
-  fiscalYear: '2569',
-  mode: 'sync',
-  matched: 2,
-  newRows: 0,
-  wouldDeactivate: 0,
-  activeBefore: 2,
-  outsideCohort: 0,
-  byHoscode: [
-    {
-      hoscode: '00001',
-      activeBefore: 2,
-      matched: 2,
-      newRows: 0,
-      wouldDeactivate: 0,
-      outsideCohort: 0,
-    },
-  ],
-  risk: { zeroMatchHoscodes: [], shrinkOverThreshold: false, outsideCohortBirthRange: false },
-  cohortBirthRange: { start: '2024-10-01', end: '2025-09-30' },
-  outsideCohortFiscalYear: null,
-  requiredConfirmations: null,
-  shrinkThreshold: 0.2,
-};
 
 let client: QueryClient;
 function renderManager() {
@@ -218,23 +196,12 @@ describe('Issue #134 — Summary Regeneration skips Age Group tables with no Act
 describe('Issue #134 — the summary step after an Import follows the same rule', () => {
   async function runImport(activeRecords: Partial<Record<Table, Record<string, unknown>[]>>) {
     const saved = stubApi(activeRecords);
-    const rows = [
-      {
-        hoscode: '00001',
-        pid: '1',
-        cid: '0000000000001',
-        sex: '1',
-        birth: '2024-11-15',
-        check_vhid: '00000101',
-        name: 'สมมติ',
-        lname: 'ทดสอบ',
-      },
-    ];
-    parser.parseHdcFile.mockResolvedValue({ rows, columns: Object.keys(rows[0]) });
+    parser.parseHdcFile.mockResolvedValue(parsedFile);
+    api.preflightImport.mockResolvedValue(safePreflight);
+    api.confirmImport.mockResolvedValue({ ...writtenBatch, inserted: 0 });
     const result = renderManager();
     await act(async () => {
       result.current.setFiscalYear('2569');
-      result.current.setImportMode('sync');
     });
     await act(async () => {
       await result.current.handleDrop([new File(['x'], 'EPI-1YEAR.xlsx')]);
@@ -248,11 +215,11 @@ describe('Issue #134 — the summary step after an Import follows the same rule'
     return { saved, result };
   }
 
-  it('no Active Records left after a Full-File Sync: no summary is written, the import still succeeds with its counts', async () => {
+  it('no Active Records: no summary is written, the import still succeeds with its counts', async () => {
     const { saved, result } = await runImport({});
     expect(saved).toEqual([]);
     expect(result.current.status).toBe('success');
-    expect(result.current.results).toEqual({ inserted: 0, updated: 2, deactivated: 7 });
+    expect(result.current.results).toEqual({ inserted: 0, updated: 2, deactivated: 0 });
     expect(result.current.summarySkipped).toBe(true);
   });
 

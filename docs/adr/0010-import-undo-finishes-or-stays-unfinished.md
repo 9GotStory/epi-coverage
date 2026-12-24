@@ -1,10 +1,10 @@
 # ADR-0010: Import Undo Finishes or Stays Unfinished
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-12
 - Recorded retrospectively: no
 - Supersedes: none
-- Superseded by: none
+- Superseded by: ADR-0020
 
 ## Context
 

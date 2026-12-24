@@ -1,0 +1,61 @@
+# ADR-0020: Import and Import Undo Are Each One Transaction
+
+- Status: Accepted
+- Date: 2026-12-24
+- Recorded retrospectively: no
+- Supersedes: ADR-0010, ADR-0011, ADR-0012
+- Superseded by: none
+
+## Context
+
+Google Sheets has no transactions. An Import (`CONTEXT.md` §27) therefore reached the backend as chunks of 500 rows, and each step could fail with the steps before it kept. Three ADRs exist to survive that: the last chunk finalizes the Batch (ADR-0011), a lost Audit Log event is rebuilt from the receipt (ADR-0012), and an Import Undo first writes its plan so that it can be finished later (ADR-0010).
+
+D1 (ADR-0016) runs the statements of one `batch()` as [one transaction](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch): when one statement fails, all of them are rolled back. The largest file of the district is about 1.4 MB, which fits in one request.
+
+## Decision
+
+1. **An Import is one request and one transaction.** The browser sends the whole file. The Worker reads, normalises and validates it, and writes the Batch, every record change and the one `cleanup_epi_data` event together, or nothing.
+2. **There is no unfinished Batch.** A Batch has no status. Chunks, the `uploading` state, receipt markers and the rebuilding of events are gone.
+3. **Preflight stays mandatory (ADR-0007) and keeps nothing.** It answers a fingerprint: a SHA-256 of the file, its name, the Fiscal Year, the Age Group and the administrator. The confirmation sends the file again with the fingerprint. The Worker computes the fingerprint again, repeats the whole check, and compares the typed numbers with the counts of that moment, so a client can skip nothing.
+4. **A confirmation carries a command reference that the client makes up, and it becomes the Batch id.** The same reference with the same fingerprint answers the original outcome and writes nothing. With another fingerprint it is refused. After a Lost Response (`CONTEXT.md` §50) the client sends the same confirmation again.
+5. **Batches of one Fiscal Year and Age Group are numbered**, and the number is unique. A confirmation claims the number after the latest Batch it saw. Of two that were decided on the same records only one can commit.
+6. **Import Undo is one transaction too.** Undoing a Batch changes the records, marks the Batch and writes `undo_epi_import` together, or nothing. Issue #249 builds it.
+
+What the superseded ADRs protected still holds:
+
+| Invariant                                                                                     | From     | Held now by                         |
+| --------------------------------------------------------------------------------------------- | -------- | ----------------------------------- |
+| A Batch is complete or does not count                                                         | ADR-0011 | The transaction                     |
+| No step between writing and finishing belongs to the client                                   | ADR-0011 | One request                         |
+| A repeated request never writes twice and reports the original counts                         | ADR-0011 | The command reference               |
+| Exactly one `cleanup_epi_data` event per Batch, naming who imported, at the time of the Batch | ADR-0012 | The transaction                     |
+| A reversal is complete before it counts, and is recorded once                                 | ADR-0010 | The transaction                     |
+| No Import writes to records whose reversal is unfinished                                      | ADR-0010 | An unfinished reversal cannot exist |
+
+## Rationale
+
+- Recovery steps are code that runs only after a failure, so they are the least tested. A transaction needs none.
+- Repeating the check at the confirmation costs a second reading of the file. In return the server stores no state between the two requests, an abandoned Preflight leaves nothing behind, and typed numbers are always compared with current data.
+- An UPDATE that matches no row does not fail a D1 batch, so a condition inside the statements could commit half of an Import without notice. A unique number makes the conflict an error, and an error rolls everything back.
+
+## Consequences
+
+- Every record change of an Import has to fit in one D1 batch, which may take [30 seconds](https://developers.cloudflare.com/d1/platform/limits/). Rows are written 200 to a statement, as one JSON parameter.
+- Reading a workbook takes CPU time in the Worker. The Workers Free plan allows [10 ms per request](https://developers.cloudflare.com/workers/platform/limits/#cpu-time), which is not enough for a district file; the plan of the account has to allow more before Import is used.
+- `upload_excel` and `confirm_epi_import` events are no longer written. The one event of the Batch holds their counts and typed numbers.
+- The Dashboard Summaries are still written after the Import by the client, until Issue #252.
+- An Unfinished Import Undo (`CONTEXT.md` §47) can only come from the old platform.
+
+## Alternatives Considered
+
+- **Keep chunks and receipts on D1.** Rejected: it keeps every recovery step for failures that a transaction removes.
+- **Store the Preflight and confirm by its id.** Rejected: the file would have to be stored too, or be sent again anyway, and abandoned Preflights with individual-level data would need cleaning up.
+- **Let the browser read the file and send rows.** Rejected: the server would have to trust the client for normalising and for the types of identifiers.
+- **Use the fingerprint as the reference.** Rejected: importing the same file again later is a legitimate new Import.
+
+## References
+
+- Issues #229, #247, #248, #249
+- `../../migrations/0007_create_import_batches.sql`, `../../src/worker/imports.ts`, `../../src/worker/importPlan.ts`, `../../src/shared/import/`
+- `../features.md` §2, `../schema.md` §2.2, `../spec.md` §3.1, `../../CONTEXT.md` §27, §28, §47, §48, §50, §52
+- ADR-0007, ADR-0009, ADR-0016, ADR-0018, ADR-0019

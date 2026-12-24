@@ -1,10 +1,10 @@
 # ADR-0012: The Finalize Audit Is Rebuilt from the Receipt
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-11-13
 - Recorded retrospectively: no
 - Supersedes: none
-- Superseded by: none
+- Superseded by: ADR-0020
 
 ## Context
 

@@ -1,15 +1,17 @@
-import type { EpiAge } from '@shared/vaccine/hdcSourceFields';
+import { parseHdcFile } from '@shared/import/parseHdcFile';
+import type { ImportPreflight, TypedConfirmations } from '@shared/imports';
 import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { useState, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { parseHdcFile } from '../utils/parseHdcFile';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'sonner';
 import {
+  confirmImport,
   fetchApi,
   fetchVaccineRules,
+  LostResponseError,
+  preflightImport,
   ServerAnswerError,
-  LOST_RESPONSE_MESSAGE,
 } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { calcGroupSummary } from '../../../shared/utils/dashboardLogic';
@@ -18,7 +20,7 @@ import { evaluateDynamicV1, evaluateDynamicV2, markSourceAware } from '@shared/v
 import { getAgeGroupFromTable, getAgeFromTable } from '../utils/uploadHelpers';
 import { getBirthDateRangeForQuarter } from '../../../shared/utils/dateUtils';
 import type { EpiRecord } from '../../../shared/types';
-const CHUNK_SIZE = 500;
+
 async function saveSummary(payload: Record<string, unknown>) {
   const response = await fetchApi('saveDashboardSummary', payload);
   if (response.data?.error || response.data?.success === false)
@@ -108,50 +110,29 @@ export type UploadStatus =
   | 'parsing'
   | 'preflighting'
   | 'confirming'
-  | 'uploading'
+  | 'importing'
   | 'generating_summary'
   | 'success'
   | 'error';
 
-/**
- * Issue #136: each risk condition has its own typed number. `existingChildren` is the #111 zero-match / shrink
- * number; `outsideCohort` counts file rows born outside the selected Cohort Birth Range (CONTEXT.md §46).
- */
-export type RiskConfirmation = 'existingChildren' | 'outsideCohort';
-export type TypedConfirmations = Partial<Record<RiskConfirmation, string>>;
+const EXAMINE_AGAIN =
+  'ข้อมูลเดิมเปลี่ยนไปหลังจากตรวจสอบไฟล์ ยังไม่ได้นำเข้าข้อมูล โปรดกด "ตรวจสอบก่อนนำเข้า" อีกครั้ง';
 
-/** Issue #111: server-side preview of an import — counts and facility codes only, never identities. */
-export interface ImportPreflight {
-  batchId: string;
-  targetTable: TargetTable;
-  fiscalYear: string;
-  mode: 'merge' | 'sync';
-  matched: number;
-  newRows: number;
-  wouldDeactivate: number;
-  activeBefore: number;
-  outsideCohort: number;
-  byHoscode: Array<{
-    hoscode: string;
-    activeBefore: number;
-    matched: number;
-    newRows: number;
-    wouldDeactivate: number;
-    outsideCohort: number;
-  }>;
-  risk: {
-    zeroMatchHoscodes: string[];
-    shrinkOverThreshold: boolean;
-    outsideCohortBirthRange: boolean;
-  };
-  /** The selected Age Group and Fiscal Year's Cohort Birth Range, CE `yyyy-MM-dd`, inclusive. */
-  cohortBirthRange: { start: string; end: string };
-  /** The one Fiscal Year (same Age Group) every out-of-range birth matches; null when none or several. */
-  outsideCohortFiscalYear: string | null;
-  /** The numbers the admin must type, one per fired condition, before the server accepts any write; null when the import is safe. */
-  requiredConfirmations: Partial<Record<RiskConfirmation, number>> | null;
-  /** The sync shrink ratio the server applied (single source: backend EPI_SYNC_SHRINK_THRESHOLD). */
-  shrinkThreshold: number;
+/** What to do about each refusal of the Worker. Nothing was imported in any of them. */
+const IMPORT_REFUSAL_TEXT: Record<string, string> = {
+  DIFFERENT_FILE: 'ไฟล์ไม่ตรงกับไฟล์ที่ตรวจสอบ ยังไม่ได้นำเข้าข้อมูล โปรดกด "ตรวจสอบก่อนนำเข้า" อีกครั้ง',
+  // The panel accepts only the numbers of the Preflight, so a mismatch means that they have changed
+  TYPED_NUMBER_MISMATCH: EXAMINE_AGAIN,
+  CHANGED_MEANWHILE: EXAMINE_AGAIN,
+  IMPORT_FILE_TOO_LARGE: 'ไฟล์ใหญ่เกิน 10 MB ยังไม่ได้นำเข้าข้อมูล',
+  TOO_MANY_IMPORT_REQUESTS: 'ส่งคำขอนำเข้าถี่เกินไป ยังไม่ได้นำเข้าข้อมูล โปรดรอ 1 นาทีแล้วกดอีกครั้ง',
+  SESSION_ENDED: 'เซสชันสิ้นสุดแล้ว ยังไม่ได้นำเข้าข้อมูล โปรดเข้าสู่ระบบใหม่',
+  FORBIDDEN: 'บัญชีนี้ไม่มีสิทธิ์นำเข้าข้อมูล',
+};
+
+function importRefusalText({ code, message }: ServerAnswerError) {
+  if (code === 'INVALID_IMPORT_FILE') return message; // written for the administrator
+  return IMPORT_REFUSAL_TEXT[code ?? ''] ?? 'เซิร์ฟเวอร์ขัดข้อง ยังไม่ได้นำเข้าข้อมูล โปรดลองใหม่อีกครั้ง';
 }
 
 /** Issue #139/#140: why the server refused Import Undo (ADR-0009, ADR-0010); `stale` and `unfinished_mismatch` come only from the undo call itself. */
@@ -195,19 +176,6 @@ export const UNDO_REFUSAL_TEXT: Record<UndoRefusalReason, { reason: string; reco
     reason: 'ข้อมูลไม่ตรงกับการย้อนที่ยังไม่เสร็จแล้ว ระบบจึงย้อนต่อให้เสร็จไม่ได้ โปรดติดต่อผู้ดูแลระบบ',
   },
 };
-
-/** Issue #140: an Import is refused while an Import Undo of the same table and Fiscal Year is unfinished (ADR-0010). */
-function importRefusalText(
-  payload: { reason?: string; error?: string } | undefined,
-  table: TargetTable,
-  year: string,
-  fallback: string,
-) {
-  if (payload?.reason === 'unfinished_undo') {
-    return `การย้อนการนำเข้าของ ${TABLE_LABEL[table]} · ปีงบประมาณ ${year} ยังไม่เสร็จ จึงยังนำเข้าไม่ได้ โปรดกด "ย้อนต่อให้เสร็จ" ในส่วน "ย้อนการนำเข้าล่าสุด" ก่อน`;
-  }
-  return payload?.error || fallback;
-}
 
 interface UndoScope {
   targetTable: TargetTable;
@@ -260,29 +228,6 @@ export interface ImportUndoResult extends UndoScope {
   summaryFailed: boolean;
 }
 
-/**
- * Issue #156, #217: when the answer to a chunk did not arrive (a Lost Response, CONTEXT.md §50, or a network
- * failure), the Import Undo preview's latest written receipt tells whether the server finalized this Batch. Only `batchId` and `importedAt` are read; nothing is resent.
- */
-async function isBatchFinalized(
-  batchId: string,
-  targetTable: TargetTable,
-  fiscalYear: string,
-): Promise<boolean> {
-  try {
-    const res = await fetchApi('previewEpiImportUndo', { targetTable, fiscalYear });
-    const payload = res.data;
-    if (!payload || payload.error || payload.success === false)
-      throw new Error(payload?.error || 'เกิดข้อผิดพลาด');
-    return payload.batchId === batchId && !!payload.importedAt;
-  } catch (err) {
-    console.error(err);
-    throw new Error(`${LOST_RESPONSE_MESSAGE} — ดูส่วน "ย้อนการนำเข้าล่าสุด" ก่อนนำเข้าไฟล์อีกครั้ง`, {
-      cause: err,
-    });
-  }
-}
-
 /** The columns of a parsed, validated row that the preview table shows. */
 type PreviewRow = {
   birth: string;
@@ -303,19 +248,8 @@ type PreviewRow = {
   >
 >;
 
-/** Record Identity (CONTEXT.md §3): the only fields sent to preflight. */
-const RECORD_IDENTITY_FIELDS = ['hoscode', 'pid', 'cid', 'sex', 'birth', 'check_vhid'] as const;
-const recordIdentityOf = (row: Record<string, unknown>) =>
-  Object.fromEntries(
-    RECORD_IDENTITY_FIELDS.filter((field) => row[field] !== undefined).map((field) => [
-      field,
-      row[field],
-    ]),
-  );
-
 export function useUploadManager() {
   const queryClient = useQueryClient();
-  const [importMode, setImportMode] = useState<'merge' | 'sync'>('merge');
   const [sourceColumns, setSourceColumns] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [previewData, setPreviewData] = useState<PreviewRow[]>([]);
@@ -325,7 +259,6 @@ export function useUploadManager() {
   const [targetTable, setTargetTable] = useState<TargetTable>('Epi_1_Year');
 
   const [isUploading, setIsUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState<UploadStatus>('idle');
   const [errorMsg, setErrorMsg] = useState('');
   const [results, setResults] = useState<{
@@ -336,18 +269,15 @@ export function useUploadManager() {
   const [isSyncing, setIsSyncing] = useState(false);
   /** Issue #134: the last import wrote no Dashboard Summary because its table has no Active Records left. */
   const [summarySkipped, setSummarySkipped] = useState(false);
-  /** Issue #156: the last import succeeded, but a Lost Response means its counts never arrived. */
-  const [countsNotReceived, setCountsNotReceived] = useState(false);
-  /** Issue #217: the last import is finalized, but its Dashboard Summary step failed; Summary Regeneration retries it. */
+  /** Issue #217: the last import is written, but its Dashboard Summary step failed; Summary Regeneration retries it. */
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [preflight, setPreflight] = useState<ImportPreflight | null>(null);
-  // The parsed rows and the scope they were preflighted for; the import uses exactly these.
+  /** What the shown Preflight was about. Confirming sends exactly this, however often it is pressed. */
   const pendingRef = useRef<{
-    batchId: string;
-    rows: Record<string, unknown>[];
+    reference: string;
+    file: File;
     fiscalYear: string;
     targetTable: TargetTable;
-    importMode: 'merge' | 'sync';
   } | null>(null);
 
   // Issue #139: Import Undo has its own scope, with no default table or year (consistent with #136).
@@ -371,9 +301,10 @@ export function useUploadManager() {
       setErrorMsg('');
 
       try {
+        // Only to show the file and its mistakes at once: the Worker reads and checks it itself
         const { rows: cleaned, columns } = await parseHdcFile(
           selected,
-          getAgeFromTable(targetTable) as EpiAge,
+          getAgeFromTable(targetTable),
         );
         setSourceColumns(columns);
         setTotalRows(cleaned.length);
@@ -389,7 +320,7 @@ export function useUploadManager() {
     [targetTable, isUploading],
   );
 
-  /** Phase 1 (Issue #111): read-only server preflight. Nothing is written until confirmUpload(). */
+  /** Phase 1 (Issue #111): the Worker examines the file. Nothing is written until confirmUpload(). */
   const handleUpload = useCallback(async () => {
     if (!file || !fiscalYear || isUploading || status === 'parsing' || status === 'confirming')
       return;
@@ -398,34 +329,24 @@ export function useUploadManager() {
     setErrorMsg('');
 
     try {
-      const { rows } = await parseHdcFile(file, getAgeFromTable(targetTable) as EpiAge);
-      const batchId = uuidv4();
-      const keyChunks = [];
-      for (let i = 0; i < rows.length; i += CHUNK_SIZE)
-        keyChunks.push(rows.slice(i, i + CHUNK_SIZE).map(recordIdentityOf));
-      const res = await fetchApi('preflightEpiImport', {
-        keyChunks,
-        batchId,
-        fiscalYear,
-        targetTable,
-        mode: importMode,
-      });
-      const payload = res.data;
-      if (!payload || payload.error || payload.success === false)
-        throw new Error(
-          importRefusalText(payload, targetTable, fiscalYear, 'ตรวจสอบไฟล์ก่อนนำเข้าไม่สำเร็จ'),
-        );
-      pendingRef.current = { batchId, rows, fiscalYear, targetTable, importMode };
-      setPreflight(payload as ImportPreflight);
+      // A copy: the file on the disk may be changed or moved before it is sent again
+      const copy = new File([await file.arrayBuffer()], file.name, { type: file.type });
+      const ageGroup = getAgeGroupFromTable(targetTable);
+      setPreflight(await preflightImport(Number(fiscalYear), ageGroup, copy));
+      pendingRef.current = { reference: uuidv4(), file: copy, fiscalYear, targetTable };
       setStatus('confirming');
     } catch (err) {
       console.error(err);
       setStatus('error');
-      setErrorMsg(errorMessage(err, 'ตรวจสอบไฟล์ก่อนนำเข้าไม่สำเร็จ'));
+      setErrorMsg(
+        err instanceof ServerAnswerError
+          ? importRefusalText(err)
+          : 'ตรวจสอบไฟล์ไม่สำเร็จ ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ ยังไม่ได้นำเข้าข้อมูล โปรดลองใหม่อีกครั้ง',
+      );
     } finally {
       setIsUploading(false);
     }
-  }, [file, fiscalYear, targetTable, importMode, isUploading, status]);
+  }, [file, fiscalYear, targetTable, isUploading, status]);
 
   const cancelPreflight = useCallback(() => {
     pendingRef.current = null;
@@ -434,126 +355,75 @@ export function useUploadManager() {
     setStatus('idle');
   }, []);
 
-  /** Phase 2: typed confirmation (server-checked, one number per fired condition) when required, then the import itself. */
+  /** Phase 2: imports the examined file in one request, with one typed number per risk that was found. */
   const confirmUpload = useCallback(
-    async (typedNumbers?: TypedConfirmations) => {
+    async (typed: TypedConfirmations = {}) => {
       const pending = pendingRef.current;
       if (!pending || !preflight || isUploading) return;
+      const { reference, file, fiscalYear, targetTable } = pending;
       setIsUploading(true);
+      setStatus('importing');
       setErrorMsg('');
-      if (preflight.requiredConfirmations != null) {
-        try {
-          const res = await fetchApi('confirmEpiImport', {
-            batchId: pending.batchId,
-            typedNumbers,
-          });
-          if (res.data?.error || res.data?.success === false)
-            throw new Error(res.data?.error || 'ยืนยันไม่สำเร็จ');
-        } catch (err) {
-          console.error(err);
-          setErrorMsg(
-            errorMessage(err, '') === 'Typed number does not match.'
-              ? 'ตัวเลขยืนยันไม่ตรงกับจำนวนที่ระบบคำนวณ กรุณาตรวจสอบแล้วพิมพ์ใหม่'
-              : `ยืนยันไม่สำเร็จ: ${errorMessage(err, 'เกิดข้อผิดพลาด')}`,
-          );
-          setIsUploading(false);
-          return;
-        }
-      }
-      setStatus('uploading');
-      setProgress(0);
-      setResults({ inserted: 0, updated: 0, deactivated: 0 });
-      setSummarySkipped(false);
-      setCountsNotReceived(false);
-      setSummaryFailed(false);
-      const { batchId, rows: allRows, fiscalYear, targetTable, importMode } = pending;
 
       try {
-        let inserted = 0;
-        let updated = 0;
-        let finalized = false;
-        let deactivated = 0;
-        let lostResponse = false;
-
-        // Chunking
-        for (let i = 0; i < allRows.length; i += CHUNK_SIZE) {
-          const chunk = allRows.slice(i, i + CHUNK_SIZE);
-
-          let res;
-          try {
-            res = await fetchApi('upsertEpiData', {
-              chunk,
-              batchId,
-              fiscalYear,
-              targetTable,
-              options: {
-                mode: importMode,
-                chunkIndex: i / CHUNK_SIZE,
-                totalChunks: Math.ceil(allRows.length / CHUNK_SIZE),
-              },
-            });
-          } catch (err) {
-            // A refusal is an answer: the Import failed with the server's text.
-            if (err instanceof ServerAnswerError) throw err;
-            // Issue #156, #217: no answer arrived, so the chunk may be written. Stop sending chunks and check this
-            // Batch instead; a chunk is never resent automatically.
-            finalized = await isBatchFinalized(batchId, targetTable, fiscalYear);
-            lostResponse = true;
-            break;
-          }
-          const payload = res.data;
-
-          if (payload.error)
-            throw new Error(importRefusalText(payload, targetTable, fiscalYear, payload.error));
-          inserted += payload.inserted || 0;
-          updated += payload.updated || 0;
-          finalized = payload.finalized === true;
-          deactivated = payload.deactivated || 0;
-          setResults({ inserted, updated, deactivated: 0 });
-
-          const currentProgress = Math.floor(((i + chunk.length) / allRows.length) * 80); // 80% for upload phase
-          setProgress(currentProgress);
-        }
-
-        // Issue #144 (ADR-0011): the server finalizes the batch with its last chunk; there is no separate cleanup request.
-        if (!finalized) throw new Error('ระบบยังไม่ปิดการนำเข้าชุดนี้ กรุณานำเข้าไฟล์ใหม่อีกครั้ง');
-
-        // Generate and Save Dashboard Summary
-        setStatus('generating_summary');
-        setProgress(90);
-        // Issue #134: a Full-File Sync that deactivated every record leaves no Active Records, so no summary.
-        // Issue #217: the Batch is final, so a failure from here on is a failed summary step, never a failed Import.
-        try {
-          const evaluationDay = thaiCalendarDay(new Date());
-          setSummarySkipped(!(await writeTableSummaries(targetTable, fiscalYear, evaluationDay)));
-        } catch (err) {
-          console.error(err);
-          setSummaryFailed(true);
-        }
-
-        setProgress(100);
+        const confirm = () =>
+          confirmImport(Number(fiscalYear), getAgeGroupFromTable(targetTable), reference, {
+            file,
+            fingerprint: preflight.fingerprint,
+            typed,
+          });
+        // After a Lost Response the same reference answers with the original outcome (CONTEXT.md §50)
+        const { inserted, updated, deactivated } = await confirm().catch((err: unknown) => {
+          if (err instanceof LostResponseError) return confirm();
+          throw err;
+        });
         setResults({ inserted, updated, deactivated });
-        setCountsNotReceived(lostResponse);
-        setStatus('success');
-
-        // Invalidate relevant queries to force dashboard and rules refresh
-        queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
-        // Issue #22: Comparison reads must refresh too (separate query family), plus
-        // the summary-derived usable comparison years.
-        queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
-        queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
-        queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
-        queryClient.invalidateQueries({ queryKey: ['epiData'] });
       } catch (err) {
         console.error(err);
-        setStatus('error');
-        setErrorMsg(errorMessage(err, 'เกิดข้อผิดพลาดระหว่างการนำเข้าข้อมูล'));
-      } finally {
-        queryClient.invalidateQueries({ queryKey: ['epiData'] });
-        pendingRef.current = null;
-        setPreflight(null);
+        const refused = err instanceof ServerAnswerError;
+        setErrorMsg(
+          refused
+            ? importRefusalText(err)
+            : 'ไม่ได้รับคำตอบจากเซิร์ฟเวอร์ ข้อมูลอาจนำเข้าแล้ว กด "ยืนยันนำเข้า" อีกครั้งเพื่อดูผล ระบบจะไม่นำเข้าซ้ำ',
+        );
+        // The same confirmation may be sent again, unless its answer is known and final
+        if (refused && err.code !== 'TOO_MANY_IMPORT_REQUESTS') {
+          pendingRef.current = null;
+          setPreflight(null);
+          setStatus('error');
+        } else {
+          setStatus('confirming');
+        }
         setIsUploading(false);
+        return;
       }
+
+      setStatus('generating_summary');
+      setSummarySkipped(false);
+      setSummaryFailed(false);
+      // Issue #217: the Batch is written, so a failure from here on is a failed summary step, never a failed Import.
+      try {
+        const evaluationDay = thaiCalendarDay(new Date());
+        // Issue #134: without Active Records there is no summary.
+        setSummarySkipped(!(await writeTableSummaries(targetTable, fiscalYear, evaluationDay)));
+      } catch (err) {
+        console.error(err);
+        setSummaryFailed(true);
+      }
+      pendingRef.current = null;
+      setPreflight(null);
+      setStatus('success');
+      setIsUploading(false);
+
+      queryClient.invalidateQueries({ queryKey: ['epiData'] });
+      // A Fiscal Year appears with its first records
+      queryClient.invalidateQueries({ queryKey: ['availableYears'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
+      // Issue #22: Comparison reads must refresh too (separate query family), plus
+      // the summary-derived usable comparison years.
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummariesMultiYear'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaryYears'] });
+      queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
     },
     [preflight, queryClient, isUploading],
   );
@@ -566,10 +436,8 @@ export function useUploadManager() {
     setSourceColumns([]);
     setTotalRows(0);
     setStatus('idle');
-    setProgress(0);
     setErrorMsg('');
     setSummarySkipped(false);
-    setCountsNotReceived(false);
     setSummaryFailed(false);
   }, []);
 
@@ -722,8 +590,6 @@ export function useUploadManager() {
   }, [undoPreview, isUndoing, loadUndoPreview, queryClient]);
 
   return {
-    importMode,
-    setImportMode,
     sourceColumns,
     file,
     previewData,
@@ -733,12 +599,10 @@ export function useUploadManager() {
     targetTable,
     setTargetTable,
     isUploading,
-    progress,
     status,
     errorMsg,
     results,
     summarySkipped,
-    countsNotReceived,
     summaryFailed,
     isSyncing,
     handleDrop,

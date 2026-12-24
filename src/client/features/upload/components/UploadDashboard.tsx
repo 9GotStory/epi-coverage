@@ -8,7 +8,6 @@ import {
   Undo2,
 } from 'lucide-react';
 import { Button } from '../../../shared/components/ui/button';
-import { Progress } from '../../../shared/components/ui/progress';
 import { Alert, AlertDescription, AlertTitle } from '../../../shared/components/ui/alert';
 import { SubNav } from '../../../widgets/layout/SubNav';
 import { ConfirmModal } from '../../../shared/components/ui/confirm-modal';
@@ -28,8 +27,6 @@ const selectableFiscalYears = () =>
 
 export function UploadDashboard() {
   const {
-    importMode,
-    setImportMode,
     sourceColumns,
     file,
     previewData,
@@ -39,12 +36,10 @@ export function UploadDashboard() {
     targetTable,
     setTargetTable,
     isUploading,
-    progress,
     status,
     errorMsg,
     results,
     summarySkipped,
-    countsNotReceived,
     summaryFailed,
     isSyncing,
     handleDrop,
@@ -186,18 +181,19 @@ export function UploadDashboard() {
           </label>
           <select
             id="import-mode"
-            value={importMode}
+            defaultValue="merge"
             disabled={isUploading || status === 'success' || status === 'confirming'}
-            onChange={(event) => setImportMode(event.target.value as 'merge' | 'sync')}
             className="block w-full border rounded-md p-3"
           >
             <option value="merge">เติม / อัปเดตข้อมูล — คงรายชื่อที่ไม่ได้ส่งมา</option>
-            <option value="sync">ซิงค์ไฟล์เต็ม — ปิดสถานะรายชื่อที่หายจากไฟล์ในหน่วยบริการและปีนี้</option>
+            {/* Full-File Sync comes to the Worker with Issue #248 */}
+            <option value="sync" disabled>
+              ซิงค์ไฟล์เต็ม — ยังใช้ไม่ได้ชั่วคราว
+            </option>
           </select>
           <p className="text-sm text-muted-foreground">
             คอลัมน์ที่ไฟล์ไม่มีจะคงค่าเดิม ส่วนเซลล์ว่างในคอลัมน์ที่ส่งมาจะล้างค่านั้น
           </p>
-          {importMode === 'sync' && <p role="status">ใช้ไฟล์รายชื่อครบทุกคนของหน่วยบริการที่อยู่ในไฟล์เท่านั้น</p>}
           {sourceColumns.length > 0 && (
             <details className="text-sm">
               <summary>ตรวจคอลัมน์ก่อนนำเข้า</summary>
@@ -237,60 +233,49 @@ export function UploadDashboard() {
               นำเข้าข้อมูลสำเร็จ
             </AlertTitle>
             <AlertDescription className="text-[#7a7a7a] text-[14px] mt-2">
-              {/* Issue #156: after a Lost Response the server's counts never arrived, so none are shown. */}
-              {countsNotReceived ? (
-                <p role="status" className="text-[#1d1d1f]">
-                  นำเข้าและปิดการนำเข้าเรียบร้อยแล้ว — ไม่ได้รับจำนวนรายการจากเซิร์ฟเวอร์
-                </p>
-              ) : (
-                <>
-                  ประมวลผลข้อมูลสำเร็จจำนวน{' '}
-                  <strong className="text-[#1d1d1f] font-semibold">
-                    {results.inserted + results.updated}
-                  </strong>{' '}
-                  รายการ
-                </>
-              )}
+              ประมวลผลข้อมูลสำเร็จจำนวน{' '}
+              <strong className="text-[#1d1d1f] font-semibold">
+                {results.inserted + results.updated}
+              </strong>{' '}
+              รายการ
               {summarySkipped && (
                 <p role="status" className="mt-2 text-[#1d1d1f]">
                   ไม่ได้สร้างสรุปเพราะไม่มีรายการที่เปิดใช้งาน
                 </p>
               )}
-              {/* Issue #217: the Batch is final; only the summary step failed, and Summary Regeneration retries it. */}
+              {/* Issue #217: the Batch is written; only the summary step failed, and Summary Regeneration retries it. */}
               {summaryFailed && (
                 <p role="status" className="mt-2 text-[#ff3b30]">
                   นำเข้าข้อมูลแล้ว แต่สร้างสรุป Dashboard ไม่สำเร็จ Dashboard จึงยังไม่อัปเดต โปรดกด "ประมวลผล
                   Dashboard ใหม่" ด้านล่าง ไม่ต้องนำเข้าไฟล์ซ้ำ
                 </p>
               )}
-              {!countsNotReceived && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
-                  <div className="bg-white p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
-                    <span className="text-[12px] text-[#7a7a7a] font-medium uppercase tracking-[0.231px]">
-                      เพิ่มข้อมูลใหม่
-                    </span>
-                    <span className="text-[28px] font-semibold text-[#1d1d1f] mt-1">
-                      {results.inserted.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="bg-white p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
-                    <span className="text-[12px] text-[#7a7a7a] font-medium uppercase tracking-[0.231px]">
-                      อัปเดตข้อมูลเดิม
-                    </span>
-                    <span className="text-[28px] font-semibold text-[#1d1d1f] mt-1">
-                      {results.updated.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="bg-white p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
-                    <span className="text-[12px] text-[#7a7a7a] font-medium uppercase tracking-[0.231px]">
-                      ปิดสถานะจากการซิงค์
-                    </span>
-                    <span className="text-[28px] font-semibold text-[#1d1d1f] mt-1">
-                      {results.deactivated.toLocaleString()}
-                    </span>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+                <div className="bg-white p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
+                  <span className="text-[12px] text-[#7a7a7a] font-medium uppercase tracking-[0.231px]">
+                    เพิ่มข้อมูลใหม่
+                  </span>
+                  <span className="text-[28px] font-semibold text-[#1d1d1f] mt-1">
+                    {results.inserted.toLocaleString()}
+                  </span>
                 </div>
-              )}
+                <div className="bg-white p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
+                  <span className="text-[12px] text-[#7a7a7a] font-medium uppercase tracking-[0.231px]">
+                    อัปเดตข้อมูลเดิม
+                  </span>
+                  <span className="text-[28px] font-semibold text-[#1d1d1f] mt-1">
+                    {results.updated.toLocaleString()}
+                  </span>
+                </div>
+                <div className="bg-white p-4 rounded-[16px] border border-[#e0e0e0] flex flex-col">
+                  <span className="text-[12px] text-[#7a7a7a] font-medium uppercase tracking-[0.231px]">
+                    ปิดสถานะจากการซิงค์
+                  </span>
+                  <span className="text-[28px] font-semibold text-[#1d1d1f] mt-1">
+                    {results.deactivated.toLocaleString()}
+                  </span>
+                </div>
+              </div>
             </AlertDescription>
           </Alert>
         )}
@@ -372,22 +357,20 @@ export function UploadDashboard() {
                   onCancel={cancelPreflight}
                 />
               ) : isUploading ? (
-                <div className="space-y-4 max-w-3xl mx-auto">
-                  <div className="flex justify-between text-[14px] font-medium tracking-[-0.224px]">
-                    <span className="text-[#7a7a7a]">
-                      {status === 'preflighting'
-                        ? 'กำลังตรวจสอบไฟล์กับข้อมูลเดิม...'
-                        : status === 'generating_summary'
-                          ? 'กำลังประมวลผลข้อมูลภาพรวม Dashboard...'
-                          : 'กำลังนำเข้าข้อมูล...'}
-                    </span>
-                    <span className="text-[#0066cc] font-semibold">{progress}%</span>
-                  </div>
-                  <Progress
-                    value={progress}
-                    className="h-3 bg-[#f5f5f7] transition-all duration-300"
+                <p
+                  role="status"
+                  className="flex items-center justify-center gap-3 text-[14px] font-medium tracking-[-0.224px] text-[#7a7a7a]"
+                >
+                  <RefreshCw
+                    aria-hidden
+                    className="h-5 w-5 text-[#0066cc] animate-spin motion-reduce:animate-none"
                   />
-                </div>
+                  {status === 'preflighting'
+                    ? 'กำลังตรวจสอบไฟล์กับข้อมูลเดิม...'
+                    : status === 'generating_summary'
+                      ? 'กำลังประมวลผลข้อมูลภาพรวม Dashboard...'
+                      : 'กำลังนำเข้าข้อมูล...'}
+                </p>
               ) : (
                 <div className="animate-in fade-in duration-500">
                   <h4 className="text-[17px] font-semibold text-[#1d1d1f] mb-4 flex items-center gap-3 tracking-[-0.374px]">
