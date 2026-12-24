@@ -1,21 +1,19 @@
 import { useState, useEffect } from 'react';
-import { fetchApi } from '../../../shared/lib/api';
+import type { AuditEvent } from '@shared/auditLog';
+import { fetchAuditLog } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
 import { DataTable } from './data-table';
 import { auditColumns } from './columns-audit';
 import { ScrollText } from 'lucide-react';
-import type { AuditLog } from '../../../shared/types';
 
 export function AuditLogsTab() {
-  const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [logs, setLogs] = useState<AuditEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchApi('getAuditLogs', {})
-      .then((res) => {
-        if (res.data) setLogs(res.data);
-      })
+    fetchAuditLog()
+      .then(setLogs)
       .catch((err) => setError(errorMessage(err, 'Failed to load audit logs')))
       .finally(() => setIsLoading(false));
   }, []);

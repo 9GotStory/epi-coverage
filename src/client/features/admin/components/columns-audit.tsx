@@ -1,8 +1,8 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Badge } from '../../../shared/components/ui/badge';
-import type { AuditLog } from '../../../shared/types';
+import type { AuditEvent } from '@shared/auditLog';
 
-export const auditColumns: ColumnDef<AuditLog>[] = [
+export const auditColumns: ColumnDef<AuditEvent>[] = [
   {
     accessorKey: 'timestamp',
     header: 'วัน-เวลา',

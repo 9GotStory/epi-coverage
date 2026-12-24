@@ -14,7 +14,7 @@ import {
   userWithStoredStatus,
 } from './AdminDashboard.rolesHarness';
 
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: vi.fn() }));
+vi.mock('../../../shared/lib/api');
 
 afterEach(() => {
   cleanup();

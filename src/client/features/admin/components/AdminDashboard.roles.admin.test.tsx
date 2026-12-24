@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, within } from '@testing-library/react';
 import { isMenuDisabled, openMenuOf, renderAdminDashboardAs } from './AdminDashboard.rolesHarness';
 
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: vi.fn() }));
+vi.mock('../../../shared/lib/api');
 
 afterEach(() => {
   cleanup();

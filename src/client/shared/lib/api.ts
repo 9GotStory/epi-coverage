@@ -1,10 +1,14 @@
 import { apiErrorSchema } from '@shared/apiError';
+import { auditLogAnswerSchema, type AuditEvent } from '@shared/auditLog';
 import { sessionAnswerSchema, type SessionUser } from '@shared/auth';
+import { facilitiesAnswerSchema, type Facility } from '@shared/facilities';
 import {
   registrationAnswerSchema,
   type RegistrationAnswer,
   type RegistrationRequest,
 } from '@shared/registration';
+import { usersAnswerSchema, type UserAccount, type UserChange } from '@shared/users';
+import type { z } from 'zod';
 
 /** The only module that talks to a backend. */
 
@@ -44,7 +48,7 @@ async function sendRequest(url: string, init: RequestInit) {
 
 /** Sends one request to the Worker and returns its JSON body, or `undefined` for a 204. */
 async function callWorker(
-  method: 'GET' | 'POST' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   path: string,
   body?: object,
 ): Promise<unknown> {
@@ -70,11 +74,19 @@ async function callWorker(
   throw new ServerAnswerError(refusal.data.error.message);
 }
 
+/** Reads one resource. An answer of another shape is not the Worker's. */
+async function readWorker<Schema extends z.ZodType>(
+  path: string,
+  schema: Schema,
+): Promise<z.output<Schema>> {
+  const answer = schema.safeParse(await callWorker('GET', path));
+  if (!answer.success) throw new LostResponseError();
+  return answer.data;
+}
+
 /** The signed-in User, or `null` when this browser holds no Session. */
 export async function fetchSession(): Promise<SessionUser | null> {
-  const answer = sessionAnswerSchema.safeParse(await callWorker('GET', '/api/session'));
-  if (!answer.success) throw new LostResponseError();
-  return answer.data.user;
+  return (await readWorker('/api/session', sessionAnswerSchema)).user;
 }
 
 export async function signOut(): Promise<void> {
@@ -83,14 +95,31 @@ export async function signOut(): Promise<void> {
 
 /** What a new person can register into, or `null` when nobody has just signed in with Google. */
 export async function fetchRegistration(): Promise<RegistrationAnswer['registration']> {
-  const answer = registrationAnswerSchema.safeParse(await callWorker('GET', '/api/registration'));
-  if (!answer.success) throw new LostResponseError();
-  return answer.data.registration;
+  return (await readWorker('/api/registration', registrationAnswerSchema)).registration;
 }
 
 export async function register(hoscode: string): Promise<void> {
   const request: RegistrationRequest = { hoscode };
   await callWorker('POST', '/api/registration', request);
+}
+
+/** Every User, for administrators. */
+export async function fetchUsers(): Promise<UserAccount[]> {
+  return (await readWorker('/api/users', usersAnswerSchema)).users;
+}
+
+export async function changeUser(id: string, change: UserChange): Promise<void> {
+  await callWorker('PATCH', `/api/users/${encodeURIComponent(id)}`, change);
+}
+
+/** Newest first. */
+export async function fetchAuditLog(): Promise<AuditEvent[]> {
+  return (await readWorker('/api/audit-log', auditLogAnswerSchema)).events;
+}
+
+/** Every Facility, in use or not. */
+export async function fetchFacilities(): Promise<Facility[]> {
+  return (await readWorker('/api/facilities', facilitiesAnswerSchema)).facilities;
 }
 
 const GAS_URL = import.meta.env.VITE_GAS_API_URL;

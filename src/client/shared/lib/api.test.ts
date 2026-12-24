@@ -10,9 +10,13 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  changeUser,
   fetchApi,
+  fetchAuditLog,
+  fetchFacilities,
   fetchRegistration,
   fetchSession,
+  fetchUsers,
   LostResponseError,
   register,
   ServerAnswerError,
@@ -99,6 +103,49 @@ describe('Issue #239 — the Worker API', () => {
       headers: { 'Content-Type': 'application/json' },
       body: '{"hoscode":"06422"}',
     });
+  });
+
+  it('reads the Users, with stored values that are no Role or Approval Status', async () => {
+    const users = [
+      {
+        id: 'U-1',
+        email: 'staff@example.test',
+        name: 'Synthetic User',
+        hoscode: '06422',
+        role: 'Admin',
+        status: '',
+      },
+    ];
+    answerWith(Response.json({ users }));
+    await expect(fetchUsers()).resolves.toEqual(users);
+  });
+
+  it('changes a User, sending only what changes', async () => {
+    const fetchStub = answerWith(new Response(null, { status: 204 }));
+    await changeUser('U-1/2', { hoscode: '06422' });
+    expect(fetchStub).toHaveBeenCalledWith('/api/users/U-1%2F2', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{"hoscode":"06422"}',
+    });
+  });
+
+  it('reads the Facilities and the Audit Log', async () => {
+    const facilities = [{ hoscode: '06422', hosname: 'รพ.สต. จำลอง', is_active: false }];
+    answerWith(Response.json({ facilities }));
+    await expect(fetchFacilities()).resolves.toEqual(facilities);
+
+    const events = [
+      {
+        log_id: 'L-1',
+        email: 'admin@example.test',
+        action: 'synthetic_action',
+        details: 'Synthetic details',
+        timestamp: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    answerWith(Response.json({ events }));
+    await expect(fetchAuditLog()).resolves.toEqual(events);
   });
 
   it('a 401 is a Session End, and an answer from the server', async () => {

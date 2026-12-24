@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, vi } from 'vitest';
 import { app } from '../app';
+import { givenSession, givenUser, type SyntheticUser } from './accounts';
 
 /** A browser that signs in with Google, and the Google it signs in with. All data is synthetic. */
 
@@ -71,17 +72,31 @@ export function browser(ip = nextAddress(), bindings = env) {
     return response;
   }
 
+  /** A request from a page of the app, unless `origin` says otherwise. */
+  const sendBody =
+    (method: 'POST' | 'PATCH') =>
+    (url: string, body: unknown, origin = ORIGIN) =>
+      send(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', Origin: origin },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      });
+
   return {
     cookies,
     get: (url: string) => send(url),
-    /** A request from a page of the app, unless `origin` says otherwise. */
-    post: (url: string, body: unknown, origin = ORIGIN) =>
-      send(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: origin },
-        body: typeof body === 'string' ? body : JSON.stringify(body),
-      }),
+    post: sendBody('POST'),
+    patch: sendBody('PATCH'),
   };
+}
+
+/** A browser that already holds a Session of this User. */
+export async function signedInAs(user: Partial<SyntheticUser>, ip?: string) {
+  const { id } = await givenUser(user);
+  const tab = browser(ip);
+  const [name, value] = (await givenSession(id)).split('=') as [string, string];
+  tab.cookies.set(name, value);
+  return tab;
 }
 
 export const locationOf = (response: Response) =>

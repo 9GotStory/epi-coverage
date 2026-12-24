@@ -1,5 +1,7 @@
 import type { ColumnDef, TableMeta } from '@tanstack/react-table';
-import type { User, UserRole, UserStatus } from '../../../shared/types';
+import type { Facility } from '@shared/facilities';
+import type { UserAccount, UserChange } from '@shared/users';
+import type { UserRole } from '../../../shared/types';
 import { Badge } from '../../../shared/components/ui/badge';
 import { Button } from '../../../shared/components/ui/button';
 import {
@@ -38,12 +40,6 @@ import {
   SelectValue,
 } from '../../../shared/components/ui/select';
 
-// Issue #179: `getAllUsers` คืนค่าสถานะที่เก็บในชีตตรงตัว ซึ่งอาจไม่ใช่ Approval Status (CONTEXT.md §34) — ห้ามส่งค่านี้กลับเป็นสถานะ
-export type UserRow = Omit<User, 'status'> & { status: unknown };
-
-/** การเปลี่ยนแถวผู้ใช้หนึ่งครั้ง: สถานะหรือ Role อย่างใดอย่างหนึ่ง — ช่องที่ไม่ส่ง เซิร์ฟเวอร์คงค่าเดิม (Issue #162) */
-export type UserRowChange = { status: UserStatus } | { role: UserRole };
-
 // We extend the TableMeta interface in a global declaration to have strong typing for our custom meta
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- merging requires the library's own type parameter
@@ -51,14 +47,13 @@ declare module '@tanstack/react-table' {
     currentUserId?: string;
     currentUserRole?: UserRole;
     isUpdating?: string | null;
-    handleUpdateStatus?: (googleId: string, change: UserRowChange) => Promise<void>;
-    handleUpdateFacility?: (googleId: string, newHoscode: string) => Promise<void>;
-    facilities?: { hoscode: string; hosname: string; is_active: boolean }[];
+    handleChangeUser?: (id: string, change: UserChange) => Promise<void>;
+    facilities?: Facility[];
     handleToggleActive?: (hoscode: string, currentActive: boolean) => Promise<void>;
   }
 }
 
-export const columns: ColumnDef<UserRow>[] = [
+export const columns: ColumnDef<UserAccount>[] = [
   {
     accessorKey: 'name',
     header: 'ชื่อ-สกุล',
@@ -82,7 +77,7 @@ export const columns: ColumnDef<UserRow>[] = [
     accessorKey: 'role',
     header: 'สิทธิ์ (Role)',
     cell: ({ row }) => {
-      const role = row.getValue('role') as UserRole;
+      const role = row.getValue('role') as string;
       return (
         <Badge variant={role === 'admin' || role === 'superadmin' ? 'default' : 'secondary'}>
           {role}
@@ -94,8 +89,8 @@ export const columns: ColumnDef<UserRow>[] = [
     accessorKey: 'status',
     header: 'สถานะ',
     cell: ({ row }) => {
-      // Issue #174: ค่าที่เก็บในชีตอาจไม่ใช่ Approval Status (CONTEXT.md §34) — ตรงตัวเท่านั้น ไม่ normalize (กติกาเดียวกับการเข้าสู่ระบบ, Issue #175)
-      const status: unknown = row.getValue('status');
+      // Issue #174: ค่าที่เก็บไว้อาจไม่ใช่ Approval Status (CONTEXT.md §34) — ตรงตัวเท่านั้น ไม่ normalize (กติกาเดียวกับการเข้าสู่ระบบ, Issue #175)
+      const status = row.getValue('status');
       if (status === 'approved')
         return (
           <Badge className="bg-emerald-50 text-emerald-600 hover:bg-emerald-100 border-0">
@@ -125,7 +120,7 @@ export const columns: ColumnDef<UserRow>[] = [
       // Issue #166 (ADR-0013): admin จัดการได้เฉพาะแถวที่ Role เป็น `user` — Role อื่นใดของผู้ใช้งานเท่ากับ admin (fail closed)
       const isSuperadmin = meta?.currentUserRole === 'superadmin';
       const disabled =
-        meta?.isUpdating === user.google_id || isSelf || (!isSuperadmin && user.role !== 'user');
+        meta?.isUpdating === user.id || isSelf || (!isSuperadmin && user.role !== 'user');
 
       return (
         <UserCellActions user={user} meta={meta} disabled={disabled} canChangeRole={isSuperadmin} />
@@ -140,8 +135,8 @@ const UserCellActions = ({
   disabled,
   canChangeRole,
 }: {
-  user: UserRow;
-  meta: TableMeta<UserRow> | undefined;
+  user: UserAccount;
+  meta: TableMeta<UserAccount> | undefined;
   disabled: boolean;
   canChangeRole: boolean;
 }) => {
@@ -152,16 +147,16 @@ const UserCellActions = ({
   const [selectedHoscode, setSelectedHoscode] = useState<string>(user.hoscode || '');
 
   const handleConfirm = () => {
-    if (alertType === 'approve') meta?.handleUpdateStatus?.(user.google_id, { status: 'approved' });
-    if (alertType === 'reject') meta?.handleUpdateStatus?.(user.google_id, { status: 'rejected' });
+    if (alertType === 'approve') meta?.handleChangeUser?.(user.id, { status: 'approved' });
+    if (alertType === 'reject') meta?.handleChangeUser?.(user.id, { status: 'rejected' });
     // Issue #179: ตั้งเป็น Admin เปลี่ยนเฉพาะ Role
-    if (alertType === 'promote') meta?.handleUpdateStatus?.(user.google_id, { role: 'admin' });
+    if (alertType === 'promote') meta?.handleChangeUser?.(user.id, { role: 'admin' });
     setIsAlertOpen(false);
   };
 
   const handleUpdateFacility = () => {
     if (selectedHoscode && selectedHoscode !== user.hoscode) {
-      meta?.handleUpdateFacility?.(user.google_id, selectedHoscode);
+      meta?.handleChangeUser?.(user.id, { hoscode: selectedHoscode });
     }
     setIsFacilityDialogOpen(false);
   };
@@ -200,7 +195,7 @@ const UserCellActions = ({
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="h-8 w-8 p-0" disabled={disabled}>
             <span className="sr-only">Open menu</span>
-            {meta?.isUpdating === user.google_id ? (
+            {meta?.isUpdating === user.id ? (
               <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
             ) : (
               <MoreHorizontal className="h-4 w-4" />
