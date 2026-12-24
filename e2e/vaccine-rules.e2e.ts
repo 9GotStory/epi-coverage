@@ -51,7 +51,9 @@ test('admin สร้างเกณฑ์เริ่มต้นของป�
   await page.getByPlaceholder('ค้นหาประวัติจากอีเมล...').fill(admin.email);
   await expect(page.getByText('Seeded 117 vaccine rules for fiscal_year=2561')).toBeVisible();
   await expect(page.getByText('Cloned 117 rules from year 2561 to 2562')).toBeVisible();
-  await expect(
-    page.getByText(/Batch saved \d+ rules for fiscal_year=2562, age_group=1yr/),
-  ).toBeVisible();
+  const saved = page.getByText(/Batch saved \d+ rules for fiscal_year=2562, age_group=1yr/);
+  // Issue #277: the event says what was edited, and is readable without scrolling sideways
+  await expect(saved).toContainText('"changes":{"display_name":["MMR เข็ม 1","MMR เข็มแรก"]}');
+  const { x, width } = (await saved.boundingBox())!;
+  expect(x + width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
