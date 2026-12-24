@@ -75,13 +75,13 @@ describe('PUT /api/vaccine-rules/:fiscalYear/:ageGroup', () => {
 
     const response = await save(
       tab,
-      [{ ...rota, note: 'แก้หมายเหตุ', hdc_code: '010' }, bcg, newRule()],
+      [{ ...rota, note: 'แก้หมายเหตุ', hdc_code: '073' }, bcg, newRule()],
       ['old-opv'],
     );
 
     expect(response.status).toBe(204);
     expect(await rulesOf(2569, '1yr')).toEqual([
-      { ...rota, note: 'แก้หมายเหตุ', hdc_code: '010' },
+      { ...rota, note: 'แก้หมายเหตุ', hdc_code: '073' },
       bcg,
       // A new rule starts a metric of its own (Decision E)
       { ...newRule(), fiscal_year: 2569, age_group: '1yr', metric_key: newRule().rule_id },
@@ -94,6 +94,8 @@ describe('PUT /api/vaccine-rules/:fiscalYear/:ageGroup', () => {
         details:
           'Batch saved 3 rules for fiscal_year=2569, age_group=1yr; ' +
           `added=[{"rule_id":"${newRule().rule_id}","display_name":"MMR เข็ม 1"}]; ` +
+          'edited=[{"rule_id":"rota","display_name":"Rota เข็ม 1","changes":' +
+          '{"hdc_code":["010","073"],"note":["หมายเหตุจำลอง","แก้หมายเหตุ"]}}]; ' +
           'deleted=[{"rule_id":"old-opv","display_name":"OPV เข็ม 1 (สูตรเดิม)"}]',
       },
     ]);
@@ -413,6 +415,83 @@ describe('the Vaccine Date Checks of a saved rule', () => {
     const tab = await admin();
     await save(tab, [...(await rulesOf(2569, '1yr')), newRule({ date_checks: undefined })]);
     expect((await rulesOf(2569, '1yr')).at(-1)).not.toHaveProperty('date_checks');
+  });
+});
+
+describe('what the Audit Log says about edited rules (Issue #277)', () => {
+  /** What the event of the only save lists as edited. */
+  const editedIn = async (tab: Browser) => {
+    const [event, ...others] = await eventsSeenBy(tab);
+    expect(others).toEqual([]);
+    const [, edited] = /; added=\[\]; edited=(.*); deleted=\[\]$/.exec(event!.details)!;
+    return JSON.parse(edited!);
+  };
+
+  const checks = {
+    before_birth: true,
+    allow_on_birth: false,
+    same_day_pairs: [],
+    ordered_pairs: [],
+  };
+  const paired = {
+    ...checks,
+    ordered_pairs: [{ field: 'rv21_date', other_field: 'rv22_date' }],
+  };
+
+  it.each([
+    ['view_type', 1, 2],
+    ['vaccine_group', 'Rota', 'RV'],
+    ['display_name', 'Rota เข็ม 1', 'Rota 1'],
+    ['hdc_code', '010', '073'],
+    ['required_fields', ['rv21_date'], ['rv21_date', 'rv22_date']],
+    ['logic_type', 'BRANCH', 'ALL'],
+    ['branch_alt_fields', ['rv31_date'], ['rv31_date', 'rv32_date']],
+    ['is_required_for_v2', true, false],
+    ['is_active', true, false],
+    ['target_age_months', 2, 0],
+    ['target_age_months', 2, null],
+    ['note', 'หมายเหตุจำลอง', ''],
+    ['date_checks', checks, paired],
+    ['born_on_or_after', '2023-05-01', ''],
+    ['born_before', '', '2024-05-01'],
+  ])('names the rule with the old and the new %s: %j, %j', async (field, before, after) => {
+    const [rota, ...rest] = await rulesOf(2569, '1yr');
+    const tab = await admin();
+    expect((await save(tab, [{ ...rota, [field]: after }, ...rest])).status).toBe(204);
+    expect(await editedIn(tab)).toEqual([
+      { rule_id: 'rota', display_name: 'Rota เข็ม 1', changes: { [field]: [before, after] } },
+    ]);
+  });
+
+  it('shows null for what the rule did not have', async () => {
+    await env.DB.prepare(
+      `UPDATE vaccine_rules SET target_age_months = NULL, date_checks = NULL WHERE rule_id = 'rota'`,
+    ).run();
+    const [rota, ...rest] = await rulesOf(2569, '1yr');
+    const tab = await admin();
+    await save(tab, [{ ...rota, target_age_months: 4, date_checks: checks }, ...rest]);
+    expect(await editedIn(tab)).toEqual([
+      {
+        rule_id: 'rota',
+        display_name: 'Rota เข็ม 1',
+        changes: { target_age_months: [null, 4], date_checks: [null, checks] },
+      },
+    ]);
+  });
+
+  it('lists nothing when nothing changed, whatever the stored rules lack or how they are written', async () => {
+    await env.DB.prepare(
+      `UPDATE vaccine_rules SET target_age_months = NULL, date_checks = NULL WHERE rule_id = 'bcg'`,
+    ).run();
+    await env.DB.prepare(`UPDATE vaccine_rules SET date_checks = ? WHERE rule_id = 'rota'`)
+      .bind(
+        '{"ordered_pairs":[{"other_field":"rv22_date","field":"rv21_date"}],' +
+          '"same_day_pairs":[],"allow_on_birth":false,"before_birth":true}',
+      )
+      .run();
+    const tab = await admin();
+    expect((await save(tab, await rulesOf(2569, '1yr'))).status).toBe(204);
+    expect(await editedIn(tab)).toEqual([]);
   });
 });
 

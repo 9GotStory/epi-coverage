@@ -1,5 +1,6 @@
 import { isIsoCalendarDate } from '@shared/vaccine/birthWindow';
 import { type SaveRules, saveRulesSchema, type StoredVaccineRule } from '@shared/vaccineRules';
+import { isDeepStrictEqual } from 'node:util';
 import { TARGET_AGE_OF_FIELD } from './defaultVaccineRules';
 
 /**
@@ -8,8 +9,20 @@ import { TARGET_AGE_OF_FIELD } from './defaultVaccineRules';
  * stored rules when it writes.
  */
 export type SaveDecision =
-  | { rules: StoredVaccineRule[]; added: StoredVaccineRule[]; deleted: StoredVaccineRule[] }
+  | {
+      rules: StoredVaccineRule[];
+      added: StoredVaccineRule[];
+      edited: RuleEdit[];
+      deleted: StoredVaccineRule[];
+    }
   | Refused;
+
+/** A stored rule that the save changes. */
+type RuleEdit = {
+  before: StoredVaccineRule;
+  /** The old and the new value of every field that differs, `null` where the rule has none. */
+  changes: Record<string, [old: unknown, new: unknown]>;
+};
 
 export type SaveRefusal = { status: 400 | 409; code: string; message: string };
 type Refused = { refusal: SaveRefusal };
@@ -82,6 +95,17 @@ function mergeRules(
       born_before: windowSide('born_before'),
     };
   });
+}
+
+/** Compares every field a rule has, so that a new setting cannot be forgotten here. */
+function changesOf(before: StoredVaccineRule, after: StoredVaccineRule): RuleEdit['changes'] {
+  const fields = Object.keys({ ...before, ...after }) as (keyof StoredVaccineRule)[];
+  return Object.fromEntries(
+    fields
+      // Not as JSON text: a migrated rule may have the keys of its date_checks in another order
+      .filter((field) => !isDeepStrictEqual(before[field], after[field]))
+      .map((field) => [field, [before[field] ?? null, after[field] ?? null]]),
+  );
 }
 
 const columnsOf = (rule: StoredVaccineRule) => [...rule.required_fields, ...rule.branch_alt_fields];
@@ -183,6 +207,12 @@ export function decideSave(
   return {
     rules,
     added: rules.filter((rule) => !storedById.has(rule.rule_id)),
+    edited: rules.flatMap((rule) => {
+      const before = storedById.get(rule.rule_id);
+      if (!before) return [];
+      const changes = changesOf(before, rule);
+      return Object.keys(changes).length > 0 ? [{ before, changes }] : [];
+    }),
     deleted: stored.filter((rule) => deletedIds.includes(rule.rule_id)),
   };
 }

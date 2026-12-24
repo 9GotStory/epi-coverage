@@ -200,7 +200,7 @@ vaccineRules.put('/:fiscalYear/:ageGroup', requireUser, requireAdmin, async (c) 
   const refuse = ({ status, code, message }: SaveRefusal) =>
     c.json({ error: { code, message } }, status);
   if ('refusal' in decision) return refuse(decision.refusal);
-  const { rules, added, deleted } = decision;
+  const { rules, added, edited, deleted } = decision;
 
   const elsewhere = await c.env.DB.prepare(
     `SELECT rule_id FROM vaccine_rules
@@ -215,8 +215,9 @@ vaccineRules.put('/:fiscalYear/:ageGroup', requireUser, requireAdmin, async (c) 
     );
   }
 
-  const named = (list: StoredVaccineRule[]) =>
-    JSON.stringify(list.map(({ rule_id, display_name }) => ({ rule_id, display_name })));
+  const nameOf = ({ rule_id, display_name }: StoredVaccineRule) => ({ rule_id, display_name });
+  // An edited rule goes by the name it had, which staff know it by
+  const edits = edited.map(({ before, changes }) => ({ ...nameOf(before), changes }));
   const written = await writeRules(
     c,
     scope,
@@ -225,7 +226,8 @@ vaccineRules.put('/:fiscalYear/:ageGroup', requireUser, requireAdmin, async (c) 
       action: 'batch_save_rules',
       details:
         `Batch saved ${rules.length} rules for fiscal_year=${address.fiscal_year}, age_group=${address.age_group}; ` +
-        `added=${named(added)}; deleted=${named(deleted)}`,
+        `added=${JSON.stringify(added.map(nameOf))}; edited=${JSON.stringify(edits)}; ` +
+        `deleted=${JSON.stringify(deleted.map(nameOf))}`,
     },
     // The decision holds only for the rules it was made about
     {

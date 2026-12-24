@@ -95,7 +95,7 @@ _ใน D1 คือตาราง `facilities` (`migrations/0001_create_facili
 
 ## 6. `audit_logs` (บันทึกการทำงาน)
 
-_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility` และ `update_facility` ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
+_ใน D1 มีตาราง `audit_logs` คอลัมน์เดียวกัน เพิ่ม `ip_address` และ `user_agent` (Text ว่างได้) ที่ Worker อ่านจากคำขอเอง `user_id` ไม่มี foreign key Worker เขียน `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`, `add_facility`, `update_facility`, `seed_vaccine_rules`, `clone_vaccine_rules` และ `batch_save_rules` (§9) ลงตารางนี้ และหน้า Audit Log อ่านจากตารางนี้ เหตุการณ์อื่นยังอยู่ในชีต_
 
 | Column      | Type     | Description                                                                                                                                      |
 | :---------- | :------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -194,7 +194,12 @@ _ใน D1 มีตาราง `audit_logs` คอลัมน์เดีย�
 
 ทุกเส้นทางบันทึกตรวจโครงสร้างของทุกกฎในคำขอก่อนเขียนแบบ fail closed ข้อความ error ระบุ `rule_id` ของกฎที่ผิด: `display_name` และ `vaccine_group` ไม่ว่างหลัง trim; `view_type` เป็น 1 หรือ 2; `logic_type` เป็น `ALL`/`ANY`/`BRANCH`; `required_fields` มีอย่างน้อยหนึ่งรายการ ทุกรายการตรง `^[a-z][a-z0-9_]*_date$`; กฎ `BRANCH` มี `branch_alt_fields` อย่างน้อยหนึ่งรายการในรูปเดียวกัน; `target_age_months` ถ้ามีต้องเป็นจำนวนเต็มไม่ติดลบ (ค่าว่างได้ — server ไม่บังคับ) กฎในชีตที่ผิดโครงสร้างอยู่ก่อนจึงบล็อก Batch Save จนกว่าจะแก้หรือลบกฎนั้น
 
-บันทึก `batch_save_rules` ใน `audit_logs` มีจำนวนกฎ ปีงบประมาณ กลุ่มอายุ และ `added=`/`deleted=` เป็น JSON ของ `{rule_id, display_name}` ของกฎที่เพิ่มและลบ เป็นข้อมูลการตั้งค่าเท่านั้น ไม่มีข้อมูลรายบุคคล
+บันทึก `batch_save_rules` ใน `audit_logs` มีจำนวนกฎ ปีงบประมาณ กลุ่มอายุ และรายการเป็น JSON ต่อไปนี้ เป็นข้อมูลการตั้งค่าเท่านั้น ไม่มีข้อมูลรายบุคคล
+
+- `added=` และ `deleted=`: `{rule_id, display_name}` ของกฎที่เพิ่มและลบ
+- `edited=` (Worker เท่านั้น, Issue #277): `{rule_id, display_name, changes}` ของกฎเดิมที่ค่าเปลี่ยน `display_name` เป็นชื่อก่อนแก้ `changes` มีเฉพาะช่องที่เปลี่ยน ในรูป `{"ช่อง": [ค่าเดิม, ค่าใหม่]}` ใช้ค่าตามคำตอบของการอ่าน และ `null` เมื่อไม่ได้ตั้ง `target_age_months` หรือ `date_checks` ไม่นับ `updated_at` และ `updated_by`
+
+การบันทึกที่ไม่เปลี่ยนอะไรยังเขียนเหตุการณ์ โดยมี `edited=[]` การเปลี่ยนเฉพาะลำดับของกฎไม่อยู่ในรายการ
 
 ช่องที่คำขอไม่ส่ง: `metric_key`, `date_checks` และแต่ละด้านของ Birth Window คงค่าที่เก็บไว้ ส่วน `target_age_months` ที่ไม่ส่งหรือว่างหมายถึงกฎไม่มีอายุเป้าหมาย
 

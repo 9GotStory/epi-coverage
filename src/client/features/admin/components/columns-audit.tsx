@@ -31,6 +31,11 @@ export const auditColumns: ColumnDef<AuditEvent>[] = [
   {
     accessorKey: 'details',
     header: 'รายละเอียดเพิ่มเติม',
-    cell: ({ row }) => <span className="text-sm text-slate-600">{row.getValue('details')}</span>,
+    // Table cells do not wrap; an event that lists edited Vaccine Rules is far wider than a screen
+    cell: ({ row }) => (
+      <span className="block min-w-80 text-sm text-slate-600 whitespace-normal wrap-anywhere">
+        {row.getValue('details')}
+      </span>
+    ),
   },
 ];
