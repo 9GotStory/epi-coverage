@@ -5,6 +5,7 @@ import { seedEpiRecords } from './localWorker';
 
 /** Issues #243, #244, #246 — the Vaccine Rules screen of an admin against the real Worker and D1. */
 test('admin สร้างเกณฑ์เริ่มต้นของปีหนึ่ง คัดลอกไปปีถัดไป แล้วแก้และลบเกณฑ์', async ({ page, context }) => {
+  test.slow(); // one long flow after three seeds, each a process of its own: over 30 s on a busy machine
   const admin = syntheticUser({
     id: 'e2e-rules-admin',
     google_id: 'e2e-rules-admin-sub',
