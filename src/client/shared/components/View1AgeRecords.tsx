@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { EpiRecord } from '../types';
-import type { EpiAge, View1AgeProps } from '../types/hdc';
+import type { EpiAge } from '@shared/vaccine/hdcSourceFields';
+import type { View1AgeProps } from '../types/hdc';
 import { useVaccineRules } from '../hooks/useVaccineRules';
 import { isOutPlanRule, sortRulesForDisplay } from '@shared/vaccine/rulePresentation';
 import { evaluateDynamicV1 } from '@shared/vaccine/ruleEngine';

@@ -22,6 +22,7 @@ import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 vi.mock('../../../shared/lib/api', async (original) => ({
   ...(await original<typeof import('../../../shared/lib/api')>()),
   fetchApi: vi.fn(),
+  fetchFiscalYears: vi.fn(async () => []),
   fetchVaccineRules: vi.fn(async () => []),
   saveVaccineRules: vi.fn(),
 }));

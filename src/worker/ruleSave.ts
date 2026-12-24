@@ -1,6 +1,7 @@
 import { isIsoCalendarDate } from '@shared/vaccine/birthWindow';
 import { type SaveRules, saveRulesSchema, type StoredVaccineRule } from '@shared/vaccineRules';
 import { isDeepStrictEqual } from 'node:util';
+import type { Scope } from './address';
 import { TARGET_AGE_OF_FIELD } from './defaultVaccineRules';
 
 /**
@@ -26,8 +27,6 @@ type RuleEdit = {
 
 export type SaveRefusal = { status: 400 | 409; code: string; message: string };
 type Refused = { refusal: SaveRefusal };
-
-export type RuleScope = Pick<StoredVaccineRule, 'fiscal_year' | 'age_group'>;
 
 const invalid = (message: string): Refused => ({
   refusal: { status: 400, code: 'INVALID_VACCINE_RULES_REQUEST', message },
@@ -77,7 +76,7 @@ function readRequest(body: unknown): SaveRules | string {
 function mergeRules(
   entries: SaveRules['rules'],
   storedById: Map<string, StoredVaccineRule>,
-  scope: RuleScope,
+  scope: Scope,
 ): StoredVaccineRule[] {
   return entries.map(({ target_age_months, ...entry }) => {
     const before = storedById.get(entry.rule_id);
@@ -144,11 +143,7 @@ function birthWindowProblem({ born_on_or_after, born_before }: StoredVaccineRule
   return undefined;
 }
 
-export function decideSave(
-  body: unknown,
-  stored: StoredVaccineRule[],
-  scope: RuleScope,
-): SaveDecision {
+export function decideSave(body: unknown, stored: StoredVaccineRule[], scope: Scope): SaveDecision {
   const request = readRequest(body);
   if (typeof request === 'string') return invalid(request);
   const { rules: entries, deleted_rule_ids: deletedIds } = request;

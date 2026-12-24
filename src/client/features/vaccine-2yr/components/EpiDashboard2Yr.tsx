@@ -27,7 +27,7 @@ export function EpiDashboard2Yr() {
       : selectedYear;
   const [quarter, setQuarter] = useState<number | 'all'>('all');
 
-  const { data, isLoading, error, asOfDate } = useEpiData('Epi_2_Year', fiscalYear);
+  const { data, isLoading, error, asOfDate } = useEpiData('2yr', fiscalYear);
 
   return (
     <div className="flex flex-col min-h-screen bg-[#f5f5f7]">

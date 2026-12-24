@@ -14,7 +14,9 @@ import {
   fetchApi,
   fetchAuditLog,
   fetchCoverageGoals,
+  fetchEpiRecords,
   fetchFacilities,
+  fetchFiscalYears,
   fetchRegistration,
   fetchSession,
   fetchUsers,
@@ -165,6 +167,41 @@ describe('Issue #239 — the Worker API', () => {
       headers: { 'Content-Type': 'application/json' },
       body: '{"is_active":false}',
     });
+  });
+
+  it('reads the records of a Fiscal Year and Age Group for a Facility, with the As-of Date', async () => {
+    const record = {
+      hoscode: '06422',
+      pid: '0001',
+      cid: '000000*******',
+      sex: '1',
+      birth: '2025-11-20',
+      check_vhid: '00420601',
+      fields: { bcg_date: '2025-11-20' },
+    };
+    const answer = { records: [record], as_of: '2026-10-03T02:00:00.000Z' };
+    const fetchStub = answerWith(Response.json(answer));
+    const { records, asOfDate } = await fetchEpiRecords(2570, '1yr', '06422');
+    expect(fetchStub).toHaveBeenLastCalledWith('/api/epi-records/2570/1yr?hoscode=06422', {
+      method: 'GET',
+    });
+    expect(asOfDate).toBe('2026-10-03T02:00:00.000Z');
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ pid: '0001', birth: '2025-11-20', bcg_date: '2025-11-20' });
+  });
+
+  it('a record whose identifier is a number is not the answer of the Worker', async () => {
+    const record = { hoscode: 6422, pid: '1', cid: '', sex: '1', birth: '2025-11-20' };
+    const answer = { records: [{ ...record, check_vhid: '', fields: {} }], as_of: null };
+    answerWith(Response.json(answer));
+    expect(await failureOf(fetchEpiRecords(2570, '1yr', '06422'))).toBeInstanceOf(
+      LostResponseError,
+    );
+  });
+
+  it('reads the Fiscal Years', async () => {
+    answerWith(Response.json({ fiscal_years: [2570, 2569] }));
+    await expect(fetchFiscalYears()).resolves.toEqual([2570, 2569]);
   });
 
   it('reads the Coverage Goals', async () => {

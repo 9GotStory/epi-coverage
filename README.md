@@ -66,7 +66,7 @@ Google Apps Script
 - **Authentication:** Google OAuth ผ่าน Cloudflare Worker, Session อยู่ใน cookie ([ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md))
 - **External aggregate data:** MOPH/HDC OpenData ซิงค์ตรงจาก GAS (ADR-0004) และอ่านบน `/dashboard` ผ่าน GAS action `getOpenData` (`docs/spec.md` §3.1)
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การอ่าน สร้างค่าเริ่มต้น คัดลอก และบันทึก Vaccine Rules (ยังไม่รวมคำแนะนำของปุ่ม Auto) และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
+ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การอ่าน สร้างค่าเริ่มต้น คัดลอก และบันทึก Vaccine Rules (ยังไม่รวมคำแนะนำของปุ่ม Auto) การอ่านรายชื่อเด็กและรายการปีงบประมาณ และการอ่าน Audit Log งานอื่นยังเรียก GAS ซึ่งไม่รู้จัก Session ของ Worker จึงใช้ไม่ได้ในแอปที่รันจาก `main` จนกว่าจะย้าย
 
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 
@@ -129,7 +129,7 @@ epi-coverage/
 │   ├── features.md
 │   ├── schema.md
 │   ├── spec.md
-│   └── adr/              # ADR-0001 – ADR-0018
+│   └── adr/              # ADR-0001 – ADR-0019
 │
 ├── AGENTS.md             # Layer 2 canonical project agent rules (SSOT)
 ├── CLAUDE.md             # Single-line Claude adapter (@AGENTS.md)
@@ -199,6 +199,8 @@ pnpm dev
 To check a screen as any Role without a Google account, run `pnpm session --role admin` and put the cookie it shows in your browser ([docs/deployment.md](docs/deployment.md#sign-in-without-a-google-account)). In an empty database this takes the place of `FIRST_SUPERADMIN_EMAIL`.
 
 A new database has no Facilities, so nobody can register into it. Sign in as the first `superadmin` before anyone registers, then add a synthetic Facility under **สถานบริการ** on `/admin`.
+
+To fill the 1-, 2-, 3- and 5-year pages, run `pnpm seed`. It writes synthetic children and their two Facilities ([docs/deployment.md](docs/deployment.md#synthetic-records)).
 
 `/api/health` reports the environment, the deployed commit and whether D1 answers. Build and preview the production output locally with:
 
@@ -377,7 +379,7 @@ Significant architectural decisions are recorded under:
 docs/adr/
 ```
 
-Complete ADR Index (`ADR-0001`–`ADR-0018`):
+Complete ADR Index (`ADR-0001`–`ADR-0019`):
 
 - [ADR-0001](docs/adr/0001-use-google-apps-script-and-google-sheets.md) — Use Google Apps Script and Google Sheets for the application backend (**Superseded** by ADR-0016)
 - [ADR-0002](docs/adr/0002-separate-individual-and-aggregate-epi-data.md) — Separate individual EPI data from aggregate HDC OpenData (**Accepted**)
@@ -397,6 +399,7 @@ Complete ADR Index (`ADR-0001`–`ADR-0018`):
 - [ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md) — Run the app and its API on one Cloudflare Worker with D1 as the only store (**Accepted**)
 - [ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md) — Sign-in is Authorization Code with PKCE handled by the Worker; the Session is an `HttpOnly` cookie stored only as a hash; state-changing requests must come from the app's own origin. (**Accepted**)
 - [ADR-0018](docs/adr/0018-rest-api.md) — REST resources with real HTTP status codes replace the POST-only rule; `401` means only Session End, and a Lost Response is the absence of an answer. (**Accepted**)
+- [ADR-0019](docs/adr/0019-epi-records-in-one-table-with-a-json-column.md) — One table for the Individual EPI Records of every Age Group, with the Record Identity in columns and every other source field in one JSON object, because D1 allows 100 columns per table. (**Accepted**)
 
 See `docs/adr/README.md` for ADR policy, lifecycle, and full summaries.
 

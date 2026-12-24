@@ -1,6 +1,7 @@
 import { expect, test } from './test';
 import { syntheticUser } from './fixtures';
-import { mockGasApi, signInAs } from './helpers';
+import { signInAs } from './helpers';
+import { seedEpiRecords } from './localWorker';
 
 /** Issues #243, #244 — the Vaccine Rules screen of an admin against the real Worker and D1. */
 test('admin สร้างเกณฑ์เริ่มต้นของปีหนึ่ง คัดลอกไปปีถัดไป แล้วแก้และลบเกณฑ์', async ({ page, context }) => {
@@ -11,8 +12,9 @@ test('admin สร้างเกณฑ์เริ่มต้นของป�
     role: 'admin',
   });
   await signInAs(context, admin);
-  // Years that no other spec stores rules in
-  await mockGasApi(page, { getAvailableYears: () => [2561, 2562] });
+  // Records make a year available. No other spec stores rules in these two.
+  seedEpiRecords('1yr', 2561);
+  seedEpiRecords('1yr', 2562);
   await page.goto('/admin');
   await page.getByRole('tab', { name: 'จัดการเกณฑ์วัคซีน' }).click();
 

@@ -31,7 +31,7 @@ Do not duplicate canonical information between documents. When sources appear to
 | Technical architecture & security     | `docs/spec.md`           | Frontend/backend architecture, integration boundaries, auth, deployment constraints                           |
 | Worker deployment & provisioning      | `docs/deployment.md`     | Staging and production workflows, provisioning wizard, where secrets live, deployed commit                    |
 | UI & design system                    | `DESIGN.md`              | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
-| Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0018` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
+| Architectural decisions               | `docs/adr/`              | `ADR-0001`–`ADR-0019` (see `docs/adr/README.md`); never silently override an Accepted ADR                     |
 
 ### Required Reading Before Editing
 
@@ -64,7 +64,7 @@ backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour 
 docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, reading, seeding, cloning and saving Vaccine Rules (not yet the suggestions of the Auto buttons), and reading the Audit Log. Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
+The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, reading, seeding, cloning and saving Vaccine Rules (not yet the suggestions of the Auto buttons), reading Individual EPI Records and the list of Fiscal Years, and reading the Audit Log. Until Import is ported, those records come from the synthetic seed (`pnpm seed`). Everything else still calls GAS, which does not know the Worker's Session, so those features stay broken in the running app until they are ported.
 
 - **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
 - **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.

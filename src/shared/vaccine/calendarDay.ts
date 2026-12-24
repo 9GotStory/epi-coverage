@@ -5,6 +5,10 @@ const THAI_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
 export const thaiCalendarDay = (instant: Date): string =>
   new Date(instant.getTime() + THAI_UTC_OFFSET_MS).toISOString().slice(0, 10);
 
+/** ปีงบประมาณ (พ.ศ.) ของวันปฏิทิน `yyyy-MM-dd` — เริ่ม 1 ตุลาคม */
+export const thaiFiscalYear = (day: string): number =>
+  Number(day.slice(0, 4)) + 543 + (Number(day.slice(5, 7)) >= 10 ? 1 : 0);
+
 /** วันที่ล้วน หรือ timestamp แบบ ISO ที่อาจมี Z/offset ต่อท้าย */
 const DAY_OR_TIMESTAMP =
   /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;

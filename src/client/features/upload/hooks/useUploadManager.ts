@@ -1,4 +1,4 @@
-import type { EpiAge } from '../../../shared/types/hdc';
+import type { EpiAge } from '@shared/vaccine/hdcSourceFields';
 import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { useState, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';

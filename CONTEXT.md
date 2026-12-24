@@ -470,7 +470,7 @@ Preserve the project's soft-deactivation semantics.
 
 The **As-of Date** communicates when the relevant source data was last updated or imported for operational interpretation.
 
-It is derived from repository-defined audit/import information.
+It belongs to one Age Group and Fiscal Year: the time of the latest `cleanup_epi_data` Audit Log event for them. Before the first Import there is none.
 
 It is not automatically the current browser time.
 
@@ -700,7 +700,7 @@ Do not call it a "rollback" or "revert". It is not a Full-File Sync and not a Su
 
 - In a Full-File Sync (§29) it deactivates the records absent from the Batch's scope. An Import in the default mode deactivates nothing.
 - A Batch counts as complete only once it is finalized, and only a finalized Batch can be undone (§47).
-- Each Finalize has exactly one Audit Log (§32) event, which names the admin who finalized the Batch. The As-of Date (§31) is the time of the latest Finalize.
+- Each Finalize has exactly one Audit Log (§32) event, which names the admin who finalized the Batch. The As-of Date (§31) is the time of the latest Finalize in its Age Group and Fiscal Year.
 
 Do not call it "cleanup". The name survives only in code identifiers (`cleanupEpiData`, `cleanup_epi_data`).
 

@@ -2,6 +2,7 @@ import type { SignInProblem } from '@shared/auth';
 import { type Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
+import { DISTRICT_OFFICE } from './access';
 import { auditEvent } from './auditLog';
 import type { AppEnv } from './env';
 import { deleteExpiredRegistrations, forgetRegistration, holdRegistration } from './registration';
@@ -13,9 +14,6 @@ const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const PROFILE_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 const GOOGLE_TIMEOUT_MS = 10_000;
-
-/** The District Office (docs/features.md §1). */
-const DISTRICT_OFFICE = '00588';
 
 /** What this browser must bring back from Google. It lives in an `HttpOnly` cookie, not in D1. */
 const ATTEMPT_COOKIE = 'epi_signin';
