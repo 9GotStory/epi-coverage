@@ -1,5 +1,5 @@
 import { roleSchema } from './auth';
-import { z } from './zod';
+import { unlessEmpty, z } from './zod';
 
 /** The Approval Statuses, `CONTEXT.md` §34. */
 export const approvalStatusSchema = z.enum(['pending', 'approved', 'rejected']);
@@ -24,11 +24,7 @@ export const usersAnswerSchema = z.object({ users: z.array(userAccountSchema) })
 
 export type UsersAnswer = z.infer<typeof usersAnswerSchema>;
 
-/** An empty field says as little as an absent one (docs/features.md §1). */
-const unlessEmpty = <Schema extends z.ZodType>(schema: Schema) =>
-  z.preprocess((value) => (value === null || value === '' ? undefined : value), schema.optional());
-
-/** `PATCH /api/users/:id`. A field that is not sent stays as it is. */
+/** `PATCH /api/users/:id`. A field that is not sent, or empty, stays as it is (docs/features.md §1). */
 export const userChangeSchema = z.object({
   status: unlessEmpty(approvalStatusSchema),
   role: unlessEmpty(roleSchema),

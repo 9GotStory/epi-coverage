@@ -1,4 +1,4 @@
-import { z } from './zod';
+import { unlessEmpty, z } from './zod';
 
 /** In the Buddhist Era. */
 export const fiscalYearSchema = z.int().min(2500).max(2999);
@@ -63,3 +63,48 @@ export type SeedRules = z.infer<typeof seedRulesSchema>;
 export const cloneRulesSchema = z.object({ from: fiscalYearSchema });
 
 export type CloneRules = z.infer<typeof cloneRulesSchema>;
+
+const notBlank = z.string().regex(/\S/);
+
+/** A dose column of an import file (docs/schema.md §9). */
+export const COLUMN_NAME = /^[a-z][a-z0-9_]*_date$/;
+
+const columnSchema = z.string().regex(COLUMN_NAME);
+
+/** A Vaccine Rule as `PUT /api/vaccine-rules/:fiscalYear/:ageGroup` receives it; the address says its scope. */
+const ruleEntrySchema = z
+  .object({
+    rule_id: notBlank,
+    view_type: vaccineRuleSchema.shape.view_type,
+    vaccine_group: notBlank,
+    display_name: notBlank,
+    hdc_code: z.string().default(''),
+    required_fields: z.array(columnSchema).min(1),
+    logic_type: vaccineRuleSchema.shape.logic_type,
+    branch_alt_fields: z.array(columnSchema).default([]),
+    is_required_for_v2: z.boolean().default(true),
+    is_active: z.boolean().default(true),
+    /** Not sent, or empty: the rule has none. */
+    target_age_months: unlessEmpty(z.int().min(0)),
+    note: z.string().default(''),
+    /** The next four keep the stored value when they are not sent. */
+    metric_key: unlessEmpty(z.string()),
+    date_checks: dateChecksSchema.optional(),
+    /** Empty: no limit on that side of the Birth Window. */
+    born_on_or_after: z.string().nullish(),
+    born_before: z.string().nullish(),
+  })
+  .refine((rule) => rule.logic_type !== 'BRANCH' || rule.branch_alt_fields.length > 0, {
+    path: ['branch_alt_fields'],
+  });
+
+/**
+ * `PUT /api/vaccine-rules/:fiscalYear/:ageGroup`: the whole set of rules as it will be. A stored rule
+ * that is to go must be named, so that no rule disappears silently.
+ */
+export const saveRulesSchema = z.object({
+  rules: z.array(ruleEntrySchema),
+  deleted_rule_ids: z.array(notBlank).default([]),
+});
+
+export type SaveRules = z.infer<typeof saveRulesSchema>;

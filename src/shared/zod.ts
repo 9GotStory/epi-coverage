@@ -6,3 +6,7 @@ import { z } from 'zod';
 z.config({ jitless: true });
 
 export { z };
+
+/** An empty field of a request says as little as an absent one. */
+export const unlessEmpty = <Schema extends z.ZodType>(schema: Schema) =>
+  z.preprocess((value) => (value === null || value === '' ? undefined : value), schema.optional());

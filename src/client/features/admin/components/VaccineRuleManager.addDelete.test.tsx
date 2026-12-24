@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Issue #148 — staff add and delete a Vaccine Rule on the Rules Engine page. Both go into the draft
- * and through the review-then-confirm Batch Save, which names every deletion in `deleted_rule_ids`.
+ * and through the review-then-confirm Batch Save, which names every deletion.
  *
  * Seam: `VaccineRuleManager` with its rules served from the query cache and the API client mocked.
  * Observations are what the admin sees and what the page sends to the server.
@@ -15,11 +15,16 @@ import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { VaccineRuleManager } from './VaccineRuleManager';
 import { AuthContext } from '../../../shared/contexts/AuthContext';
-import { fetchApi } from '../../../shared/lib/api';
+import { fetchApi, saveVaccineRules } from '../../../shared/lib/api';
 import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 
-vi.mock('../../../shared/lib/api', () => ({ fetchApi: vi.fn() }));
+vi.mock('../../../shared/lib/api', async (original) => ({
+  ...(await original<typeof import('../../../shared/lib/api')>()),
+  fetchApi: vi.fn(),
+  fetchVaccineRules: vi.fn(async () => []),
+  saveVaccineRules: vi.fn(),
+}));
 // jsdom has no ResizeObserver; the Radix Switch/Select in the rule form measure themselves with it.
 vi.stubGlobal(
   'ResizeObserver',
@@ -71,16 +76,9 @@ const peers = [
 // The backend default map (TARGET_AGE_MONTHS_BY_FIELD) answers through suggestRuleTargetAges; a stand-in for the columns used here.
 const suggestedAge: Record<string, number> = { hbv4_date: 4, hbv3_date: 6 };
 
-type SavedBatch = {
-  fiscalYear: number;
-  ageGroup: string;
-  rules: VaccineRule[];
-  deleted_rule_ids: string[];
-};
-
 const mockApi = () => {
   vi.mocked(fetchApi).mockImplementation(async (action: string, body?: object) => {
-    const { rules } = (body ?? {}) as SavedBatch;
+    const { rules } = body as { rules: VaccineRule[] };
     if (action === 'suggestRuleTargetAges') {
       return {
         data: {
@@ -93,7 +91,6 @@ const mockApi = () => {
         },
       };
     }
-    if (action === 'batchSaveRules') return { data: { success: true, saved_count: rules.length } };
     throw new Error(`unexpected ${action}`);
   });
 };
@@ -144,6 +141,7 @@ const openReview = () => {
 afterEach(() => {
   cleanup();
   vi.mocked(fetchApi).mockReset();
+  vi.mocked(saveVaccineRules).mockReset();
 });
 
 describe('Issue #148 — adding a Vaccine Rule', () => {
@@ -259,14 +257,10 @@ describe('Issue #148 — an unsaved addition', () => {
       const review = openReview();
       expect(review.queryByText('เพิ่มใหม่')).toBeNull();
       fireEvent.click(review.getByRole('button', { name: 'ยืนยันการบันทึก' }));
-      await vi.waitFor(() =>
-        expect(fetchApi).toHaveBeenCalledWith('batchSaveRules', expect.anything()),
-      );
-      const body = vi
-        .mocked(fetchApi)
-        .mock.calls.find(([action]) => action === 'batchSaveRules')![1] as SavedBatch;
-      expect(body.rules.map((r: VaccineRule) => r.rule_id)).toEqual(['hbv1']);
-      expect(body.deleted_rule_ids).toEqual(['dtp1']);
+      await vi.waitFor(() => expect(saveVaccineRules).toHaveBeenCalledTimes(1));
+      const [, , rules, deletedRuleIds] = vi.mocked(saveVaccineRules).mock.calls[0]!;
+      expect(rules.map((r: VaccineRule) => r.rule_id)).toEqual(['hbv1']);
+      expect(deletedRuleIds).toEqual(['dtp1']);
     },
   );
 });
@@ -292,7 +286,7 @@ describe('Issue #148 — deleting a Vaccine Rule', () => {
 
 describe('Issue #148 — review and Batch Save', () => {
   it(
-    'reviews additions under "เพิ่มใหม่" and deletions under "ลบ", then sends the new rule and deleted_rule_ids',
+    'reviews additions under "เพิ่มใหม่" and deletions under "ลบ", then saves the new rule and names the deleted one',
     { timeout: 15_000 },
     async () => {
       renderManager();
@@ -316,20 +310,16 @@ describe('Issue #148 — review and Batch Save', () => {
       expect(deleted.getByText(/ปิดใช้งาน/)).toBeTruthy();
 
       fireEvent.click(review.getByRole('button', { name: 'ยืนยันการบันทึก' }));
-      await vi.waitFor(() =>
-        expect(fetchApi).toHaveBeenCalledWith('batchSaveRules', expect.anything()),
-      );
-      const body = vi
-        .mocked(fetchApi)
-        .mock.calls.find(([action]) => action === 'batchSaveRules')![1] as SavedBatch;
-      expect(body.fiscalYear).toBe(fiscalYear);
-      expect(body.ageGroup).toBe('1yr');
-      expect(body.deleted_rule_ids).toEqual(['dtp1']);
-      expect(body.rules.map((r: VaccineRule) => r.rule_id)).toEqual([
+      await vi.waitFor(() => expect(saveVaccineRules).toHaveBeenCalledTimes(1));
+      const [year, ageGroup, rules, deletedRuleIds] = vi.mocked(saveVaccineRules).mock.calls[0]!;
+      expect(year).toBe(fiscalYear);
+      expect(ageGroup).toBe('1yr');
+      expect(deletedRuleIds).toEqual(['dtp1']);
+      expect(rules.map((r: VaccineRule) => r.rule_id)).toEqual([
         'hbv1',
         expect.stringMatching(/^[0-9a-f-]{36}$/),
       ]);
-      const newRule = body.rules[1];
+      const newRule = rules[1];
       expect(newRule).toMatchObject({
         fiscal_year: fiscalYear,
         age_group: '1yr',

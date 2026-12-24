@@ -1,6 +1,7 @@
 import {
   cloneRulesSchema,
   fiscalYearSchema,
+  type RuleAgeGroup,
   ruleAgeGroupSchema,
   seedRulesSchema,
   type StoredVaccineRule,
@@ -8,9 +9,10 @@ import {
 } from '@shared/vaccineRules';
 import { type Context, Hono } from 'hono';
 import { requireAdmin, requireUser } from './access';
-import { auditEvent } from './auditLog';
+import { auditEvent, type Condition } from './auditLog';
 import { DEFAULT_VACCINE_RULES } from './defaultVaccineRules';
 import type { AppEnv } from './env';
+import { CHANGED_MEANWHILE, decideSave, type RuleScope, type SaveRefusal } from './ruleSave';
 
 /** The columns that make up a rule, apart from who changed it and when. */
 const COLUMNS = [
@@ -82,34 +84,65 @@ const toRow = (rule: StoredVaccineRule): RuleRow => ({
   born_before: rule.born_before || null,
 });
 
+/** In the order staff see them. */
+const selectRules = (c: Context<AppEnv>, scope: Condition) =>
+  c.env.DB.prepare(
+    `SELECT ${COLUMNS.join(', ')} FROM vaccine_rules WHERE ${scope.sql} ORDER BY rowid`,
+  ).bind(...scope.params);
+
+const storedRules = async (c: Context<AppEnv>, scope: Condition) =>
+  (await selectRules(c, scope).all<RuleRow>()).results.map(fromRow);
+
+/** SQL for everything stored about the rules of a scope as one text, which any change of them changes. */
+const contentOf = (scope: Condition) =>
+  `(SELECT json_group_array(json_array(${COLUMNS.join(', ')}, updated_at))
+    FROM (SELECT * FROM vaccine_rules WHERE ${scope.sql} ORDER BY rowid))`;
+
+/** Rules that are written together: those of a Fiscal Year, or of one Age Group in it. */
+const scopeOf = (fiscalYear: number, ageGroup?: RuleAgeGroup): Condition =>
+  ageGroup
+    ? { sql: 'fiscal_year = ? AND age_group = ?', params: [String(fiscalYear), ageGroup] }
+    : { sql: 'fiscal_year = ?', params: [String(fiscalYear)] };
+
+const ALWAYS: Condition = { sql: 'TRUE', params: [] };
+
 /**
- * Writes the whole set of rules of a Fiscal Year and its Audit Log event, or nothing when the year has
- * rules already and `replace` is not set. Returns whether it wrote.
+ * Writes the whole set of rules of a scope and its Audit Log event, or nothing when the scope has rules
+ * already. Those are deleted first if `replaceIf` holds. Returns whether it wrote.
  */
-async function writeYear(
+async function writeRules(
   c: Context<AppEnv>,
-  fiscalYear: number,
-  rows: RuleRow[],
+  scope: Condition,
+  rules: StoredVaccineRule[],
   event: { action: string; details: string },
-  { replace = false } = {},
+  replaceIf?: Condition,
 ) {
   const now = new Date();
-  const yearIsEmpty = 'NOT EXISTS (SELECT 1 FROM vaccine_rules WHERE fiscal_year = ?)';
+  const scopeIsEmpty: Condition = {
+    sql: `NOT EXISTS (SELECT 1 FROM vaccine_rules WHERE ${scope.sql})`,
+    params: scope.params,
+  };
   const results = await c.env.DB.batch([
-    ...(replace
-      ? [c.env.DB.prepare('DELETE FROM vaccine_rules WHERE fiscal_year = ?').bind(fiscalYear)]
+    ...(replaceIf
+      ? [
+          c.env.DB.prepare(
+            `DELETE FROM vaccine_rules WHERE ${scope.sql} AND ${replaceIf.sql}`,
+          ).bind(...scope.params, ...replaceIf.params),
+        ]
       : []),
     // The event comes before the rules: they end the condition it is written under
-    auditEvent(c, c.var.user, event.action, event.details, now, {
-      sql: yearIsEmpty,
-      params: [String(fiscalYear)],
-    }),
+    auditEvent(c, c.var.user, event.action, event.details, now, scopeIsEmpty),
     // One JSON parameter for every row: D1 allows 100 parameters to a statement
     c.env.DB.prepare(
       `INSERT INTO vaccine_rules (${COLUMNS.join(', ')}, updated_at, updated_by)
        SELECT ${COLUMNS.map((column) => `value ->> '${column}'`).join(', ')}, ?, ?
-       FROM json_each(?) WHERE ${yearIsEmpty} ORDER BY key`,
-    ).bind(now.toISOString(), c.var.user.email, JSON.stringify(rows), fiscalYear),
+       FROM json_each(?) WHERE ${scopeIsEmpty.sql} ORDER BY key`,
+    ).bind(
+      now.toISOString(),
+      c.var.user.email,
+      JSON.stringify(rules.map(toRow)),
+      ...scopeIsEmpty.params,
+    ),
   ]);
   return (results.at(-1)?.meta.changes ?? 0) > 0;
 }
@@ -131,23 +164,76 @@ const yearOf = (c: Context<AppEnv>) =>
 const invalidRequest = (c: Context<AppEnv>, message: string) =>
   c.json({ error: { code: 'INVALID_VACCINE_RULES_REQUEST', message } }, 400);
 
+/** The Fiscal Year and Age Group in the address, or `null` when one of them does not exist. */
+function addressOf(c: Context<AppEnv>): RuleScope | null {
+  const fiscalYear = yearOf(c);
+  const ageGroup = ruleAgeGroupSchema.safeParse(c.req.param('ageGroup'));
+  if (!fiscalYear.success || !ageGroup.success) return null;
+  return { fiscal_year: fiscalYear.data, age_group: ageGroup.data };
+}
+
+const NO_SUCH_ADDRESS = 'No such Fiscal Year or Age Group.';
+
 /** Vaccine Rules (docs/features.md §3.1). */
 export const vaccineRules = new Hono<AppEnv>();
 
 /** Public, as on the GAS backend; so it does not say who changed a rule. */
 vaccineRules.get('/:fiscalYear/:ageGroup', async (c) => {
-  const fiscalYear = yearOf(c);
-  const ageGroup = ruleAgeGroupSchema.safeParse(c.req.param('ageGroup'));
-  if (!fiscalYear.success || !ageGroup.success) {
-    return invalidRequest(c, 'No such Fiscal Year or Age Group.');
-  }
-  const { results } = await c.env.DB.prepare(
-    `SELECT ${COLUMNS.join(', ')} FROM vaccine_rules
-     WHERE fiscal_year = ? AND age_group = ? ORDER BY rowid`,
+  const address = addressOf(c);
+  if (!address) return invalidRequest(c, NO_SUCH_ADDRESS);
+  const rules = await storedRules(c, scopeOf(address.fiscal_year, address.age_group));
+  return c.json<VaccineRulesAnswer>({ rules });
+});
+
+vaccineRules.put('/:fiscalYear/:ageGroup', requireUser, requireAdmin, async (c) => {
+  const address = addressOf(c);
+  if (!address) return invalidRequest(c, NO_SUCH_ADDRESS);
+  const scope = scopeOf(address.fiscal_year, address.age_group);
+  const body: unknown = await c.req.json().catch(() => null);
+
+  const [found, fingerprint] = await c.env.DB.batch([
+    selectRules(c, scope),
+    c.env.DB.prepare(`SELECT ${contentOf(scope)} AS content`).bind(...scope.params),
+  ]);
+  const stored = (found!.results as RuleRow[]).map(fromRow);
+  const decision = decideSave(body, stored, address);
+  const refuse = ({ status, code, message }: SaveRefusal) =>
+    c.json({ error: { code, message } }, status);
+  if ('refusal' in decision) return refuse(decision.refusal);
+  const { rules, added, deleted } = decision;
+
+  const elsewhere = await c.env.DB.prepare(
+    `SELECT rule_id FROM vaccine_rules
+     WHERE rule_id IN (SELECT value FROM json_each(?)) AND NOT (${scope.sql})`,
   )
-    .bind(fiscalYear.data, ageGroup.data)
-    .all<RuleRow>();
-  return c.json<VaccineRulesAnswer>({ rules: results.map(fromRow) });
+    .bind(JSON.stringify(added.map((rule) => rule.rule_id)), ...scope.params)
+    .first<{ rule_id: string }>();
+  if (elsewhere) {
+    return invalidRequest(
+      c,
+      `rule ${elsewhere.rule_id} belongs to another Fiscal Year or Age Group`,
+    );
+  }
+
+  const named = (list: StoredVaccineRule[]) =>
+    JSON.stringify(list.map(({ rule_id, display_name }) => ({ rule_id, display_name })));
+  const written = await writeRules(
+    c,
+    scope,
+    rules,
+    {
+      action: 'batch_save_rules',
+      details:
+        `Batch saved ${rules.length} rules for fiscal_year=${address.fiscal_year}, age_group=${address.age_group}; ` +
+        `added=${named(added)}; deleted=${named(deleted)}`,
+    },
+    // The decision holds only for the rules it was made about
+    {
+      sql: `${contentOf(scope)} = ?`,
+      params: [...scope.params, (fingerprint!.results[0] as { content: string }).content],
+    },
+  );
+  return written ? c.body(null, 204) : refuse(CHANGED_MEANWHILE);
 });
 
 vaccineRules.post('/:fiscalYear/defaults', requireUser, requireAdmin, async (c) => {
@@ -158,19 +244,19 @@ vaccineRules.post('/:fiscalYear/defaults', requireUser, requireAdmin, async (c) 
   const year = fiscalYear.data;
 
   // Every default starts a metric of its own: a false split is better than a false merge (Decision E)
-  const rows = DEFAULT_VACCINE_RULES.map((rule) => {
+  const rules = DEFAULT_VACCINE_RULES.map((rule) => {
     const rule_id = crypto.randomUUID();
-    return toRow({ ...rule, rule_id, fiscal_year: year, metric_key: rule_id });
+    return { ...rule, rule_id, fiscal_year: year, metric_key: rule_id };
   });
-  const written = await writeYear(
+  const written = await writeRules(
     c,
-    year,
-    rows,
+    scopeOf(year),
+    rules,
     {
       action: 'seed_vaccine_rules',
-      details: `Seeded ${rows.length} vaccine rules for fiscal_year=${year}`,
+      details: `Seeded ${rules.length} vaccine rules for fiscal_year=${year}`,
     },
-    request.data,
+    request.data.replace ? ALWAYS : undefined,
   );
   return written ? c.body(null, 204) : rulesExist(c, year);
 });
@@ -184,21 +270,17 @@ vaccineRules.post('/:fiscalYear/clone', requireUser, requireAdmin, async (c) => 
   const to = fiscalYear.data;
   if (from === to) return invalidRequest(c, 'A Fiscal Year cannot be cloned into itself.');
 
-  const { results: source } = await c.env.DB.prepare(
-    `SELECT ${COLUMNS.join(', ')} FROM vaccine_rules WHERE fiscal_year = ? ORDER BY rowid`,
-  )
-    .bind(from)
-    .all<RuleRow>();
+  const source = await storedRules(c, scopeOf(from));
   if (source.length === 0) {
     const message = `Fiscal Year ${from} has no Vaccine Rules to clone.`;
     return c.json({ error: { code: 'NO_RULES_TO_CLONE', message } }, 404);
   }
 
   // The copy is a new rule of the same metric, so metric_key stays (Decision E)
-  const rows = source.map((row) => ({ ...row, rule_id: crypto.randomUUID(), fiscal_year: to }));
-  const written = await writeYear(c, to, rows, {
+  const copies = source.map((rule) => ({ ...rule, rule_id: crypto.randomUUID(), fiscal_year: to }));
+  const written = await writeRules(c, scopeOf(to), copies, {
     action: 'clone_vaccine_rules',
-    details: `Cloned ${rows.length} rules from year ${from} to ${to}`,
+    details: `Cloned ${copies.length} rules from year ${from} to ${to}`,
   });
   return written ? c.body(null, 204) : rulesExist(c, to);
 });
