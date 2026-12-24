@@ -55,6 +55,9 @@ describe('what can be stored as a Coverage Goal', () => {
     ['no percentage', '(NULL, 4, NULL, NULL, NULL)'],
     ['more than 100 percent', '(NULL, 4, NULL, NULL, 900)'],
     ['a quarter that does not exist', '(NULL, 5, NULL, NULL, 90)'],
+    ['a Fiscal Year of the Gregorian calendar', '(2026, 4, NULL, NULL, 90)'],
+    ['a vaccine group with a space around it', "(NULL, 4, NULL, ' mmr', 90)"],
+    ['a goal for a view and a vaccine at once', "(NULL, 4, 2, 'mmr', 90)"],
     ['a view that does not exist', '(NULL, 4, 3, NULL, 90)'],
     ['a second goal for the same thing', '(NULL, 4, NULL, NULL, 90), (NULL, 4, NULL, NULL, 95)'],
   ])('not %s', async (_what, values) => {

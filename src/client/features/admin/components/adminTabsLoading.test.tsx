@@ -1,5 +1,8 @@
 /** @vitest-environment jsdom */
-/** The facilities and Audit Log tabs load when they open, and report a failed load. */
+/**
+ * The facilities and Audit Log tabs load when they open, and report a failed load. Issue #242: adding and
+ * switching a facility, and what is shown after a Lost Response (CONTEXT.md §50).
+ */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
