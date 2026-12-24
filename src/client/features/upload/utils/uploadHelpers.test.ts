@@ -56,11 +56,10 @@ describe('Issue #216 — parseDate never guesses the field order of a date strin
     expect(parseDate(new Date(NaN))).toBeNull();
   });
 
-  it('keeps an ISO timestamp string on the local calendar day, as before', () => {
-    const local = new Date('2024-05-01T05:00:00.000Z');
-    const expected = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-${String(local.getDate()).padStart(2, '0')}`;
-    expect(parseDate('2024-05-01T05:00:00.000Z')).toBe(expected);
-    expect(parseDate('2024-05-01T12:00:00+07:00')).toBe(parseDate('2024-05-01T05:00:00.000Z'));
+  it('reads an ISO timestamp string as its Thai calendar day (Issue #267)', () => {
+    expect(parseDate('2024-05-01T05:00:00.000Z')).toBe('2024-05-01');
+    expect(parseDate('2024-05-01T17:00:00.000Z')).toBe('2024-05-02');
+    expect(parseDate('2024-05-01T12:00:00+07:00')).toBe('2024-05-01');
   });
 
   it('keeps empty values empty', () => {
