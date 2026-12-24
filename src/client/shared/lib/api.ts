@@ -14,6 +14,7 @@ import {
   type RegistrationRequest,
 } from '@shared/registration';
 import { usersAnswerSchema, type UserAccount, type UserChange } from '@shared/users';
+import type { VaccineRule } from '@shared/vaccine/ruleEngine';
 import {
   vaccineRulesAnswerSchema,
   type CloneRules,
@@ -170,6 +171,20 @@ export async function seedVaccineRules(fiscalYear: number, replace: boolean): Pr
 export async function cloneVaccineRules(from: number, to: number): Promise<void> {
   const request: CloneRules = { from };
   await callWorker('POST', `/api/vaccine-rules/${to}/clone`, request);
+}
+
+/**
+ * Saves the rules of a Fiscal Year and Age Group as they will be, all or nothing. A stored rule that is
+ * neither in `rules` nor in `deletedRuleIds` makes the server refuse the save.
+ */
+export async function saveVaccineRules(
+  fiscalYear: number,
+  ageGroup: string,
+  rules: VaccineRule[],
+  deletedRuleIds: string[],
+): Promise<void> {
+  const path = `/api/vaccine-rules/${fiscalYear}/${encodeURIComponent(ageGroup)}`;
+  await callWorker('PUT', path, { rules, deleted_rule_ids: deletedRuleIds });
 }
 
 const GAS_URL = import.meta.env.VITE_GAS_API_URL;

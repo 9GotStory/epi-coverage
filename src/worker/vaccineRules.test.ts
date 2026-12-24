@@ -1,83 +1,24 @@
 /** Issue #243 — reading, seeding and cloning Vaccine Rules over HTTP. All data is synthetic. */
-import { apiErrorSchema } from '@shared/apiError';
-import { auditLogAnswerSchema } from '@shared/auditLog';
-import {
-  ruleAgeGroupSchema,
-  type StoredVaccineRule,
-  vaccineRulesAnswerSchema,
-} from '@shared/vaccineRules';
-import { env } from 'cloudflare:workers';
+import type { StoredVaccineRule } from '@shared/vaccineRules';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resetAccounts } from './test/accounts';
 import { type Browser, browser, signedInAs } from './test/signIn';
+import {
+  admin,
+  AGE_GROUPS,
+  codeOf,
+  eventsSeenBy,
+  givenRule,
+  resetRules,
+  rulesOf,
+  yearOf,
+} from './test/vaccineRules';
 
-const storedRule = {
-  rule_id: 'rule-A',
-  fiscal_year: 2569,
-  age_group: '1yr',
-  view_type: 1,
-  vaccine_group: 'Rota',
-  display_name: 'Rota เข็ม 1',
-  hdc_code: '010',
-  required_fields: '["rv21_date"]',
-  logic_type: 'BRANCH',
-  branch_alt_fields: '["rv31_date"]',
-  is_required_for_v2: 1,
-  is_active: 1,
-  target_age_months: 2 as number | null,
-  note: 'หมายเหตุจำลอง',
-  metric_key: 'lineage-A',
-  date_checks:
-    '{"before_birth":true,"allow_on_birth":false,"same_day_pairs":[],"ordered_pairs":[]}' as
-      string | null,
-  born_on_or_after: '2023-05-01' as string | null,
-  born_before: null as string | null,
-  updated_at: '2026-01-01T00:00:00.000Z',
-  updated_by: 'boss@example.test',
-};
-
-/** Saving a rule has no API yet (Issue #244), so a rule that staff edited is written straight to D1. */
-const givenRule = (overrides: Partial<Record<keyof typeof storedRule, unknown>> = {}) => {
-  const rule = { ...storedRule, ...overrides };
-  return env.DB.prepare(
-    `INSERT INTO vaccine_rules (${Object.keys(rule).join(', ')})
-     VALUES (${Object.keys(rule).fill('?').join(', ')})`,
-  )
-    .bind(...Object.values(rule))
-    .run();
-};
-
-const rulesOf = async (fiscalYear: number, ageGroup: string, tab: Browser = browser()) => {
-  const response = await tab.get(`/api/vaccine-rules/${fiscalYear}/${ageGroup}`);
-  expect(response.status).toBe(200);
-  return vaccineRulesAnswerSchema.parse(await response.json()).rules;
-};
-
-const AGE_GROUPS = ruleAgeGroupSchema.options;
-
-/** Every rule of a Fiscal Year. */
-const yearOf = async (fiscalYear: number) =>
-  (await Promise.all(AGE_GROUPS.map((ageGroup) => rulesOf(fiscalYear, ageGroup)))).flat();
-
-/** The Audit Log as an administrator reads it, oldest first. */
-const eventsSeenBy = async (tab: Browser) =>
-  auditLogAnswerSchema
-    .parse(await (await tab.get('/api/audit-log')).json())
-    .events.map(({ email, action, details }) => ({ email, action, details }))
-    .reverse();
-
-const codeOf = async (response: Response) => apiErrorSchema.parse(await response.json()).error.code;
-
-const admin = () => signedInAs({ role: 'admin', email: 'boss@example.test' });
 const seed = (tab: Browser, fiscalYear: number | string, body: unknown = { replace: false }) =>
   tab.post(`/api/vaccine-rules/${fiscalYear}/defaults`, body);
 const clone = (tab: Browser, from: unknown, to: number | string) =>
   tab.post(`/api/vaccine-rules/${to}/clone`, { from });
 
-beforeEach(async () => {
-  await resetAccounts();
-  await env.DB.prepare('DELETE FROM vaccine_rules').run();
-});
+beforeEach(resetRules);
 
 describe('GET /api/vaccine-rules/:fiscalYear/:ageGroup', () => {
   it('answers every setting of a rule to a visitor who is not signed in, but not who changed it', async () => {

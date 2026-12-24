@@ -39,14 +39,13 @@ import {
 } from '../../../shared/components/ui/select';
 import { Switch } from '../../../shared/components/ui/switch';
 import type { VaccineRule } from '@shared/vaccine/ruleEngine';
+import { COLUMN_NAME } from '@shared/vaccineRules';
 
-// Issue #148: same column-name rule as the server's structural validation (VaccineRules.js)
-const COLUMN_NAME_RE = /^[a-z][a-z0-9_]*_date$/;
 const columnName = z
   .string()
   .trim()
   .min(1, 'ห้ามเว้นว่าง')
-  .regex(COLUMN_NAME_RE, 'ชื่อคอลัมน์ต้องเป็นตัวพิมพ์เล็ก ลงท้ายด้วย _date เช่น mmr1_date');
+  .regex(COLUMN_NAME, 'ชื่อคอลัมน์ต้องเป็นตัวพิมพ์เล็ก ลงท้ายด้วย _date เช่น mmr1_date');
 
 const ruleSchema = z
   .object({

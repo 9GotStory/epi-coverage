@@ -14,7 +14,7 @@ export type DefaultRule = Omit<StoredVaccineRule, 'rule_id' | 'fiscal_year' | 'm
  * of the inactivated JE doses are not confirmed; 13 months only puts je2 after je1
  * (docs/research/hdc-je-indicators-and-epi-schedule-2569.md §3, §4).
  */
-const TARGET_AGE_OF_FIELD: Record<string, number> = Object.fromEntries(
+export const TARGET_AGE_OF_FIELD: Record<string, number> = Object.fromEntries(
   Object.entries({
     0: ['bcg_date', 'hbv1_date'],
     2: [

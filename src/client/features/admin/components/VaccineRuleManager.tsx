@@ -31,6 +31,7 @@ import {
   LostResponseError,
   cloneVaccineRules,
   fetchApi,
+  saveVaccineRules,
   seedVaccineRules,
 } from '../../../shared/lib/api';
 import { errorMessage } from '../../../shared/utils/errorMessage';
@@ -73,6 +74,39 @@ function describeDateChecks(rule: VaccineRule, rules: VaccineRule[]) {
   ].join('; ');
 }
 
+/** What staff can change of a rule, as one comparable text. */
+const settingsOf = (rule: VaccineRule) =>
+  JSON.stringify([
+    rule.display_name,
+    rule.vaccine_group,
+    rule.hdc_code,
+    rule.view_type,
+    rule.logic_type,
+    rule.required_fields,
+    rule.branch_alt_fields ?? [],
+    rule.is_active,
+    rule.is_required_for_v2,
+    rule.target_age_months ?? null,
+    rule.date_checks ?? null,
+    rule.note ?? '',
+    rule.born_on_or_after ?? '',
+    rule.born_before ?? '',
+  ]);
+
+/** What saving the draft would change of the stored rules. */
+function changesOf(stored: VaccineRule[], draft: VaccineRule[], deletedRuleIds: string[]) {
+  const storedById = new Map(stored.map((r) => [r.rule_id, r]));
+  const remaining = draft.filter((r) => !deletedRuleIds.includes(r.rule_id));
+  const modified = remaining.filter((r) => {
+    const original = storedById.get(r.rule_id);
+    return original && settingsOf(original) !== settingsOf(r);
+  });
+  // Issue #148: a draft rule with no stored original is an addition (unless it is marked for deletion)
+  const added = remaining.filter((r) => !storedById.has(r.rule_id));
+  const deleted = stored.filter((r) => deletedRuleIds.includes(r.rule_id));
+  return { modified, added, deleted, any: modified.length + added.length + deleted.length > 0 };
+}
+
 export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) => {
   const currentYear = getCurrentFiscalYear();
   // เครื่องมือจัดการเกณฑ์ (Auto/Restore) แสดงเฉพาะ admin และ superadmin
@@ -103,26 +137,19 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
   const displayRules = draftRules || rules;
 
-  const modifiedRuleDiffs = draftRules
-    ? draftRules.filter((draft) => {
-        const original = rules.find((r) => r.rule_id === draft.rule_id);
-        if (!original || deletedRuleIds.includes(draft.rule_id)) return false;
-        return JSON.stringify(original) !== JSON.stringify(draft);
-      })
-    : [];
-  // Issue #148: a draft rule with no stored original is an addition (unless it is marked for deletion)
   const isStored = (ruleId: string) => rules.some((r) => r.rule_id === ruleId);
-  const addedRules = displayRules.filter(
-    (draft) => !isStored(draft.rule_id) && !deletedRuleIds.includes(draft.rule_id),
-  );
-  const deletedRules = rules.filter((r) => deletedRuleIds.includes(r.rule_id));
+  const {
+    modified: modifiedRuleDiffs,
+    added: addedRules,
+    deleted: deletedRules,
+    any: hasReviewChanges,
+  } = changesOf(rules, displayRules, deletedRuleIds);
   // The rule set as it will be saved; memoized so the open rule form is not reset on every render
   const remainingRules = useMemo(
     () => displayRules.filter((r) => !deletedRuleIds.includes(r.rule_id)),
     [displayRules, deletedRuleIds],
   );
   const remainingRuleCount = remainingRules.length;
-  const hasReviewChanges = modifiedRuleDiffs.length + addedRules.length + deletedRules.length > 0;
 
   const modifiedRuleNames = modifiedRuleDiffs.map((r) => r.display_name);
 
@@ -324,29 +351,39 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
   };
 
   const executeBatchSave = async () => {
+    setIsProcessing(true);
+    let failure: unknown;
     try {
-      setIsProcessing(true);
-      const res = await fetchApi('batchSaveRules', {
+      await saveVaccineRules(
         fiscalYear,
         ageGroup,
-        rules: remainingRules,
-        deleted_rule_ids: deletedRules.map((r) => r.rule_id),
-      });
-      if (res.data?.success) {
-        toast.success('บันทึกเกณฑ์วัคซีนทั้งหมดลงฐานข้อมูลสำเร็จ!');
-        discardDraft();
-        setShowConfirmModal(false);
-        setNeedsResync(true);
-        queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
-        queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
-      } else {
-        toast.error(res.data?.error || 'เกิดข้อผิดพลาดในการบันทึก');
-      }
+        remainingRules,
+        deletedRules.map((r) => r.rule_id),
+      );
     } catch (err) {
-      toast.error(errorMessage(err, 'เกิดข้อผิดพลาดในการบันทึก'));
-    } finally {
-      setIsProcessing(false);
+      failure = err;
     }
+    // After a failure too: only the server knows what a Lost Response did
+    await queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
+    if (failure instanceof LostResponseError) {
+      const stored = queryClient.getQueryData<VaccineRule[]>([
+        'vaccineRules',
+        fiscalYear,
+        ageGroup,
+      ]);
+      // Nothing left to change: the save ran and only its answer was lost
+      if (stored && !changesOf(stored, displayRules, deletedRuleIds).any) failure = undefined;
+    }
+    if (failure) {
+      toast.error(errorMessage(failure, 'เกิดข้อผิดพลาดในการบันทึก'));
+    } else {
+      toast.success('บันทึกเกณฑ์วัคซีนทั้งหมดลงฐานข้อมูลสำเร็จ!');
+      discardDraft();
+      setShowConfirmModal(false);
+      setNeedsResync(true);
+      queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
+    }
+    setIsProcessing(false);
   };
 
   return (
