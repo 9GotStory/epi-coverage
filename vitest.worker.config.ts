@@ -9,6 +9,8 @@ export default defineConfig({
     cloudflareTest({
       config: true,
       miniflare: {
+        // An empty database, in which a test restores a backup
+        d1Databases: ['RESTORED'],
         bindings: {
           TEST_MIGRATIONS: migrations,
           GOOGLE_CLIENT_ID: 'synthetic-client.apps.example.test',

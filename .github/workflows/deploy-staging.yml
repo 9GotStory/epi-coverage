@@ -61,8 +61,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           STAGING_D1_DATABASE_ID: ${{ secrets.STAGING_D1_DATABASE_ID }}
 
+      # The wizard creates what the Worker is bound to. To look for a missing one, or create it, the token
+      # would need more permissions.
       - name: Deploy the Worker
-        run: pnpm exec cf deploy --prebuilt --mode staging --message "$GITHUB_SHA"
+        run: pnpm exec cf deploy --prebuilt --provision=false --mode staging --message "$GITHUB_SHA"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

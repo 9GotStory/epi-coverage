@@ -11,6 +11,9 @@ function worker(
   /** Environments share one account, so each counts its rate limits under numbers of its own. */
   environment: 0 | 1 | 2,
 ) {
+  // Staging has only synthetic data, which `pnpm seed` can write again.
+  const hasBackups = appEnv !== 'staging';
+
   return {
     worker: {
       name,
@@ -22,14 +25,20 @@ function worker(
         notFoundHandling: 'single-page-application' as const,
         runWorkerFirst: ['/api/*'],
       },
-      // The OpenData sync, at 02:00 in Thailand. Cron Triggers count in UTC.
-      triggers: [triggers.scheduled({ schedule: '0 19 * * *' })],
+      // Cron Triggers count in UTC.
+      triggers: [
+        triggers.scheduled({ schedule: '0 19 * * *' }), // the OpenData sync, at 02:00 in Thailand
+        // DATABASE_BACKUP in src/worker/backup.ts, which the dev server cannot load if it is imported here
+        ...(hasBackups ? [triggers.scheduled({ schedule: '0 20 * * SAT' })] : []),
+      ],
       // Runs the sync that a superadmin starts. Its data is only what that run needs.
       exports: { ManualOpenDataSync: exports.durableObject({ storage: 'sqlite' }) },
       env: {
         APP_ENV: bindings.text(appEnv),
         COMMIT: bindings.text(commit),
         DB: bindings.d1({ name: `epi-coverage-${appEnv}`, id: databaseId }),
+        // Holds individual-level data: it must never get public access.
+        ...(hasBackups && { BACKUPS: bindings.r2({ name: `epi-coverage-${appEnv}-backups` }) }),
         // Counted per IP address. One sign-in makes two requests.
         SIGN_IN_LIMIT: bindings.rateLimit({
           namespace: `23900${environment}`,

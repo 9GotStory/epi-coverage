@@ -232,6 +232,22 @@ worker_exists() {
   return 1
 }
 
+# As above: only "no such bucket" (code 10006) counts as absent.
+bucket_exists() {
+  local answer
+  answer=$("$CF" r2 buckets get "$BUCKET" 2>&1) && return 0
+  [[ "$answer" != *'"code":10042'* ]] ||
+    fail "R2 is not turned on for this account. Turn it on in the Cloudflare dashboard under R2, then run this wizard again."
+  [[ "$answer" == *'"code":10006'* ]] || fail "Could not tell whether the bucket $BUCKET exists."
+  return 1
+}
+
+# A bucket is open through its r2.dev address or through a domain of the account.
+bucket_is_private() {
+  "$CF" r2 buckets domains managed get "$BUCKET" | jq -e '.enabled == false' >/dev/null &&
+    "$CF" r2 buckets domains custom list --bucket-name "$BUCKET" | jq -e '.domains == []' >/dev/null
+}
+
 environment_has_token() {
   gh secret list --env "$TARGET" --repo "$REPO" --json name --jq '.[].name' 2>/dev/null |
     grep -qx CLOUDFLARE_API_TOKEN
@@ -269,11 +285,14 @@ case "${1:-}" in
   production) TARGET=production; NAME=epi-coverage;         D1_SECRET=PROD_D1_DATABASE_ID ;;
   *) echo "Usage: scripts/provision.sh <staging|production>" >&2; exit 1 ;;
 esac
-DATABASE="epi-coverage-$TARGET" # this and NAME, the Worker, are as in cloudflare.config.ts
+# These and NAME, the Worker, are as in cloudflare.config.ts
+DATABASE="epi-coverage-$TARGET"
+BUCKET="epi-coverage-$TARGET-backups" # production only
 
 run_wizard() {
 
 TOTAL_STAGES=7
+[[ "$TARGET" == staging ]] || TOTAL_STAGES=8
 cd "$REPO_ROOT"
 
 banner "EPI Coverage: provision $TARGET"
@@ -322,6 +341,23 @@ else
   say "Created the database $DATABASE."
 fi
 pause
+
+# ── production only ───────────────────────────────────────────────────────
+if [[ "$TARGET" == production ]]; then
+  stage "R2 bucket for backups"
+  if bucket_exists; then
+    say "The bucket $BUCKET already exists. It is left as it is."
+  else
+    say "Once a week the app writes a copy of the whole database to this bucket."
+    confirm "Create the R2 bucket $BUCKET in Cloudflare?" || fail "Stopped before creating the bucket."
+    "$CF" r2 buckets create --name "$BUCKET" --location-hint apac >/dev/null
+    say "Created the bucket $BUCKET."
+  fi
+  bucket_is_private ||
+    fail "The bucket $BUCKET is open to the public, or Cloudflare did not say. It will hold health data: turn off its r2.dev address and remove its custom domains."
+  say "The bucket has no public access. Keep it that way: it holds health data."
+  pause
+fi
 
 # ── 3 ─────────────────────────────────────────────────────────────────────
 stage "Worker"

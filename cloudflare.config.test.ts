@@ -43,8 +43,28 @@ describe('cloudflare.config', () => {
     vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);
 
     expect(resolve(mode)).toMatchObject({
-      worker: { triggers: [{ type: 'scheduled', schedule: '0 19 * * *' }] }, // in UTC
+      worker: {
+        triggers: expect.arrayContaining([{ type: 'scheduled', schedule: '0 19 * * *' }]), // in UTC
+      },
     });
+  });
+
+  it('backs up production alone, on Sunday at 03:00 in Thailand', () => {
+    vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
+    vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);
+    const backup = { type: 'scheduled', schedule: '0 20 * * SAT' }; // in UTC
+
+    expect(resolve('prod')).toMatchObject({
+      worker: {
+        triggers: expect.arrayContaining([backup]),
+        env: { BACKUPS: { type: 'r2', name: 'epi-coverage-production-backups' } },
+      },
+    });
+    const { worker: staging } = resolve('staging') as {
+      worker: { triggers: object[]; env: object };
+    };
+    expect(staging.triggers).not.toContainEqual(backup);
+    expect(staging.env).not.toHaveProperty('BACKUPS');
   });
 
   it.each(['staging', 'prod'])('has the object that runs a manual OpenData sync on %s', (mode) => {

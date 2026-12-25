@@ -28,6 +28,15 @@ case "$tool $*" in
       printf '[{"uuid":"${DATABASE_ID}","name":"%s"}]' "$(cat "$FAKE_STATE/database")"
     else echo '[]'; fi ;;
   'cf d1 create'*) printf '%s' "$4" > "$FAKE_STATE/database" ;;
+  'cf r2 buckets get'*)
+    if [[ -n "$FAKE_BUCKET_ERROR" ]]; then
+      echo "{\\"error\\":{\\"errors\\":[{\\"code\\":$FAKE_BUCKET_ERROR}]}}" >&2; exit 1
+    elif [[ ! -f "$FAKE_STATE/bucket" ]]; then
+      echo '{"error":{"status":404,"errors":[{"code":10006}]}}' >&2; exit 1
+    fi ;;
+  'cf r2 buckets create'*) printf '%s' "$5" > "$FAKE_STATE/bucket" ;;
+  'cf r2 buckets domains managed get'*) echo "{\\"enabled\\":\${FAKE_R2_DEV:-false}}" ;;
+  'cf r2 buckets domains custom list'*) echo "{\\"domains\\":\${FAKE_DOMAINS:-[]}}" ;;
   'cf deploy'*)
     cp .cloudflare/output/v1/workers/default/worker.config.json "$FAKE_STATE/placeholder.json"
     jq -j .name "$FAKE_STATE/placeholder.json" > "$FAKE_STATE/worker" ;;
@@ -264,6 +273,8 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     '', // signed in
     'y', // create the database
     '', // database created
+    'y', // create the bucket for backups
+    '', // bucket created
     'y', // create the Worker
     'https://epi-coverage.synthetic.workers.dev',
     TOKEN,
@@ -284,8 +295,41 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     expect(read('calls')).not.toContain('gh workflow run');
   });
 
+  it('creates the bucket of the production Worker, and none for staging', () => {
+    vi.stubEnv('PROD_D1_DATABASE_ID', DATABASE_ID);
+    if (typeof config !== 'function') throw new Error('expected a config function');
+
+    expect(provision('production', FRESH_PRODUCTION).status).toBe(0);
+    expect(config({ mode: 'prod', isPreview: false })).toMatchObject({
+      worker: { env: { BACKUPS: { type: 'r2', name: read('bucket') } } },
+    });
+
+    fs.rmSync(path.join(state, 'calls'));
+    provision('staging', FRESH_STAGING);
+    expect(read('calls')).not.toContain('cf r2');
+  });
+
+  it('leaves an existing bucket alone', () => {
+    fs.writeFileSync(path.join(state, 'bucket'), 'epi-coverage-production-backups');
+    const { status } = provision('production', FRESH_PRODUCTION.toSpliced(4, 1));
+    expect(status).toBe(0);
+    expect(read('calls')).not.toContain('cf r2 buckets create');
+  });
+
+  it.each([
+    ['its r2.dev address is on', { FAKE_R2_DEV: 'true' }, 'open to the public'],
+    ['it has a domain', { FAKE_DOMAINS: '[{"domain":"synthetic.test"}]' }, 'open to the public'],
+    ['R2 is off for the account', { FAKE_BUCKET_ERROR: '10042' }, 'R2 is not turned on'],
+    ['Cloudflare gives an unclear answer', { FAKE_BUCKET_ERROR: '10001' }, 'Could not tell'],
+  ])('stops before anything else when, for the bucket, %s', (_, env, reason) => {
+    const { status, output } = provision('production', FRESH_PRODUCTION, env);
+    expect(status).toBe(1);
+    expect(output).toContain(reason);
+    expect(read('calls')).not.toMatch(/cf deploy|gh api --method|gh secret set/);
+  });
+
   it('changes no production setting unless the approver is confirmed', () => {
-    const answers = FRESH_PRODUCTION.slice(0, 7);
+    const answers = FRESH_PRODUCTION.slice(0, 9);
 
     const { status, output } = provision('production', [...answers, 'n']);
 
