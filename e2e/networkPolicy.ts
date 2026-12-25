@@ -11,7 +11,7 @@ export function isLoopbackHostname(hostname: string): boolean {
 /**
  * Fail-closed request classifier for offline Playwright E2E tests (Issue #206):
  * - Permits loopback traffic (`localhost`, `127.0.0.1`, `[::1]`) and browser-local schemes (`data:`, `blob:`, `about:`).
- * - Blocks every other URL (including Google, real GAS, MOPH OpenData and CDNs).
+ * - Blocks every other URL (including Google, MOPH OpenData and CDNs).
  */
 export function classifyE2ERequest(rawUrl: string): E2ENetworkDecision {
   let parsed: URL;

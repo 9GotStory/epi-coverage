@@ -2,7 +2,7 @@
  * Issue #80 RED contracts — the HDC calendar day must not depend on the viewer's timezone.
  *
  * `calendarDay` converted timestamp values with `date-fns format`, which renders
- * in the VIEWER's local timezone. EPI data is Thai: a GAS-exported midnight
+ * in the VIEWER's local timezone. EPI data is Thai: a midnight
  * Bangkok timestamp ("2024-10-30T17:00:00.000Z") must read as 31 Oct for every
  * viewer, not just viewers at UTC+7. Outside Thailand the calendar day shifted,
  * silently changing date-check evaluation and pending-age math per viewer.

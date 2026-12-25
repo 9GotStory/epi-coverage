@@ -1,10 +1,6 @@
 /**
  * Issue #240 — registration over HTTP: a person without an account signs in with Google, chooses their
  * Facility and gets an account that waits for approval. All data is synthetic.
- *
- * Carries over the behaviour of backend/tests/auth-create-user.test.cjs and the registration path of
- * backend/tests/auth-signin-approval.test.cjs (Issues #72, #158). The GAS token checks have no counterpart:
- * the browser holds no Google token to send (googleSignIn.test.ts).
  */
 import { registrationAnswerSchema } from '@shared/registration';
 import { env } from 'cloudflare:workers';

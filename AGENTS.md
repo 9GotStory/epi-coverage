@@ -27,7 +27,7 @@ Do not duplicate canonical information between documents. When sources appear to
 | Execution workflow & UI overlay       | `docs/agent-workflow.md` | Layer 3 read-on-demand playbook                                                                               |
 | Domain vocabulary                     | `CONTEXT.md`             | Sole Domain Vocabulary SSOT — **do not rename to `GLOSSARY.md`** and **do not create `PRODUCT.md`**           |
 | Business behavior & vaccine rules     | `docs/features.md`       | Vaccine evaluation, age groups, coverage views, business rules, field mappings                                |
-| Data contract & Google Sheets schema  | `docs/schema.md`         | Sheets structure, column names, field types, identifiers, storage constraints                                 |
+| Data contract & D1 schema             | `docs/schema.md`         | D1 tables, column names, field types, identifiers, storage constraints                                        |
 | Technical architecture & security     | `docs/spec.md`           | Frontend/backend architecture, integration boundaries, auth, deployment constraints                           |
 | Worker deployment & provisioning      | `docs/deployment.md`     | Staging and production workflows, both wizards, where secrets live, deployed commit                           |
 | UI & design system                    | `DESIGN.md`              | Incumbent design tokens, typography, layout, component appearance — honor verbatim unless PO approves updates |
@@ -48,7 +48,7 @@ Do not mechanically read unrelated documents merely to satisfy a checklist.
 
 ## 3. Quick Routing
 
-For task-proportional workflows across the 6 task types, Impact-Driven Impeccable 3-Tier UI Overlay (`None` / `Tier 1` / `Tier 2` / `Tier 3` with mandatory PO Design Approval before Tier 2/Tier 3 implementation), Advisory-only Global Design Hooks policy, Graceful Degradation when skills are unavailable, GAS browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), Two-Layer Acceptance Verification, or optional host Global Skills bootstrap, read [docs/agent-workflow.md](docs/agent-workflow.md) on demand.
+For task-proportional workflows across the 6 task types, Impact-Driven Impeccable 3-Tier UI Overlay (`None` / `Tier 1` / `Tier 2` / `Tier 3` with mandatory PO Design Approval before Tier 2/Tier 3 implementation), Advisory-only Global Design Hooks policy, Graceful Degradation when skills are unavailable, browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), Two-Layer Acceptance Verification, or optional host Global Skills bootstrap, read [docs/agent-workflow.md](docs/agent-workflow.md) on demand.
 
 ---
 
@@ -60,18 +60,17 @@ src/worker/   Cloudflare Worker: the /api/* routes (Hono)
 src/shared/   Code used by both Worker and client: response schemas, the vaccine rule engine
 migrations/   Numbered D1 SQL migrations
 e2e/          Playwright E2E specs
-backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour is ported
+scripts/      Verification Gate, developer commands, provisioning and data migration wizards
 docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, computing and reading Dashboard Summaries, reading, seeding, cloning and saving Vaccine Rules, suggesting their settings, Import, Import Undo, reading Individual EPI Records and the list of Fiscal Years, reading the Audit Log, and the OpenData sync, daily or started by a `superadmin`, and reading what it fetched. In production it also backs up the database to R2 every week. `pnpm seed` writes synthetic records. The app no longer calls GAS; `backend/` still serves the old Pages deployment until that is decommissioned.
+One Cloudflare Worker serves the app and its API, with D1 as the only store (`ADR-0016`). It also syncs OpenData every day and, in production, backs up the database to R2 every week. `docs/spec.md` §3.1 describes every route. `pnpm seed` writes synthetic records.
 
-- **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
+- **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of `src/worker/` imports, and let only `src/client/shared/lib/api.ts` call the API.
 - **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.
 - **Shared (`@shared/…` → `src/shared/`):** Keep it free of React, DOM, Hono and Worker imports. It is not the client's own `@/shared/…` layer.
 - **Worker + D1 (`ADR-0016`):** Bind every value in SQL. Change the schema only with a new numbered file in `migrations/`; never edit a migration that has been applied to a deployed database.
 - **`cloudflare.config.ts`:** Modes `staging` and `prod` read their D1 database id from `STAGING_D1_DATABASE_ID` / `PROD_D1_DATABASE_ID`; Vite's and Vitest's default modes are local, and any other mode is refused. Never commit an account id or database id. `cf` commands act on the remote account unless `--local` is passed.
-- **Backend (GAS + Sheets, until ported):** Preserve plain JS GAS constraints, batch Sheets I/O (`getValues()` / `setValues()`, never `setValue()` inside loops), and the existing `backend/deploy.sh` + untracked `DEPLOYMENT_ID` (`backend/deploy.config.sh`) deployment contract.
 - **Generated & Protected Paths:** Never manually edit `node_modules/`, `dist/` or `.cloudflare/`. Keep local untracked datasets (`EPI-*YEAR.json`) untouched.
 
 ---
@@ -97,7 +96,7 @@ Healthcare facility codes (`hoscode`, `bcg_hospcode`, and similar identifiers) m
 - preserve them as strings at every layer;
 - never intentionally coerce them to numbers or strip leading zeroes;
 - convert to string as soon as an imported file is read (`src/shared/import/`);
-- apply `range.setNumberFormat("@")` before `setValues()` when writing them to Google Sheets (`docs/schema.md`, `docs/spec.md` §3.2).
+- store them as `TEXT` in a `STRICT` table (`docs/schema.md`).
 
 Do not change field meaning, identifiers, mappings, or vaccine-field semantics without confirming `docs/schema.md`, `docs/features.md`, and tests.
 
@@ -106,7 +105,7 @@ Do not change field meaning, identifiers, mappings, or vaccine-field semantics w
 Do not infer public-health business rules from general medical knowledge when repository-defined rules exist:
 
 - **Individual vs Aggregate Separation (`ADR-0002`):** Keep Individual EPI Records strictly separate from aggregate MOPH/HDC OpenData.
-- **Vaccine Rules Authority (`ADR-0003`, `ADR-0006`):** The staff-configured `vaccine_rules` (a D1 table; a sheet on the old GAS platform) are owned by the backend and are the authoritative primary source for follow-up and View 2 Fully Immunized evaluation. Imported HDC `result` values are displayed alongside for comparison and never override configured View 2 rules.
+- **Vaccine Rules Authority (`ADR-0003`, `ADR-0006`):** The staff-configured `vaccine_rules` (a D1 table) are owned by the Worker and are the authoritative primary source for follow-up and View 2 Fully Immunized evaluation. Imported HDC `result` values are displayed alongside for comparison and never override configured View 2 rules.
 - **Birth Window (`ADR-0008`):** Schedule changes between cohorts are modeled as a per-rule Birth Window keyed on birth date.
 - **MOPH/HDC OpenData Sync Boundary (`ADR-0004`, `ADR-0005` Deprecated):** The Worker is the client that synchronizes MOPH/HDC OpenData: a Cron Trigger once a day, and `POST /api/opendata/sync` when a `superadmin` asks, never two at once and by hand at most once in 5 minutes; one request at a time with pacing, bounded transient retries (429/5xx) and an honest User-Agent. A dataset that could not be fetched keeps its previous rows. The browser reads aggregate OpenData only through `GET /api/opendata/…`, which answers from D1. **The Worker is never a pass-through: that `superadmin` request only starts the same sync and is never answered with what MOPH sent, no other request to this system may cause a request to MOPH, and the retired Relay (`Issue #39` / `ADR-0005`) stays retired.**
 
@@ -116,7 +115,7 @@ Do not infer public-health business rules from general medical knowledge when re
 - **One Transaction (`ADR-0020`):** The Batch, every record change, the Dashboard Summaries and exactly one `cleanup_epi_data` audit event commit in one D1 `batch()`, or nothing does. Only the Worker computes a Dashboard Summary; never accept its numbers from a client. Never add a step between writing and finishing a Batch, or a status for an unfinished one. A confirmation carries a client-generated command reference; the same reference never writes twice.
 - **Exact-or-Refused Import Undo (`ADR-0009`, `ADR-0020`):** Import Undo reverses only record activity, exact or refused (batches that updated existing records cannot be undone), in one transaction. The same condition decides in the preview and inside the transaction; never add a state for an undo that is not finished.
 
-### 5.5 Authentication, RBAC, Public `/dashboard`, POST-Only API & Fail-Closed `doGet` 405
+### 5.5 Authentication, RBAC, Public `/dashboard` & REST API
 
 Security-sensitive behavior must fail closed:
 
@@ -125,12 +124,11 @@ Security-sensitive behavior must fail closed:
 - **Public `/dashboard` & Facility Breakdown Authorization (`ADR-0014`):** The Summary Dashboard (`/dashboard`) stays public for district totals, district per-vaccine counts, and Coverage Goals. Facility Breakdown (`facilityBreakdownV1` / `facilityBreakdownV2`) is returned only to a signed-in caller (an approved account, any Role). `GET /api/dashboard-summaries` answers a visitor with only the fields of `districtSummarySchema`, so a field about a single Facility never goes there, and returns `401` (Session End) for a rejected Session; the browser clears its query cache whenever signed-in state changes (sign-in, Sign-out, Session End).
 - **REST API (`ADR-0018`):** `GET` never changes data, except that a refused Session is deleted. `401` means Session End and nothing else; missing permission is `403`. No answer from the Worker is a Lost Response (`CONTEXT.md` §50), never a Session End. Error bodies and logs never contain individual-level data, Session ids, tokens or secrets.
 - **Request Protections (`ADR-0017`, `docs/spec.md` §3.1):** Every state-changing request must carry the app's own `Origin`. Keep the Content Security Policy in `public/_headers` free of inline scripts, third-party scripts and `eval`. The Audit Log takes the IP address and User-Agent from the request, never from its body.
-- **GAS Backend Until Removed (`Issue #156`):** Every GAS action executes through `doPost`; `doGet` always returns static status `405` (fail closed). No GAS answer ends the Worker's Session.
 - **Sign-in & Session (`ADR-0017`, `docs/schema.md` §8):** The Worker runs Google sign-in; the browser never receives a Google token, and neither a token nor a digest of one is stored. The Session id exists only in a `__Host-`, `HttpOnly` cookie; D1 stores its SHA-256. Role, Approval Status and Facility Code are read from D1 on every request. Tests sign in by seeding a Session in the local D1; never add a test-only entry point to production code.
 
 ### 5.6 Governance vs Production Release Separation
 
-- Never deploy the GAS backend for Governance-only, documentation, or CI-only changes, and never run live `clasp push`/`deploy` without explicit PO authorization.
+- Until Issue #260 shuts it down, the old web app and its spreadsheet still run outside this repository. Never change, redeploy or delete any part of it without explicit PO authorization.
 - Never start or approve the **Deploy Production** workflow, run `scripts/provision.sh` or `scripts/migrate-sheets.sh`, or change a GitHub Environment or `ENABLE_CLOUDFLARE_DEPLOY` without explicit PO authorization ([docs/deployment.md](docs/deployment.md)).
 - Inspect Cloudflare Pages configuration read-only and obtain explicit PO approval before changing any Cloudflare Pages configuration or pushing/merging changes that could trigger Cloudflare Pages production deployment.
 
@@ -148,23 +146,20 @@ Run the unified verification gate on **Node.js 26 Active LTS** (`.nvmrc`) and **
 pnpm verify
 ```
 
-`pnpm verify` executes **100% offline** (strictly separated from online setup commands `pnpm install` and `pnpm setup:browsers`) across all nine checks in fail-closed order:
+`pnpm verify` executes **100% offline** (strictly separated from online setup commands `pnpm install` and `pnpm setup:browsers`) across all seven checks in fail-closed order:
 
 1. Node.js 26 / pnpm 12 toolchain check (`.nvmrc` and `package.json` `engines`)
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
-3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
+3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `.impeccable/` is ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
 5. Vitest suite for the client, shared code, configuration, wizards and developer commands (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
-7. GAS unit & contract tests (`pnpm test:gas`)
-8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)
-9. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`)
+7. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`)
 
 For fast inner-loop checks while developing (or testing the orchestrator itself via `pnpm test:verify`):
 
 ```bash
 pnpm typecheck && pnpm check:style && pnpm test && pnpm build && pnpm test:e2e
-pnpm test:gas
 ```
 
 - `pnpm test:watch` is for interactive development only and is not a completion gate.

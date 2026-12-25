@@ -19,8 +19,6 @@ const record: EpiRecord = {
   j12_date: '2024-01-23',
   je3_date: null,
   result: 'ไม่ผ่าน',
-  ai_analysis: 'ข้อความเก่า',
-  ai_analyzed_at: '2025-01-01',
 };
 
 const rule = (
@@ -102,7 +100,7 @@ describe('HDC source data', () => {
       pcv4_date: 'ไม่มีคอลัมน์ต้นทาง',
     });
     expect(exported[1]).toMatchObject({ pcv4_date: '2026-01-01', bcg_hospcode: '00002' });
-    expect(exported[0]).not.toHaveProperty('ai_analysis');
+    expect(exported[0]).not.toHaveProperty('is_active');
     expect(record.j12_date).toBe('2024-01-23');
   });
 
@@ -162,7 +160,7 @@ describe('HDC history date formatting', () => {
     expect(formatHdcDate(new Date('2023-10-03T17:00:00.000Z'))).toBe('04-10-2023');
     expect(formatHdcDate('2024-02-29')).toBe('29-02-2024');
   });
-  it('regression: เที่ยงคืนไทยที่ GAS ส่งมาเป็น UTC ต้องคืนวันเดิม (เคสจริง dtp5_date 31 ต.ค. 2567)', () => {
+  it('regression: เที่ยงคืนไทยที่บันทึกเป็น UTC ต้องคืนวันเดิม (เคสจริง dtp5_date 31 ต.ค. 2567)', () => {
     expect(calendarDay('2024-10-30T17:00:00.000Z')).toBe('2024-10-31');
     expect(calendarDay('2024-10-31')).toBe('2024-10-31');
     expect(calendarDay('')).toBeNull();

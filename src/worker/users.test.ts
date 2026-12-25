@@ -1,6 +1,6 @@
 /**
- * Issue #241 — administrators list and change Users over HTTP, by the rules of ADR-0013. The behaviours
- * are those of `backend/tests/auth-update-user-status.test.cjs`. All data is synthetic.
+ * Issue #241 — administrators list and change Users over HTTP, by the rules of ADR-0013. All data is
+ * synthetic.
  */
 import { usersAnswerSchema } from '@shared/users';
 import { env } from 'cloudflare:workers';

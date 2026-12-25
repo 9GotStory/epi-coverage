@@ -122,21 +122,15 @@ Thumbs.db
 test-results/
 playwright-report/
 
-# GAS (Google Apps Script) build/temp/remote-check files
+# Local credentials and deployment id of the old platform, which runs until Issue #260
 .clasp*.json
 .clasprc.json
-.remote-check/
-
-# Untracked deploy config holds the production GAS deployment ID (Issue #73)
 backend/deploy.config.sh
 
 # Scratch scripts / Temporary files
 *.cjs
 *.mjs
 *.js
-!backend/src/**/*.js
-!backend/src/*.js
-!backend/tests/*.test.cjs
 !scripts/*.mjs
 !scripts/**/*.mjs
 !/eslint.config.js

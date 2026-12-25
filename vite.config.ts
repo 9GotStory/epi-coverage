@@ -20,7 +20,7 @@ export default defineConfig({
     },
   },
   server: {
-    // The repository root holds untracked files with health data and deployment ids.
+    // The repository root holds untracked files with health data and secrets.
     fs: { allow: ['src', 'node_modules'] },
   },
 });

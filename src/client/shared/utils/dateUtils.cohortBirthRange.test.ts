@@ -1,8 +1,8 @@
 /**
  * Issue #136/#137 — the Cohort Birth Range (CONTEXT.md §46) of each Age Group for a Fiscal Year.
  *
- * The backend preflight computes the same range in GAS. Both copies are pinned to these known
- * values (the backend's are in `backend/tests/hdc-import.test.cjs`) so they cannot drift apart.
+ * The Worker's Preflight computes the same range. Both copies are pinned to these known values (the
+ * Worker's are in `src/worker/imports.test.ts`) so they cannot drift apart.
  */
 import { describe, expect, it } from 'vitest';
 import { getBirthDateRangeForQuarter } from './dateUtils';

@@ -165,7 +165,7 @@ const invalidRequest = (c: Context<AppEnv>, message: string) =>
 /** Vaccine Rules (docs/features.md §3.1). */
 export const vaccineRules = new Hono<AppEnv>();
 
-/** Public, as on the GAS backend; so it does not say who changed a rule. */
+/** Public, so it does not say who changed a rule. */
 vaccineRules.get('/:fiscalYear/:ageGroup', async (c) => {
   const address = addressOf(c);
   if (!address) return invalidRequest(c, NO_SUCH_ADDRESS);

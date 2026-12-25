@@ -40,7 +40,7 @@ export function hasBirthWindow(rule: BirthWindow): boolean {
  * - ไม่มี Birth Window → ใช้กับทุกคนเหมือนเดิม
  * - มีช่วงและวันเกิดอยู่ในช่วง → ใช้ (`born_on_or_after <= birth < born_before`)
  * - มีช่วงและวันเกิดอยู่นอกช่วง → Inapplicable Rule
- * - มีช่วงแต่ไม่มีวันเกิดที่ถูกต้อง (หรือช่วงในชีตไม่ใช่วันที่) → ประเมินไม่ได้ ไม่เดาว่าเป็นสูตรใด
+ * - มีช่วงแต่ไม่มีวันเกิดที่ถูกต้อง (หรือช่วงที่เก็บไว้ไม่ใช่วันที่) → ประเมินไม่ได้ ไม่เดาว่าเป็นสูตรใด
  */
 export function ruleApplicability(rule: BirthWindow, record: EpiRecord): RuleApplicability {
   if (!hasBirthWindow(rule)) return { kind: 'applies' };

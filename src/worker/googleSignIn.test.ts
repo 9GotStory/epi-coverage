@@ -2,8 +2,7 @@
  * Issue #239 — sign-in with Google over HTTP: Authorization Code with PKCE, handled by the Worker.
  * Google's token and profile endpoints are faked at the outgoing request. All data is synthetic.
  *
- * Carries over the behaviour of backend/tests/auth-signin-approval.test.cjs (Issues #158, #171, #175):
- * only Approval Status exactly `approved` signs a User in, and a Role never stands in for it.
+ * Issues #158, #171, #175: only Approval Status exactly `approved` signs a User in, and a Role never stands in for it.
  */
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

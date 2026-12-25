@@ -1,9 +1,7 @@
 /**
  * Issue #249 — Import Undo over HTTP: the behaviours of ADR-0009. All data is synthetic.
  *
- * Carries over the behaviour of backend/tests/hdc-import.test.cjs (Issues #139, #140). Its tests of an
- * Unfinished Import Undo have no counterpart: what they protected is that an undo is complete before it
- * counts and is recorded once, and that is asserted here. The Dashboard Summaries are in summaries.test.ts.
+ * The Dashboard Summaries that an undo writes are in summaries.test.ts.
  */
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

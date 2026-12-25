@@ -51,16 +51,7 @@ test('createVerifySteps preserves exact offline verification order without insta
   const steps = createVerifySteps();
   assert.deepEqual(
     steps.map((step) => step.id),
-    [
-      'typecheck',
-      'lint',
-      'worker-test',
-      'client-test',
-      'build',
-      'gas-test',
-      'deploy-guards-test',
-      'e2e',
-    ],
+    ['typecheck', 'lint', 'worker-test', 'client-test', 'build', 'e2e'],
   );
 
   for (const step of steps) {
@@ -99,20 +90,11 @@ test('runVerify checks toolchain first and executes every step in order with off
 
   assert.deepEqual(
     executed.map((entry) => entry.id),
-    [
-      'typecheck',
-      'lint',
-      'worker-test',
-      'client-test',
-      'build',
-      'gas-test',
-      'deploy-guards-test',
-      'e2e',
-    ],
+    ['typecheck', 'lint', 'worker-test', 'client-test', 'build', 'e2e'],
   );
   assert.ok(executed.every((entry) => entry.env.pnpm_config_offline === 'true'));
   assert.ok(executed.every((entry) => entry.env.EPI_VERIFY_ACTIVE === '1'));
-  assert.ok(logs.some((line) => line.includes('[verify] 1/9 Checking toolchain')));
+  assert.ok(logs.some((line) => line.includes('[verify] 1/7 Checking toolchain')));
   assert.ok(logs.some((line) => line.includes('Node.js 26.13.0') && line.includes('pnpm 12.9.1')));
 });
 

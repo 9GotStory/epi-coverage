@@ -7,8 +7,7 @@ import type { RuleAgeGroup, RuleSuggestion, StoredVaccineRule } from '@shared/va
 export type DefaultRule = Omit<StoredVaccineRule, 'rule_id' | 'fiscal_year' | 'metric_key'>;
 
 /**
- * Default Target Age in months of every dose column. It must match the table of GAS
- * (docs/features.md §3.6).
+ * Default Target Age in months of every dose column (docs/features.md §3.6).
  *
  * HOSxP names two HBV columns the other way round: `hbv4_date` holds the dose at 4 months and
  * `hbv3_date` the one at 6 months. `opv1_date` and `opv2_date` belong to the Old Polio Regimen. The ages

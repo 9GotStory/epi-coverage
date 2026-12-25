@@ -72,10 +72,6 @@ export interface EpiRecord {
   fiscal_year?: string;
   last_seen_batch?: string;
   is_active?: boolean;
-
-  // AI Analysis
-  ai_analysis?: string;
-  ai_analyzed_at?: string;
 }
 
 export interface VaccineStatus {

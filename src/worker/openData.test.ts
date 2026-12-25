@@ -1,9 +1,6 @@
 /**
  * Issue #253 — aggregate HDC OpenData: the daily sync through the scheduled entry of the Worker, and reading
  * over HTTP. MOPH is faked at the outgoing request. All data is synthetic.
- *
- * Carries over the behaviour of the GAS tests opendata-contracts, opendata-sync-lifecycle,
- * opendata-cache-schema and opendata-router-source (Issues #14, #15, #16, #35, #37).
  */
 import { type OpenDataTable, openDataTableSchema } from '@shared/openData';
 import { env } from 'cloudflare:workers';

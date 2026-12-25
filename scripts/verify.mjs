@@ -98,18 +98,6 @@ export function createVerifySteps({ pnpmCommand = getPnpmCommand() } = {}) {
       args: ['run', 'build'],
     },
     {
-      id: 'gas-test',
-      label: 'GAS unit & contract tests (node --test)',
-      command: pnpmCommand,
-      args: ['run', 'test:gas'],
-    },
-    {
-      id: 'deploy-guards-test',
-      label: 'GAS deployment guard tests (mock-only, non-circular)',
-      command: pnpmCommand,
-      args: ['run', 'test:deploy-guards'],
-    },
-    {
       id: 'e2e',
       label: 'Playwright E2E (loopback-only isolation)',
       command: pnpmCommand,

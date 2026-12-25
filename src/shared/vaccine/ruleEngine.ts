@@ -170,7 +170,7 @@ const resolveMissingRuleNames = (
  * เตรียม rules ที่ดึงจากฐานข้อมูล (แหล่งเดียวคือ vaccine_rules) ก่อนใช้งาน:
  * - ติดป้าย source_aware (ค่าเริ่มต้น true) เพื่อเปิดการตรวจ
  *   "ไฟล์ไม่มีคอลัมน์ที่จำเป็น → ข้อมูลไม่พอประเมิน" ใน evaluateDynamicV1
- * - normalize target_age_months: Google Sheet เก็บค่าว่างเป็น '' → เปลี่ยนเป็น undefined
+ * - normalize target_age_months: ค่าที่ไม่ใช่ตัวเลข เช่น '' → เปลี่ยนเป็น undefined
  */
 export function markSourceAware(rules: VaccineRule[]): VaccineRule[] {
   return rules.map((rule) => ({
