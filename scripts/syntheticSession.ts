@@ -29,7 +29,12 @@ export interface SyntheticAccount {
 
 export function runCf(args: string[]) {
   const cf = process.env.CF_BIN ?? path.join(REPO_ROOT, 'node_modules/.bin/cf'); // tests set CF_BIN
-  return execFileSync(cf, args, { cwd: REPO_ROOT, encoding: 'utf8', stdio: 'pipe' });
+  return execFileSync(cf, args, {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    maxBuffer: 2 ** 28, // the data migration reads whole tables
+  });
 }
 
 export function runSql(target: D1Target, args: string[]) {

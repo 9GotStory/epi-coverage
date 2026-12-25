@@ -121,12 +121,12 @@ epi-coverage/
 │   ├── src/              # Google Apps Script backend
 │   └── tests/            # Offline node --test unit & contract suites
 │
-├── scripts/              # Verification orchestrator, GAS deploy guards & provisioning wizard
+├── scripts/              # Verification orchestrator, GAS deploy guards, provisioning & data migration wizards
 │
 ├── docs/
 │   ├── agent-workflow.md # Layer 3 read-on-demand execution & UI workflow playbook
 │   ├── agents/           # Issue tracker, triage label & domain doc metadata
-│   ├── deployment.md     # Staging & production deployment, provisioning wizard
+│   ├── deployment.md     # Staging & production deployment, provisioning & data migration wizards
 │   ├── features.md
 │   ├── schema.md
 │   ├── spec.md
@@ -151,7 +151,7 @@ Local development and verification require:
 - Git
 - Node.js 26 Active LTS (`.nvmrc`, `engines.node`: `>=26.0.0 <27.0.0`)
 - pnpm 12 (`engines.pnpm`: `>=12.0.0 <13.0.0`)
-- Bash and `jq` (the provisioning wizard and its tests)
+- Bash and `jq` (the wizards and their tests)
 
 Do not commit credentials, tokens, private health data, or production `.env` files.
 
@@ -294,7 +294,7 @@ pnpm verify
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
 3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
-5. Vitest suite for the client, shared code, configuration and provisioning wizard (`pnpm test:client`)
+5. Vitest suite for the client, shared code, configuration, wizards and developer commands (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
 7. GAS unit & contract tests (`pnpm test:gas`)
 8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)
