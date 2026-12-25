@@ -32,6 +32,7 @@ async function resetDatabase() {
   await resetRecords();
   await resetOpenData();
   await env.DB.prepare('DELETE FROM coverage_goals').run();
+  await env.DB.prepare('DELETE FROM legacy_import_receipts').run();
 }
 
 let logged: MockInstance<typeof console.error>;
@@ -93,6 +94,10 @@ async function givenEveryTable() {
     env.DB.prepare(
       `INSERT INTO import_batches VALUES
          ('batch-1', '1yr', 2570, 1, 'merge', 'f', '["06422"]', 1, 0, 0, 'boss@example.test', '2026', NULL)`,
+    ),
+    env.DB.prepare(
+      `INSERT INTO legacy_import_receipts VALUES
+         ('batch-0', 'Epi_1_Year', '2569', 'sync', '2', '[]', '["06422"]', 'uploading', '2026', '', '', '')`,
     ),
     env.DB.prepare(
       `INSERT INTO dashboard_summaries VALUES

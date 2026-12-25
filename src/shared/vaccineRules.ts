@@ -1,4 +1,4 @@
-import { unlessEmpty, z } from './zod';
+import { unlessEmpty, z } from './zod.ts';
 
 /** In the Buddhist Era. */
 export const fiscalYearSchema = z.int().min(2500).max(2999);

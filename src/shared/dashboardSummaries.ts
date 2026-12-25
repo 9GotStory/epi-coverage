@@ -1,5 +1,5 @@
-import { fiscalYearSchema, ruleAgeGroupSchema } from './vaccineRules';
-import { z } from './zod';
+import { fiscalYearSchema, ruleAgeGroupSchema } from './vaccineRules.ts';
+import { z } from './zod.ts';
 
 /** The whole Fiscal Year, or one quarter of it. */
 export const summaryPeriodSchema = z.enum(['all', '1', '2', '3', '4']);

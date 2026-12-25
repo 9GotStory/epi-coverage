@@ -68,6 +68,40 @@ When HDC Data Exchange changes its ZIP password, every Import of a ZIP is refuse
 
 Use one Google OAuth client (type **Web application**) per environment. Its only authorized redirect address is `$APP_URL/api/auth/google/callback`.
 
+## Move the data from Google Sheets
+
+Only the Product Owner decides this. It happens once, after production is [provisioned](#provision-an-environment) and before its first deployment. This wizard takes the spreadsheet of the old app, exported as `.xlsx`, and moves it into the empty production database:
+
+```bash
+scripts/migrate-sheets.sh
+```
+
+You need `jq` and a Cloudflare sign-in. The wizard reads the export on your computer and asks before it writes. `cf` cannot import a large file yet, so the wizard uses Wrangler for that step, with a sign-in of its own. The import happens completely or not at all. For a rehearsal, create another empty D1 database and pass its name to the wizard; with real data in it, treat it like production and delete it afterwards. The wizard refuses `epi-coverage-staging`.
+
+**The export holds individual-level data.** Keep it in a private folder outside this repository, and delete it when you no longer need it. Git ignores every `.xlsx` file here.
+
+The wizard writes nothing if, among other things:
+
+- a Facility Code lost a leading zero;
+- a date or a time is no longer one, or a text may have been cut off;
+- an Import Undo is unfinished;
+- the metric keys of the Vaccine Rules are missing or used twice;
+- a Coverage Goal is not a number from 0 to 100;
+- the database would refuse a row;
+- any table of the database has a row.
+
+It lists each problem by sheet, row and column, never by value. Correct the spreadsheet, export it again and repeat. You can also check an export at any time, long before the move, without a sign-in:
+
+```bash
+node scripts/migrateSheets.ts check /path/to/private/folder/export.xlsx
+```
+
+Sessions and AI values are not moved. Uploads that never finished move to `legacy_import_receipts` as history, not as Batches ([schema.md](schema.md) §2.3).
+
+At the end, the wizard reads every row back from D1 and compares its SHA-256 hash with that of the row it planned from the spreadsheet. The report says `RESULT: MATCH` or `RESULT: MISMATCH`, and is also saved beside the export. It has counts only, so it may go into a public issue. After a `MISMATCH`, do not deploy: create a new empty database and start again.
+
+Run the wizard again on a database that has data to repeat only the comparison. It matches only until the app writes something.
+
 ## Deploy
 
 **Staging:** merge to `main`.

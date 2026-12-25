@@ -13,9 +13,10 @@ const REAL_CF = path.join(REPO_ROOT, 'node_modules/.bin/cf');
 export const ACCOUNT_ID = '0123456789abcdef0123456789abcdef';
 export const STAGING_ID = '33333333-3333-4333-8333-333333333333';
 export const OTHER_ID = '44444444-4444-4444-8444-444444444444';
+export const PRODUCTION_ID = '55555555-5555-4555-8555-555555555555';
 
-// Stands in for `cf`. It records every command line and never contacts Cloudflare: the local and the
-// "remote" staging database are two local ones.
+// Stands in for `cf`. It records every command line and never contacts Cloudflare: the local database and the
+// "remote" ones are all local.
 const FAKE_CF = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE_STATE/calls"
 on() { exec '${REAL_CF}' d1 raw ${LOCAL_D1_ID} --local --persist-to "$FAKE_STATE/$1" "\${@:2}"; }
@@ -26,13 +27,17 @@ case "$*" in
   'd1 raw ${LOCAL_D1_ID} --local '*) on local "\${@:5}" ;;
   'd1 list'*) printf '%s' "$FAKE_DATABASES" ;;
   'd1 raw ${STAGING_ID} '*) on staging "\${@:4}" ;;
+  'd1 raw ${PRODUCTION_ID} '*) on production "\${@:4}" ;;
+  'd1 migrations apply ${PRODUCTION_ID}')
+    exec '${REAL_CF}' d1 migrations apply ${LOCAL_D1_ID} --local --persist-to "$FAKE_STATE/production" ;;
+  'auth whoami --json') echo '{"authenticated":true,"accounts":[{"id":"${ACCOUNT_ID}","name":"Synthetic"}]}' ;;
   *) echo "unexpected: cf $*" >&2; exit 64 ;;
 esac
 `;
 
 /**
- * Runs a developer command against two local databases, one of which stands in for staging. Call it once
- * in a test file: every test starts with both of them migrated and empty.
+ * Runs a developer command, or a wizard, against local databases that stand in for the deployed ones. Call it
+ * once in a test file: every test starts with all of them migrated and empty.
  */
 export function developerCommand(file: string) {
   const command = path.join(import.meta.dirname, file);
@@ -56,20 +61,25 @@ export function developerCommand(file: string) {
   beforeEach(() => {
     state = fs.mkdtempSync(path.join(root, 'state-'));
     fs.writeFileSync(path.join(state, 'cf'), FAKE_CF, { mode: 0o755 });
-    for (const database of ['local', 'staging']) {
+    for (const database of ['local', 'staging', 'production']) {
       fs.cpSync(path.join(root, 'empty'), path.join(state, database), { recursive: true });
     }
   });
 
-  function run(args: string[], env: Record<string, string> = {}) {
-    const result = spawnSync(process.execPath, [command, ...args], {
+  function run(args: string[], env: Record<string, string> = {}, answers: string[] = []) {
+    const program = file.endsWith('.sh') ? 'bash' : process.execPath;
+    const result = spawnSync(program, [command, ...args], {
       encoding: 'utf8',
+      input: answers.map((answer) => `${answer}\n`).join(''),
       env: {
         PATH: process.env.PATH,
         HOME: state,
         CF_BIN: path.join(state, 'cf'),
         FAKE_STATE: state,
-        FAKE_DATABASES: JSON.stringify([{ uuid: STAGING_ID, name: 'epi-coverage-staging' }]),
+        FAKE_DATABASES: JSON.stringify([
+          { uuid: STAGING_ID, name: 'epi-coverage-staging' },
+          { uuid: PRODUCTION_ID, name: 'epi-coverage-production' },
+        ]),
         ...env,
       },
     });
@@ -108,5 +118,8 @@ export function developerCommand(file: string) {
         .map((row) => Object.values(row)),
     );
 
-  return { run, calls, inDatabase, rows, forget };
+  /** A folder of the test, which is also the home folder of the command. */
+  const home = () => state;
+
+  return { run, calls, inDatabase, rows, forget, home };
 }
