@@ -64,7 +64,7 @@ backend/      Plain JS Google Apps Script + Google Sheets, until each behaviour 
 docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, computing and reading Dashboard Summaries, reading, seeding, cloning and saving Vaccine Rules, suggesting their settings, Import, Import Undo, reading Individual EPI Records and the list of Fiscal Years, reading the Audit Log, and the OpenData sync, daily or started by a `superadmin`, and reading what it fetched. `pnpm seed` writes synthetic records. The app no longer calls GAS; `backend/` still serves the old Pages deployment until that is decommissioned.
+The system is moving from GAS + Sheets to one Cloudflare Worker with D1 (`ADR-0016`). Today the Worker serves the app, `/api/health`, sign-in, registration, the Session, user administration, Facility management, reading Coverage Goals, computing and reading Dashboard Summaries, reading, seeding, cloning and saving Vaccine Rules, suggesting their settings, Import, Import Undo, reading Individual EPI Records and the list of Fiscal Years, reading the Audit Log, and the OpenData sync, daily or started by a `superadmin`, and reading what it fetched. In production it also backs up the database to R2 every week. `pnpm seed` writes synthetic records. The app no longer calls GAS; `backend/` still serves the old Pages deployment until that is decommissioned.
 
 - **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of GAS and `src/worker/` imports.
 - **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.
@@ -85,7 +85,8 @@ Treat individual-level health and identity data as sensitive. Never:
 - commit production health records, credentials, tokens, or `.env*` files;
 - include real personal data in test fixtures, logs, documentation, or screenshots;
 - bypass `.gitignore` using `git add -f` for ignored production-data files;
-- delete or commit local untracked `EPI-*YEAR.json` datasets.
+- delete or commit local untracked `EPI-*YEAR.json` datasets;
+- give the backup bucket public access, serve a backup through the app, or copy one into the repository, staging or a local database ([docs/deployment.md](docs/deployment.md#backups)).
 
 Use synthetic or irreversibly anonymized fixtures exclusively in automated tests. If any real personal data or real secret is discovered in tracked files or Git history, **halt immediately and report to the Product Owner as a separate Security Incident** without disclosing raw sensitive values.
 

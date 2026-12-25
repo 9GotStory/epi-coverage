@@ -2,15 +2,16 @@
 
 How the Cloudflare Worker and its D1 database reach staging and production ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)). The GAS backend is still deployed with `backend/deploy.sh`.
 
-|                    | Staging                              | Production                               |
-| ------------------ | ------------------------------------ | ---------------------------------------- |
-| Worker name        | `epi-coverage-staging`               | `epi-coverage`                           |
-| D1 database name   | `epi-coverage-staging`               | `epi-coverage-production`                |
-| Build mode         | `staging`                            | `prod`                                   |
-| Workflow           | `deploy-staging.yml`                 | `deploy-production.yml`                  |
-| Starts             | On every merge to `main`, or by hand | By hand only                             |
-| GitHub Environment | `staging`, `main` only               | `production`, `main` only, with approval |
-| Data               | Synthetic only                       | Real                                     |
+|                    | Staging                              | Production                                  |
+| ------------------ | ------------------------------------ | ------------------------------------------- |
+| Worker name        | `epi-coverage-staging`               | `epi-coverage`                              |
+| D1 database name   | `epi-coverage-staging`               | `epi-coverage-production`                   |
+| Build mode         | `staging`                            | `prod`                                      |
+| Workflow           | `deploy-staging.yml`                 | `deploy-production.yml`                     |
+| Starts             | On every merge to `main`, or by hand | By hand only                                |
+| GitHub Environment | `staging`, `main` only               | `production`, `main` only, with approval    |
+| Data               | Synthetic only                       | Real                                        |
+| Weekly backup      | None                                 | R2 bucket `epi-coverage-production-backups` |
 
 The Worker name is the first part of the `workers.dev` address, so production is at `epi-coverage.<subdomain>.workers.dev`.
 
@@ -28,9 +29,9 @@ scripts/provision.sh staging
 scripts/provision.sh production
 ```
 
-You need `gh` signed in as an administrator of the repository, `jq`, and a Cloudflare sign-in that may create API tokens. The wizard creates the D1 database and a placeholder Worker, walks you through creating the API token, sets up the GitHub Environment, sets Worker secrets, and turns on deployments. It never starts a production deployment.
+You need `gh` signed in as an administrator of the repository, `jq`, and a Cloudflare sign-in that may create API tokens. The wizard creates the D1 database, a placeholder Worker and, for production, the R2 bucket for [backups](#backups), walks you through creating the API token, sets up the GitHub Environment, sets Worker secrets, and turns on deployments. It never starts a production deployment.
 
-Run it again to replace an expired token or to change a Worker secret. It keeps an existing database and Worker, and offers to keep the stored token. It never shows a secret, saves one on your computer or adds one to the repository.
+Run it again to replace an expired token or to change a Worker secret. It keeps an existing database, bucket and Worker, and offers to keep the stored token. It never shows a secret, saves one on your computer or adds one to the repository.
 
 Run it for production signed in to GitHub as the Product Owner, because that account becomes the only approver. GitHub lets repository administrators bypass the approval unless **Allow administrators to bypass configured protection rules** is off in the settings of the `production` Environment.
 
@@ -47,6 +48,8 @@ Run it for production signed in to GitHub as the Product Owner, because that acc
 The database id is not a credential. It is a GitHub secret because workflow logs of a public repository are public, and GitHub hides secrets in them. `APP_URL` does appear in those logs.
 
 Each environment has its own token with two permissions: `Editor` on its own Worker, and `D1 Edit`. Cloudflare cannot limit D1 access to one database, so **the staging token can also reach the production database**. Treat both tokens as production credentials.
+
+Neither token can reach R2. The workflows deploy with `--provision=false`, because `cf` would otherwise look for the bucket and be refused. If the bucket does not exist, the deployment fails: run the wizard.
 
 ### Worker secrets
 
@@ -131,4 +134,60 @@ For history, open the Worker in the Cloudflare dashboard and select **Deployment
 
 ## Go back
 
-Revert the commit on `main` and deploy again. This does not undo a migration. For damaged data, D1 Time Travel can restore the whole database to an earlier moment; everything written since then is lost.
+Revert the commit on `main` and deploy again. This does not undo a migration. For damaged data, D1 Time Travel can restore the whole database to any moment of the last 30 days; everything written since then is lost. For anything older, or if the database itself is gone, use a [backup](#restore-a-backup).
+
+## Backups
+
+Production writes its whole database to the R2 bucket `epi-coverage-production-backups` every Sunday at 03:00 in Thailand, and keeps the 12 most recent files. Each is named after its day, for example `weekly/2026-12-27.sql.gz`, and holds the SQL that builds the database again: the schema and every row of every table.
+
+**The files hold individual-level data.** Never turn on the `r2.dev` address of the bucket or connect a domain to it. The wizard stops if it finds either. Never copy a file into this repository, staging or a local development database.
+
+The Audit Log has one `backup_database` event for each run, by `Cron`:
+
+| `status`  | Meaning                                                                                                                                                                                                                                                                                                                                   |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `success` | `file` was written. `rows` counts the rows of each table. `too_long` is normally 0; it counts rows that the file has but D1 cannot import, because one statement may have only 100,000 bytes. Put those in [with bound values](https://developers.cloudflare.com/d1/best-practices/import-export-data/#resolve-statement-too-long-error). |
+| `failure` | `step` says where: `read_database`, `write_file` or `delete_old_backups`. Older backups are kept, and after `delete_old_backups` the new one is there too. The cause is in the logs of the Worker.                                                                                                                                        |
+
+No event on a Sunday also means that there is no backup. Nobody is notified, so look at the Audit Log from time to time.
+
+### Restore a backup
+
+Only the Product Owner decides this. The backup goes into a new database, so the damaged one stays as it is until you are sure. Everything written after the backup is lost, also a Role or an Approval Status that was taken away since: check the User list afterwards. Try steps 1 to 4 once after the first backup, then delete the new database and the files.
+
+1. Download the file to a private folder outside this repository. Run `cf` as `pnpm exec cf` in the repository, and write to the full path of that folder:
+
+   ```bash
+   pnpm exec cf r2 objects list --bucket-name epi-coverage-production-backups
+   pnpm exec cf r2 objects get weekly/2026-12-27.sql.gz \
+     --bucket-name epi-coverage-production-backups > /path/to/private/folder/backup.sql.gz
+   gunzip /path/to/private/folder/backup.sql.gz
+   ```
+
+2. Create an empty database with a new name, and note its id:
+
+   ```bash
+   pnpm exec cf d1 create --name epi-coverage-production-2 --primary-location-hint apac
+   ```
+
+3. Import the file. `cf` cannot import a large file yet, so this uses Wrangler, which asks you to sign in to Cloudflare. Run it in the private folder:
+
+   ```bash
+   pnpm dlx wrangler login
+   pnpm dlx wrangler d1 execute epi-coverage-production-2 --remote --file=backup.sql
+   ```
+
+4. Compare the number of rows with `rows` in the `backup_database` event of that day, for example:
+
+   ```bash
+   pnpm exec cf d1 query <new database id> --sql "SELECT count(*) FROM epi_records"
+   ```
+
+5. On `main`, put the new name into `cloudflare.config.ts` and into `DATABASE` in `scripts/provision.sh`. The wizard finds the database by its name, and would otherwise point production back to the damaged one.
+6. Point production to the new database, then start and approve a [production deployment](#deploy). It also applies the migrations that are newer than the backup.
+
+   ```bash
+   gh secret set PROD_D1_DATABASE_ID --env production --repo 9GotStory/epi-coverage
+   ```
+
+7. Delete the downloaded files, and run `pnpm dlx wrangler logout`.
