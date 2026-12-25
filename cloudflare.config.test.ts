@@ -21,13 +21,19 @@ describe('cloudflare.config', () => {
     expect(resolve('staging')).toMatchObject({
       worker: {
         name: 'epi-coverage-staging',
-        env: { APP_ENV: { value: 'staging' }, DB: { type: 'd1', id: STAGING_ID } },
+        env: {
+          APP_ENV: { value: 'staging' },
+          DB: { type: 'd1', name: 'epi-coverage-staging', id: STAGING_ID },
+        },
       },
     });
     expect(resolve('prod')).toMatchObject({
       worker: {
-        name: 'epi-coverage-production',
-        env: { APP_ENV: { value: 'production' }, DB: { type: 'd1', id: PROD_ID } },
+        name: 'epi-coverage',
+        env: {
+          APP_ENV: { value: 'production' },
+          DB: { type: 'd1', name: 'epi-coverage-production', id: PROD_ID },
+        },
       },
     });
   });

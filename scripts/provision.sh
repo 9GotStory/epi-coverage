@@ -220,7 +220,7 @@ set_env_secret() {
 }
 
 find_database() {
-  "$CF" d1 list --name "$NAME" | jq -r --arg name "$NAME" '.[] | select(.name == $name) | .uuid'
+  "$CF" d1 list --name "$DATABASE" | jq -r --arg name "$DATABASE" '.[] | select(.name == $name) | .uuid'
 }
 
 # Only "no such Worker" (code 10007) counts as absent. On any other failure the
@@ -265,11 +265,11 @@ token_works() {
 }
 
 case "${1:-}" in
-  staging)    TARGET=staging;    D1_SECRET=STAGING_D1_DATABASE_ID ;;
-  production) TARGET=production; D1_SECRET=PROD_D1_DATABASE_ID ;;
+  staging)    TARGET=staging;    NAME=epi-coverage-staging; D1_SECRET=STAGING_D1_DATABASE_ID ;;
+  production) TARGET=production; NAME=epi-coverage;         D1_SECRET=PROD_D1_DATABASE_ID ;;
   *) echo "Usage: scripts/provision.sh <staging|production>" >&2; exit 1 ;;
 esac
-NAME="epi-coverage-$TARGET" # the Worker and database name in cloudflare.config.ts
+DATABASE="epi-coverage-$TARGET" # this and NAME, the Worker, are as in cloudflare.config.ts
 
 run_wizard() {
 
@@ -313,13 +313,13 @@ pause
 stage "D1 database"
 DATABASE_ID=$(find_database)
 if [[ -n "$DATABASE_ID" ]]; then
-  say "The database $NAME already exists. It is left as it is."
+  say "The database $DATABASE already exists. It is left as it is."
 else
-  confirm "Create the D1 database $NAME in Cloudflare?" || fail "Stopped. Nothing was created."
-  "$CF" d1 create --name "$NAME" --primary-location-hint apac >/dev/null
+  confirm "Create the D1 database $DATABASE in Cloudflare?" || fail "Stopped. Nothing was created."
+  "$CF" d1 create --name "$DATABASE" --primary-location-hint apac >/dev/null
   DATABASE_ID=$(find_database)
   [[ -n "$DATABASE_ID" ]] || fail "The new database was not found. Run this wizard again."
-  say "Created the database $NAME."
+  say "Created the database $DATABASE."
 fi
 pause
 

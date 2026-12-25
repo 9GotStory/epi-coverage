@@ -2,14 +2,17 @@
 
 How the Cloudflare Worker and its D1 database reach staging and production ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)). The GAS backend is still deployed with `backend/deploy.sh`.
 
-|                             | Staging                              | Production                               |
-| --------------------------- | ------------------------------------ | ---------------------------------------- |
-| Worker and D1 database name | `epi-coverage-staging`               | `epi-coverage-production`                |
-| Build mode                  | `staging`                            | `prod`                                   |
-| Workflow                    | `deploy-staging.yml`                 | `deploy-production.yml`                  |
-| Starts                      | On every merge to `main`, or by hand | By hand only                             |
-| GitHub Environment          | `staging`, `main` only               | `production`, `main` only, with approval |
-| Data                        | Synthetic only                       | Real                                     |
+|                    | Staging                              | Production                               |
+| ------------------ | ------------------------------------ | ---------------------------------------- |
+| Worker name        | `epi-coverage-staging`               | `epi-coverage`                           |
+| D1 database name   | `epi-coverage-staging`               | `epi-coverage-production`                |
+| Build mode         | `staging`                            | `prod`                                   |
+| Workflow           | `deploy-staging.yml`                 | `deploy-production.yml`                  |
+| Starts             | On every merge to `main`, or by hand | By hand only                             |
+| GitHub Environment | `staging`, `main` only               | `production`, `main` only, with approval |
+| Data               | Synthetic only                       | Real                                     |
+
+The Worker name is the first part of the `workers.dev` address, so production is at `epi-coverage.<subdomain>.workers.dev`.
 
 Both Workers run the daily OpenData sync ([spec.md](spec.md) §3.1), so staging also asks MOPH once a day. It fetches aggregates that the Ministry publishes, not synthetic data. A new schedule can take 15 minutes to start working.
 

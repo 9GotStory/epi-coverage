@@ -242,7 +242,7 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     'y', // create the database
     '', // database created
     'y', // create the Worker
-    'https://epi-coverage-production.synthetic.workers.dev',
+    'https://epi-coverage.synthetic.workers.dev',
     TOKEN,
     'y', // this GitHub account approves production
     '', // GitHub Environment done
@@ -257,6 +257,7 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     const received = read('received');
     expect(received).toMatch(/"reviewers": \[\s*\{\s*"type": "User",\s*"id": 42/);
     expect(received).toContain(`github production PROD_D1_DATABASE_ID <- ${DATABASE_ID}\n`);
+    expect([read('worker'), read('database')]).toEqual(['epi-coverage', 'epi-coverage-production']);
     expect(read('calls')).not.toContain('gh workflow run');
   });
 

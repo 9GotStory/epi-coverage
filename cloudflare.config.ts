@@ -29,7 +29,7 @@ function worker(
       env: {
         APP_ENV: bindings.text(appEnv),
         COMMIT: bindings.text(commit),
-        DB: bindings.d1({ name, id: databaseId }),
+        DB: bindings.d1({ name: `epi-coverage-${appEnv}`, id: databaseId }),
         // Counted per IP address. One sign-in makes two requests.
         SIGN_IN_LIMIT: bindings.rateLimit({
           namespace: `23900${environment}`,
@@ -72,7 +72,7 @@ export default defineConfig(({ mode }) => {
     // Named `prod` because Vite builds default to `production`, which must stay local.
     case 'prod':
       return worker(
-        'epi-coverage-production',
+        'epi-coverage', // the address staff use: epi-coverage.<subdomain>.workers.dev
         'production',
         databaseIdFrom('PROD_D1_DATABASE_ID'),
         commit,
