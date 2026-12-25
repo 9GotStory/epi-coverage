@@ -1,9 +1,5 @@
 /**
  * Issue #247 — Import over HTTP: Preflight, confirmation and the history of Batches. All data is synthetic.
- *
- * Carries over the behaviour of backend/tests/hdc-import.test.cjs. Its tests of chunks, receipts, the
- * Finalize step and audit repair have no counterpart: what they protected is that a Batch is written once,
- * as a whole and with one event, and that is asserted here.
  */
 import { apiErrorSchema } from '@shared/apiError';
 import { env } from 'cloudflare:workers';

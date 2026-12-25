@@ -12,8 +12,7 @@ export default defineConfig(
   // ESLint does not read .gitignore by itself; untracked scratch scripts sit in the repository root.
   includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
   {
-    // backend/ is Google Apps Script and is never linted; each part goes away once it is ported.
-    ignores: ['backend/**', '.agents/**', '.claude/**', '**/.impeccable/**'],
+    ignores: ['.agents/**', '.claude/**', '**/.impeccable/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

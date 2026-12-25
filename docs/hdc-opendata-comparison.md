@@ -49,8 +49,8 @@ Read `GET /api/opendata/:fiscalYear/:table`. The Worker answers with the `openda
 
 - Synthetic tests for all 4 reports, 12-month accumulation, cross-year/cross-area exclusions, duplicate/mixed cycles, malformed columns, strict rule identity and branch matching, and missing-data behavior.
 - Lazy UI tests confirm that all 4 ages fetch their own `s_epi*` table, never fetch before expansion, do not replace EPI scorecards, and never show an HDC − EPI difference or a Target-mismatch warning, even when the denominators are equal.
-- CI tests/lint/build, backend checks, code review, draft PR before any merge/deployment.
-- **Never automatically update `vaccine_rules`, Google Sheets, or historical `Dashboard_Summaries`.**
+- CI tests/lint/build, code review, draft PR before any merge/deployment.
+- **Never automatically update `vaccine_rules` or historical `dashboard_summaries`.**
 
 ## View 2: HDC Fully Immunized reference panel (Issue #186)
 
@@ -59,7 +59,7 @@ Read `GET /api/opendata/:fiscalYear/:table`. The Worker answers with the `openda
 - The panel shows the HDC figure alone. It computes no HDC − View 2 difference and no Coverage Goal comparison: `s_epi_complete` is a single all-or-nothing numerator/denominator under the Ministry's criteria, and the View 2 rules can differ from them (see #126), so a gap would mix different criteria with different data. In FY2569 its 3/5-year denominators also differed from the corresponding HDC dose reports; do not mix denominators across indicator families.
 - Validation follows the per-dose aggregation contract above, using the annual `target`/`result` columns: exact report `id` and `b_year`, district prefix `5406`, five-digit `hospcode` and eight-digit `areacode` strings, unique `(hospcode,areacode)`, one `date_com` round, non-negative integer counts with `result ≤ target` per row, and a positive total target. Any failure shows "ข้อมูล HDC ไม่ถูกต้อง"; no eligible row shows "ยังไม่มีข้อมูลจาก HDC"; a failed request shows its own error. None of these shows a number, and an EPI value never stands in.
 - The View 2 result is decided by the configured View 2 Vaccine Rules; the imported HDC `record.result` is supporting information and never changes it (ADR-0006, #101). Matching percentages with HDC are not independent evidence that the clinical validation algorithms are identical.
-- This is **frontend-only**. It does not modify `vaccine_rules`, `Dashboard_Summaries`, `s_epi_complete` source history, GAS, HDC imports, or the existing View 1 mapping and source checks. The age-1 source report is also at [HDC Fully Immunized age 1](https://hdc.moph.go.th/pre/public/standard-report-detail/28dd2c7955ce926456240b2ff0100bde?subcatalogId=4df360514655f79f13901ef1181ca1c7).
+- This is **frontend-only**. It does not modify `vaccine_rules`, `dashboard_summaries`, `s_epi_complete` source history, HDC imports, or the existing View 1 mapping and source checks. The age-1 source report is also at [HDC Fully Immunized age 1](https://hdc.moph.go.th/pre/public/standard-report-detail/28dd2c7955ce926456240b2ff0100bde?subcatalogId=4df360514655f79f13901ef1181ca1c7).
 
 **Reversed decision.** View 2 previously had no HDC panel at all, to keep a single HDC comparison location. #90 brought back one panel for the Fully Immunized figure only: it does not repeat the per-dose figures, so View 1 is still the only per-dose comparison.
 

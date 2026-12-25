@@ -1,6 +1,6 @@
 # Deployment
 
-How the Cloudflare Worker and its D1 database reach staging and production ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)). The GAS backend is still deployed with `backend/deploy.sh`.
+How the Cloudflare Worker and its D1 database reach staging and production ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)).
 
 |                    | Staging                              | Production                                  |
 | ------------------ | ------------------------------------ | ------------------------------------------- |

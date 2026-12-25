@@ -28,25 +28,25 @@ Select the lightest workflow justified by impact, complexity, and risk. Core ste
 
 ## 2. Impact-Driven Impeccable 3-Tier UI Overlay
 
-Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / Tier 2 / Tier 3** strictly by **UI impact, complexity, and risk**—never by task label alone (for example, a backend/GAS-only **New Feature** uses **None**, while a visual **Bug Fix** may use **Tier 1**).
+Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / Tier 2 / Tier 3** strictly by **UI impact, complexity, and risk**—never by task label alone (for example, a Worker-only **New Feature** uses **None**, while a visual **Bug Fix** may use **Tier 1**).
 
-| UI Tier    | When to Select                                                                                            | Required Frontend Tools & Sequence                                                                                                                                                                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **None**   | Backend, GAS, Sheets logic, vaccine rules engine, schemas, scripts, docs, governance, CI, or non-UI tasks | **Skip all frontend design skills completely.**                                                                                                                                                                                                                     |
-| **Tier 1** | Low-impact or localized UI tweak (copy, spacing, state fix, single control)                               | Honor incumbent [DESIGN.md](../DESIGN.md) → `impeccable` (scoped polish/fix) → targeted real-browser verification with `playwright-cli`.                                                                                                                            |
-| **Tier 2** | Moderate-impact UI (new screen, component flow, or multi-state surface)                                   | Read incumbent [DESIGN.md](../DESIGN.md) → **Mandatory PO Design Approval** (for new UI surfaces or structural changes) → **Implementation & Craft** (`impeccable`) → static audit (`web-design-guidelines`) → desktop/mobile verification (`playwright-cli`).      |
-| **Tier 3** | High-impact UI (greenfield visual direction or major multi-surface redesign)                              | `frontend-design` (creative direction) → `impeccable` (visual system & Open `DESIGN.md` Spec proposal) → **Mandatory PO Design Approval** → **Implementation** → static audit (`web-design-guidelines`) → full-flow desktop/mobile verification (`playwright-cli`). |
+| UI Tier    | When to Select                                                                                   | Required Frontend Tools & Sequence                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **None**   | Worker routes, D1, vaccine rules engine, schemas, scripts, docs, governance, CI, or non-UI tasks | **Skip all frontend design skills completely.**                                                                                                                                                                                                                     |
+| **Tier 1** | Low-impact or localized UI tweak (copy, spacing, state fix, single control)                      | Honor incumbent [DESIGN.md](../DESIGN.md) → `impeccable` (scoped polish/fix) → targeted real-browser verification with `playwright-cli`.                                                                                                                            |
+| **Tier 2** | Moderate-impact UI (new screen, component flow, or multi-state surface)                          | Read incumbent [DESIGN.md](../DESIGN.md) → **Mandatory PO Design Approval** (for new UI surfaces or structural changes) → **Implementation & Craft** (`impeccable`) → static audit (`web-design-guidelines`) → desktop/mobile verification (`playwright-cli`).      |
+| **Tier 3** | High-impact UI (greenfield visual direction or major multi-surface redesign)                     | `frontend-design` (creative direction) → `impeccable` (visual system & Open `DESIGN.md` Spec proposal) → **Mandatory PO Design Approval** → **Implementation** → static audit (`web-design-guidelines`) → full-flow desktop/mobile verification (`playwright-cli`). |
 
 ### Mandatory PO Design Approval Before Implementation (Tier 2 & Tier 3)
 
 - In **Tier 2**, present the proposed screen/flow layout, state transitions, and any token adjustments against incumbent `DESIGN.md` and obtain explicit PO approval **before** entering the **Implementation & Craft** step.
 - In **Tier 3**, present the creative direction (`frontend-design`) and proposed `DESIGN.md` visual system updates (`impeccable`) and obtain explicit PO approval **before** entering the **Implementation** step.
 
-### GAS Browser Verification Boundaries
+### Browser Verification Boundaries
 
 - **Automated Offline E2E (`e2e/`):** Runs offline against the production build on the local Worker with its own local D1, and signs in by seeding a synthetic Session there (`e2e/localWorker.ts`). Nothing is mocked; all data is synthetic (`e2e/fixtures.ts`). Never use live credentials or real individual health records in automated E2E tests. (`@axe-core/playwright` / automated WCAG 2.2 AA scans are deferred to a separate Accessibility Track.)
-- **Interactive Offline Browser QA (`playwright-cli`):** Run host-level `playwright-cli` against the local Vite dev/preview server using mocked/synthetic data to inspect layout, responsive breakpoints, focus order, and UI states without contacting live GAS or Google Sheets.
-- **Live GAS Browser Verification (Explicit PO Authorization Only):** Only verify against a live GAS Web App deployment when explicitly authorized for a production/staging release check. Confirm CORS behavior, the Apps Script HTTP `302` redirect to `script.googleusercontent.com`, POST-only action handling with `session_id` verification (`docs/spec.md` §3.1), fail-closed `doGet` `405` (`Issue #156`), and JSON body parsing—while never mutating production Sheets and never capturing screenshots or logs containing real personal health data (`AGENTS.md` §5.1).
+- **Interactive Offline Browser QA (`playwright-cli`):** Run host-level `playwright-cli` against the local Vite dev/preview server, which runs the Worker with a local D1, using synthetic data (`pnpm seed`, `pnpm session`) to inspect layout, responsive breakpoints, focus order, and UI states.
+- **Deployed Environments:** Staging holds synthetic data only; check a release there first and sign in as [deployment.md](deployment.md#sign-in-without-a-google-account) describes. Verify against production only when the PO explicitly authorizes it: change no data, and capture no screenshot or log that holds real personal health data (`AGENTS.md` §5.1).
 
 ---
 
@@ -76,9 +76,6 @@ Frontend design rigor is **decoupled from task type**. Select **None / Tier 1 / 
 
 Strictly separate **Governance / Documentation / CI changes** from **Production Releases**:
 
-- **GAS Backend Deployment:**
-  - Never deploy the GAS backend for Governance-only, documentation, or CI changes.
-  - Production GAS releases require explicit PO authorization, green Verification Gates, a diff of remote GAS code against the last deployed commit, and deployment to the **existing** `DEPLOYMENT_ID` via `backend/deploy.sh` (using untracked `backend/deploy.config.sh`).
 - **Cloudflare Worker Deployment:**
   - Follow [deployment.md](deployment.md). Starting a production deployment requires explicit PO authorization.
 - **Cloudflare Pages Deployment:**

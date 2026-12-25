@@ -2,14 +2,17 @@
 
 ## 1. สถาปัตยกรรมระบบ (System Architecture)
 
+Cloudflare Worker ตัวเดียวให้บริการทั้งหน้าเว็บและ `/api/*` ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)):
+
 - **Frontend:** React (SPA)
-- **Backend/API:** Google Apps Script (GAS)
-- **Database:** Google Sheets
-- **Hosting:** Cloudflare Pages (build ล่าสุดก่อนย้ายโครงสร้าง)
+- **Backend/API:** Cloudflare Worker (Hono)
+- **Database:** Cloudflare D1 ([`schema.md`](schema.md))
+- **Hosting:** Cloudflare Workers Static Assets ของ Worker ตัวเดียวกัน
+- **งานตามเวลา:** Cron Trigger ซิงค์ HDC OpenData ทุกวัน และใน production สำรองฐานข้อมูลลง R2 ทุกสัปดาห์
 
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` โดยใช้ D1 เป็นฐานข้อมูล ([ADR-0016](adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การคำนวณและอ่าน Dashboard Summary การอ่าน สร้างค่าเริ่มต้น คัดลอก บันทึก และแนะนำค่าของ Vaccine Rules การนำเข้า การอ่านรายชื่อเด็กและรายการปีงบประมาณ การอ่าน Audit Log และการซิงค์กับการอ่าน HDC OpenData (§3.1) แอปที่รันจาก `main` และ staging ไม่เรียก GAS แล้ว ส่วน Pages + GAS เดิมไม่ได้รับผลกระทบ
+แอปเรียกเฉพาะ `/api/*` ของ origin ตัวเอง staging และ production เป็น Worker คนละตัวและมีฐานข้อมูลของตัวเอง ([`deployment.md`](deployment.md))
 
-## 2. Technology Stack (Frontend)
+## 2. Technology Stack
 
 - **Framework:** Vite + React (TypeScript 100%)
 - **UI & Styling:** Tailwind CSS v4 + Shadcn UI
@@ -21,6 +24,7 @@
 - **Excel Export:** `xlsx` (SheetJS) — ใช้ไลบรารีเดียวกันในการ Export รายชื่อออกเป็นไฟล์ .xlsx
 - **PDF Export:** `jspdf` + `jspdf-autotable` — สร้าง PDF รายชื่อส่ง อสม.
 - **Authentication:** Google OAuth 2.0 (Authorization Code + PKCE) ที่ Worker ทำเองทั้งหมด ฝั่ง browser ไม่มีไลบรารีหรือ script ของ Google
+- **API:** `hono` บน Worker และ `zod` ตรวจคำขอกับคำตอบด้วย schema ชุดเดียวกันทั้งสองฝั่ง (`src/shared/`)
 
 ## 3. Architecture & Code Best Practices
 
@@ -34,9 +38,9 @@
 - **การอ่าน Audit Log (Issue #241):** `GET /api/audit-log` เฉพาะ `admin` และ `superadmin` เรียงใหม่ไปเก่าตาม `timestamp` ไม่ตอบ IP และ User-Agent เพราะไม่มีหน้าใดแสดง
 - **สถานบริการ (Issue #242):** `GET /api/facilities` ตอบสถานบริการทั้งหมดแก่ผู้ใช้ที่เข้าสู่ระบบทุก Role การเปลี่ยนแปลงเฉพาะ `admin` และ `superadmin` `PUT /api/facilities/:hoscode` รับ `{ "hosname" }` เพิ่มสถานบริการ หรือถ้ามีรหัสนี้แล้วเปลี่ยนชื่อและเปิดใช้งาน จึงส่งซ้ำได้อย่างปลอดภัย รหัสต้องเป็นตัวเลข 5 หลัก `PATCH /api/facilities/:hoscode` รับ `{ "is_active" }` เปิดหรือปิดใช้งาน ทั้งสองเขียนเหตุการณ์ใน Audit Log (`add_facility`, `update_facility`) ใน transaction เดียวกัน สำเร็จตอบ `204` ปฏิเสธด้วย `400` (`INVALID_FACILITY`) หรือ `404` (`FACILITY_NOT_FOUND`)
 - **Coverage Goal (Issue #242, [`CONTEXT.md`](../CONTEXT.md) §55):** `GET /api/coverage-goals` เป็น public เพราะ `/dashboard` เป็นสาธารณะ ([ADR-0014](adr/0014-facility-breakdown-is-not-public.md)) ตอบทุกแถวของ `coverage_goals` ([`schema.md`](schema.md) §7) browser เลือกค่าที่ใช้เอง ([`features.md`](features.md) §3.5) ไม่มี route สำหรับแก้ไข
-- **Vaccine Rules (Issue #243, [`CONTEXT.md`](../CONTEXT.md) §19):** `GET /api/vaccine-rules/:fiscalYear/:ageGroup` เป็น public เหมือน `getVaccineRules` ของ GAS ตอบกฎทั้งหมดของปีและกลุ่มอายุนั้นตามลำดับที่เก็บ รวมกฎที่ปิดใช้งาน ไม่ตอบผู้แก้ไขและเวลาแก้ไข การเขียนเฉพาะ `admin` และ `superadmin` `POST /api/vaccine-rules/:fiscalYear/defaults` รับ `{ "replace" }` เขียนกฎค่าเริ่มต้น (`src/worker/defaultVaccineRules.ts`) ถ้า `replace` เป็น `true` จะลบกฎเดิมทั้งปีก่อน `POST /api/vaccine-rules/:fiscalYear/clone` รับ `{ "from" }` คัดลอกกฎของปี `from` มายังปีนี้โดยไม่เปลี่ยนปีต้นทาง ทั้งสองเขียนกฎทั้งปีและเหตุการณ์ใน Audit Log (`seed_vaccine_rules`, `clone_vaccine_rules`) ใน transaction เดียว และตรวจใน transaction นั้นว่าปีปลายทางยังไม่มีกฎ (ยกเว้นเมื่อ `replace`) สำเร็จตอบ `204` ปฏิเสธด้วย `400` (`INVALID_VACCINE_RULES_REQUEST`), `404` (`NO_RULES_TO_CLONE`) หรือ `409` (`RULES_EXIST`)
-- **การบันทึก Vaccine Rules (Issue #244):** `PUT /api/vaccine-rules/:fiscalYear/:ageGroup` เฉพาะ `admin` และ `superadmin` รับ `{ "rules", "deleted_rule_ids" }` คือกฎทั้งชุดของปีและกลุ่มอายุตามที่จะเป็นหลังบันทึก และรหัสของกฎที่จะลบ ลบชุดเดิม เขียนชุดใหม่ตามลำดับในคำขอ และเขียนเหตุการณ์ `batch_save_rules` ใน transaction เดียว ใน transaction นั้นตรวจว่ากฎที่เก็บไว้ยังเหมือนตอนที่อ่านมาตัดสิน การตรวจและค่าที่คงไว้เมื่อไม่ส่งดู [`schema.md`](schema.md) §9 สำเร็จตอบ `204` ปฏิเสธทั้งคำขอด้วย `400` (`INVALID_VACCINE_RULES_REQUEST`) เมื่อค่าผิด หรือ `409` (`RULES_CHANGED`) เมื่อคำขอไม่รู้จักกฎที่คนอื่นเพิ่มหรือลบไปแล้ว หรือมีคนเขียนระหว่างที่ตัดสิน เหตุผลที่เกี่ยวกับกฎข้อเดียวระบุ `rule_id` ของกฎนั้น การแก้กฎเดิมที่คนอื่นบันทึกไว้หลังจากหน้านี้อ่านไม่ถูกตรวจ ค่าที่บันทึกทีหลังชนะเหมือน GAS
-- **การแนะนำค่าของ Vaccine Rules (Issue #246):** `POST /api/vaccine-rules/suggestions` เฉพาะ `admin` และ `superadmin` รับ `{ "rules": [{ "rule_id", "required_fields", "branch_alt_fields" }] }` ของกลุ่มอายุเดียว ซึ่งรวมฉบับร่างที่ยังไม่บันทึกได้ ตอบ `{ "suggestions" }` หนึ่งรายการต่อกฎตามลำดับเดิม มี `target_age_months` (`null` เมื่อไม่รู้จักคอลัมน์ใดเลย) และ `date_checks` คำนวณจากคอลัมน์เข็มของกฎในคำขอกับตารางอายุค่าเริ่มต้นใน `src/worker/defaultVaccineRules.ts` เท่านั้น เหมือน `suggestRuleTargetAges` และ `suggestRuleDateChecks` ของ GAS ยกเว้นอายุเป้าหมายของกฎที่มีทั้ง `je1_date` และ `je2_date` (Issue #281, [`features.md`](features.md) §3.6) ไม่ใช้รายชื่อเด็กหรือกฎที่เก็บไว้ และไม่เขียนอะไร เป็น `POST` ทั้งที่ไม่เปลี่ยนข้อมูล ต่างจาก [ADR-0018](adr/0018-rest-api.md) ข้อ 1 เพราะส่งกฎทั้งชุดในคำขอ คำขอที่อ่านไม่ได้ตอบ `400` (`INVALID_VACCINE_RULES_REQUEST`)
+- **Vaccine Rules (Issue #243, [`CONTEXT.md`](../CONTEXT.md) §19):** `GET /api/vaccine-rules/:fiscalYear/:ageGroup` เป็น public ตอบกฎทั้งหมดของปีและกลุ่มอายุนั้นตามลำดับที่เก็บ รวมกฎที่ปิดใช้งาน ไม่ตอบผู้แก้ไขและเวลาแก้ไข การเขียนเฉพาะ `admin` และ `superadmin` `POST /api/vaccine-rules/:fiscalYear/defaults` รับ `{ "replace" }` เขียนกฎค่าเริ่มต้น (`src/worker/defaultVaccineRules.ts`) ถ้า `replace` เป็น `true` จะลบกฎเดิมทั้งปีก่อน `POST /api/vaccine-rules/:fiscalYear/clone` รับ `{ "from" }` คัดลอกกฎของปี `from` มายังปีนี้โดยไม่เปลี่ยนปีต้นทาง ทั้งสองเขียนกฎทั้งปีและเหตุการณ์ใน Audit Log (`seed_vaccine_rules`, `clone_vaccine_rules`) ใน transaction เดียว และตรวจใน transaction นั้นว่าปีปลายทางยังไม่มีกฎ (ยกเว้นเมื่อ `replace`) สำเร็จตอบ `204` ปฏิเสธด้วย `400` (`INVALID_VACCINE_RULES_REQUEST`), `404` (`NO_RULES_TO_CLONE`) หรือ `409` (`RULES_EXIST`)
+- **การบันทึก Vaccine Rules (Issue #244):** `PUT /api/vaccine-rules/:fiscalYear/:ageGroup` เฉพาะ `admin` และ `superadmin` รับ `{ "rules", "deleted_rule_ids" }` คือกฎทั้งชุดของปีและกลุ่มอายุตามที่จะเป็นหลังบันทึก และรหัสของกฎที่จะลบ ลบชุดเดิม เขียนชุดใหม่ตามลำดับในคำขอ และเขียนเหตุการณ์ `batch_save_rules` ใน transaction เดียว ใน transaction นั้นตรวจว่ากฎที่เก็บไว้ยังเหมือนตอนที่อ่านมาตัดสิน การตรวจและค่าที่คงไว้เมื่อไม่ส่งดู [`schema.md`](schema.md) §9 สำเร็จตอบ `204` ปฏิเสธทั้งคำขอด้วย `400` (`INVALID_VACCINE_RULES_REQUEST`) เมื่อค่าผิด หรือ `409` (`RULES_CHANGED`) เมื่อคำขอไม่รู้จักกฎที่คนอื่นเพิ่มหรือลบไปแล้ว หรือมีคนเขียนระหว่างที่ตัดสิน เหตุผลที่เกี่ยวกับกฎข้อเดียวระบุ `rule_id` ของกฎนั้น การแก้กฎเดิมที่คนอื่นบันทึกไว้หลังจากหน้านี้อ่านไม่ถูกตรวจ ค่าที่บันทึกทีหลังชนะ
+- **การแนะนำค่าของ Vaccine Rules (Issue #246):** `POST /api/vaccine-rules/suggestions` เฉพาะ `admin` และ `superadmin` รับ `{ "rules": [{ "rule_id", "required_fields", "branch_alt_fields" }] }` ของกลุ่มอายุเดียว ซึ่งรวมฉบับร่างที่ยังไม่บันทึกได้ ตอบ `{ "suggestions" }` หนึ่งรายการต่อกฎตามลำดับเดิม มี `target_age_months` (`null` เมื่อไม่รู้จักคอลัมน์ใดเลย) และ `date_checks` คำนวณจากคอลัมน์เข็มของกฎในคำขอกับตารางอายุค่าเริ่มต้นใน `src/worker/defaultVaccineRules.ts` เท่านั้น ([`features.md`](features.md) §3.6) ไม่ใช้รายชื่อเด็กหรือกฎที่เก็บไว้ และไม่เขียนอะไร เป็น `POST` ทั้งที่ไม่เปลี่ยนข้อมูล ต่างจาก [ADR-0018](adr/0018-rest-api.md) ข้อ 1 เพราะส่งกฎทั้งชุดในคำขอ คำขอที่อ่านไม่ได้ตอบ `400` (`INVALID_VACCINE_RULES_REQUEST`)
 - **รายชื่อเด็ก (Issue #245, [`CONTEXT.md`](../CONTEXT.md) §2, §30):** `GET /api/epi-records/:fiscalYear/:ageGroup` ตอบ `{ "records", "as_of" }` แก่ผู้ใช้ที่เข้าสู่ระบบทุก Role เฉพาะ Active Record ตามลำดับที่เก็บ `as_of` คือ As-of Date (§31) หรือ `null` ก่อนการนำเข้าครั้งแรก ขอบเขตหน่วยบริการตัดสินที่ Worker เท่านั้น: `admin`, `superadmin` และผู้ใช้ที่สังกัด `00588` เห็นทั้งอำเภอ หรือเฉพาะหน่วยบริการใน `?hoscode=` (`00588` คือทั้งอำเภอ) ผู้ใช้อื่นได้เฉพาะหน่วยบริการของตนเสมอไม่ว่าจะขออะไร ปฏิเสธด้วย `400` (`INVALID_EPI_RECORDS_REQUEST`) หรือ `403` (`NO_FACILITY`) เมื่อบัญชีไม่มีสังกัด หน้าเว็บส่งรหัสสังกัดของผู้ใช้เองเสมอ การประเมินตาม Vaccine Rules ทำใน browser
 - **การนำเข้าและการย้อนการนำเข้า (Issue #247, #248, #249, [ADR-0020](adr/0020-import-and-import-undo-are-one-transaction.md)):** เฉพาะ `admin` และ `superadmin` จำกัด 20 คำขอต่อนาทีต่อผู้ใช้ (`429` `TOO_MANY_IMPORT_REQUESTS`) คำขอใหญ่ได้ไม่เกิน 10 MB (`413` `IMPORT_FILE_TOO_LARGE`) ทุกคำตอบ ข้อผิดพลาด และ log มีได้เฉพาะจำนวนและรหัสหน่วยบริการ
   - `POST /api/imports/:fiscalYear/:ageGroup/preflight` รับ form ที่มี `file` และ `mode` (`merge` เป็นค่าเริ่มต้น หรือ `sync` คือ Full-File Sync) ตอบผลตรวจ `fingerprint` และ `progress` ไม่เขียนอะไร `progress` คือจำนวน Batch และ Import Undo ที่เคยแตะหน่วยบริการในไฟล์ของกลุ่มอายุและปีนั้น
@@ -46,7 +50,7 @@
   - `GET /api/imports/:fiscalYear/:ageGroup/undo` ตอบตัวอย่าง Import Undo (Issue #249, [ADR-0009](adr/0009-import-undo-is-exact-or-refused.md)) ของ Batch ล่าสุด: `eligible` เป็น `true` พร้อมจำนวนที่จะเปลี่ยนรายหน่วยบริการ หรือ `false` พร้อม `refusal` ไม่เขียนอะไร
   - `POST /api/imports/:fiscalYear/:ageGroup/:batchId/undo` ไม่มี body ย้อน Batch นั้นใน transaction เดียว ปฏิเสธด้วยรหัสเดียวกับ `refusal`: `404` (`NO_BATCH`) หรือ `409` (`ALREADY_UNDONE`, `NEWER_IMPORT`, `UPDATED_EXISTING`, `RECORDS_DIFFER`) ไม่ต้องส่งตัวเลขจากตัวอย่าง เพราะจำนวนที่ย้อนเท่ากับที่ Batch บันทึกไว้เสมอ
   - การตรวจและการยืนยันปฏิเสธด้วย `400` (`INVALID_IMPORT_REQUEST` หรือ `INVALID_IMPORT_FILE` ซึ่ง `message` เป็นเหตุผลภาษาไทยสำหรับผู้นำเข้า) หรือ `409` (`DIFFERENT_FILE`, `REFERENCE_USED`, `TYPED_NUMBER_MISMATCH`, `STALE_PREFLIGHT` เมื่อ `progress` ไม่ใช่ค่าปัจจุบันแล้ว)
-- **รายการปีงบประมาณ (Issue #245):** `GET /api/fiscal-years` เป็น public เหมือน `getAvailableYears` ของ GAS ตอบปีงบประมาณปัจจุบันตามวันปฏิทินไทย รวมกับทุกปีที่มี Active Record หรือ Vaccine Rules เรียงใหม่ไปเก่า
+- **รายการปีงบประมาณ (Issue #245):** `GET /api/fiscal-years` เป็น public ตอบปีงบประมาณปัจจุบันตามวันปฏิทินไทย รวมกับทุกปีที่มี Active Record หรือ Vaccine Rules เรียงใหม่ไปเก่า
 - **Dashboard Summary (Issue #251, #252, [`CONTEXT.md`](../CONTEXT.md) §44):** อ่านจาก `dashboard_summaries` ([`schema.md`](schema.md) §10) route ที่อ่านเป็น public เพราะ `/dashboard` เป็นสาธารณะ Worker คำนวณเองทั้งหมดด้วย engine ใน `src/shared/vaccine/` จากข้อมูลและกฎที่เก็บไว้ ณ วันปฏิทินไทย ไม่มี route ใดรับตัวเลขสรุป การนำเข้าและการย้อนการนำเข้าเขียนสรุปใน transaction ของตัวเอง
   - `GET /api/dashboard-summaries?fiscal_years=2568,2569&period=all` ใช้ทั้งหน้า `/dashboard` (ปีเดียว) และหน้าเปรียบเทียบ (หลายปี) `period` เป็น `all` (ค่าเริ่มต้น) หรือไตรมาส `1`–`4` ตอบไม่เกินหนึ่งสรุปต่อกลุ่มอายุและปี กลุ่มอายุที่ไม่มีสรุปไม่อยู่ในคำตอบ ปีหรือ `period` ที่ไม่ถูกต้องได้ `400` (`INVALID_SUMMARIES_REQUEST`)
   - `GET /api/dashboard-summaries/years` ตอบปีที่มีสรุปทั้งปีของแต่ละกลุ่มอายุ เรียงเก่าไปใหม่ ไม่มีข้อมูลรายหน่วยบริการจึงไม่ตรวจ Session
@@ -56,11 +60,8 @@
 - **คำขอที่เปลี่ยนข้อมูล:** ทุกคำขอที่ไม่ใช่ `GET`/`HEAD`/`OPTIONS` ต้องมี `Origin` ตรงกับ origin ของแอปทุกตัวอักษร ไม่เช่นนั้นตอบ `403`
 - **Content Security Policy:** หน้าเว็บใช้ `public/_headers` ให้ script มาจาก origin ของแอปเท่านั้น ไม่มี inline และไม่มี `eval` และเรียกได้เฉพาะ origin ของแอป คำตอบของ `/api/*` ตั้ง header ใน `src/worker/protections.ts` และเป็น `Cache-Control: no-store` เสมอ
 - **Rate limit:** การเข้าสู่ระบบ 20 คำขอต่อนาทีต่อ IP (หนึ่งครั้งใช้สองคำขอ)
-- **GAS Deployment Settings:** ตั้งค่า Web App ดังนี้: `Execute as: Me (owner)` และ `Who has access: Anyone` เพื่อให้ API รับ Request จากฝั่ง React ได้ (GAS ตรวจสิทธิ์ด้วย `session_id` ในชีต `sessions` ของตัวเอง ซึ่งแอปจาก `main` ไม่ส่งแล้ว)
 - **IP และ User-Agent ใน Audit Log:** Worker อ่านจากคำขอเอง ไม่รับจาก browser
 - **REST API ([ADR-0018](adr/0018-rest-api.md)):** `GET` อ่าน method อื่นเปลี่ยนข้อมูล ใช้ HTTP status จริง ข้อผิดพลาดเป็น `{ "error": { "code", "message" } }` `401` แปลว่า Session End ([`CONTEXT.md`](../CONTEXT.md) §51) อย่างเดียว ส่วนการไม่ได้รับคำตอบจาก Worker (เครือข่ายขัดข้อง คำตอบขาด หรือไม่ใช่ JSON ของ Worker) เป็น Lost Response (§50) ไม่ใช่ Session End
-- **การเข้าสู่ระบบของ Pages + GAS เดิม (จนกว่าจะถูกลบ):** browser ส่ง Google access token ให้ action `loginWithGoogle` หรือ `createUser` GAS ถาม `oauth2.googleapis.com/tokeninfo` ก่อนว่า `aud` ตรงกับ Script Property `GOOGLE_CLIENT_ID` แล้วจึงอ่าน `userinfo` Fail closed: ถ้ายังไม่ได้ตั้ง property นี้ การเข้าสู่ระบบและการลงทะเบียนถูกปฏิเสธทุกคำขอ จึงต้องตั้งก่อน deploy backend จากนั้นออก `session_id` อายุ 24 ชั่วโมงในชีต `sessions` ([`schema.md`](schema.md) §8) ซึ่ง browser เก็บใน `localStorage` ตามคำวินิจฉัย Issue #80
-- **GAS backend จนกว่าจะถูกลบ (Issue #156):** ทุก action เรียกผ่าน `doPost` เท่านั้น `doGet` ตอบ `status` 405 คงที่ทุกครั้ง (fail closed) แอปจาก `main` ไม่เรียก GAS
 - **Facility Breakdown เฉพาะผู้เข้าสู่ระบบ (Issue #200):** `GET /api/dashboard-summaries` ตอบผู้ที่ไม่มี Session เฉพาะฟิลด์ที่ `districtSummarySchema` (`src/shared/dashboardSummaries.ts`) ระบุว่าเป็นสาธารณะ ฟิลด์อื่นรวมถึง `facilityBreakdownV1/V2` ไม่ออกจาก Worker ผู้ที่มี Session ได้ทุกหน่วยบริการไม่ว่า Role ใด และ Session ที่ใช้ไม่ได้ได้ `401` (Session End, [`CONTEXT.md`](../CONTEXT.md) §51) โดยไม่มีสรุป ฝั่ง browser ล้าง query cache เมื่อสถานะเข้าสู่ระบบเปลี่ยน รายละเอียดและเหตุผลอยู่ใน [ADR-0014](adr/0014-facility-breakdown-is-not-public.md)
 
 - **อ่าน HDC OpenData (Issue #253):** `GET /api/opendata/:fiscalYear/:table` ตอบ `{ "records": [...] }` คือแถวของอำเภอจาก `opendata_cache` ([`schema.md`](schema.md)) ตามที่ MOPH ส่งมา เป็น public เพราะเป็นข้อมูลรวมที่กระทรวงเผยแพร่เอง ([ADR-0014](adr/0014-facility-breakdown-is-not-public.md)) ผู้เรียกคือแผง HDC บน `/dashboard` ([`features.md`](features.md) §3.5) `table` คือ `s_epi1`, `s_epi2`, `s_epi3`, `s_epi5` หรือ `s_epi_complete` ชุดข้อมูลหรือปีที่ระบบไม่รู้จัก (ไม่อยู่ใน `GET /api/fiscal-years`) ได้ `400` (`INVALID_OPENDATA_REQUEST`) ยังไม่มีข้อมูลตอบรายการว่าง คำขออ่านนี้ไม่ทำให้เกิดคำขอไป MOPH ไม่ว่ากรณีใด และ browser ไม่ติดต่อ MOPH เอง
@@ -83,12 +84,12 @@
 ### 3.2 ประสิทธิภาพ (Performance & Scalability)
 
 - **Batch Processing:**
-  - การบันทึกข้อมูลลง Google Sheets ผ่าน GAS ต้องจัดกลุ่มข้อมูลเป็น Array 2 มิติ และใช้คำสั่ง `setValues()` เพียงครั้งเดียว
-  - หลีกเลี่ยงการใช้ `setValue()` ภายในลูปเด็ดขาด เพื่อป้องกันปัญหา Time-out (เกิน 6 นาที)
+  - การเขียนที่ต้องสำเร็จพร้อมกันอยู่ใน D1 `batch()` เดียว ซึ่งเป็นหนึ่ง transaction
+  - ขีดจำกัดของ D1 ที่มีผลต่อการออกแบบ: 100 คอลัมน์ต่อตาราง 100 bound parameter ต่อ query และ 2 MB ต่อหนึ่งค่า
 - **Data Formatting:**
   - การจัดการข้อมูลประเภท "รหัสสถานบริการ" (`hoscode`, `bcg_hospcode`, ฯลฯ) ที่มีเลข 0 นำหน้า
   - แปลงเป็น String ทันทีที่อ่านจากไฟล์ (`src/shared/import/`) ก่อนตรวจหรือเขียน
-  - ฝั่ง GAS จะใช้คำสั่ง `range.setNumberFormat("@")` (Plain Text format) ก่อน `setValues()` เสมอ เป็น Best Practice ของ Google API
+  - D1 เก็บเป็น `TEXT` ในตาราง `STRICT` ([`schema.md`](schema.md))
 
 ### 3.3 โครงสร้างโค้ด (Code Structure)
 
@@ -100,4 +101,4 @@
   - `src/client/features/vaccine-5yr` (EPI Tracking วัคซีน 5 ปี — มุมมองที่ 1 และ 2)
   - `src/client/features/upload` (จัดการการนำเข้าไฟล์ Excel/JSON, Import Preflight, Batch Sync และ Import Undo)
   - `src/client/features/admin` (จัดการผู้ใช้, หน่วยบริการ, Vaccine Rules Engine และ Audit Logs)
-- ขอบเขตเลเยอร์ FSD ดังกล่าวช่วยแยกความรับผิดชอบของแต่ละกลุ่มอายุและงานระบบอย่างเป็นระเบียบโดยไม่พึ่งพา GAS/backend โดยตรง
+- ขอบเขตเลเยอร์ FSD ดังกล่าวช่วยแยกความรับผิดชอบของแต่ละกลุ่มอายุและงานระบบอย่างเป็นระเบียบโดยไม่ import โค้ดของ Worker (`src/worker/`)

@@ -3,7 +3,7 @@ import { thaiCalendarDay, thaiFiscalYear } from '@shared/vaccine/calendarDay';
 import { Hono } from 'hono';
 import type { AppEnv } from './env';
 
-/** Public, as on the GAS backend. */
+/** Public, like the pages that let a visitor choose a year. */
 export const fiscalYears = new Hono<AppEnv>();
 
 /**

@@ -33,8 +33,8 @@ Single-context repo:
 │       ├── domain.md
 │       ├── issue-tracker.md
 │       └── triage-labels.md
-├── src/
-└── backend/
+├── migrations/
+└── src/
 ```
 
 ## Use the Glossary's Vocabulary

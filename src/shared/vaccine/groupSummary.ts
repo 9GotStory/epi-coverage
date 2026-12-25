@@ -60,7 +60,7 @@ export function calcGroupSummary(
   _fiscalYear?: number, // ไม่ได้ใช้ — HDC นับ active ทุก record ไม่กรองปี
   rules?: VaccineRule[],
 ): GroupSummary {
-  // HDC นับทุก Active record ในชีต โดยไม่กรองปีงบประมาณ
+  // HDC นับทุก Active record โดยไม่กรองปีงบประมาณ
   const filtered = data;
 
   const total = filtered.length;

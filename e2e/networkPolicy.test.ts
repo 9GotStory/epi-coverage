@@ -12,7 +12,7 @@ describe('E2E loopback-only network policy', () => {
     expect(isLoopbackHostname('localhost.evil.test')).toBe(false);
     expect(isLoopbackHostname('127.0.0.1.evil.test')).toBe(false);
     expect(isLoopbackHostname('192.168.1.10')).toBe(false);
-    expect(isLoopbackHostname('script.google.com')).toBe(false);
+    expect(isLoopbackHostname('accounts.google.com')).toBe(false);
   });
 
   it('allows loopback HTTP/HTTPS requests and non-network browser schemes', () => {
@@ -26,12 +26,9 @@ describe('E2E loopback-only network policy', () => {
     expect(classifyE2ERequest('about:blank')).toBe('allow-non-network');
   });
 
-  it('fails closed on every external or malformed URL (including Google, GAS and MOPH)', () => {
+  it('fails closed on every external or malformed URL (including Google and MOPH)', () => {
     expect(classifyE2ERequest('https://accounts.google.com/gsi/client')).toBe('block-external');
     expect(classifyE2ERequest('https://accounts.google.com/o/oauth2/v2/auth')).toBe(
-      'block-external',
-    );
-    expect(classifyE2ERequest('https://script.google.com/macros/s/fake/exec')).toBe(
       'block-external',
     );
     expect(classifyE2ERequest('https://opendata.moph.go.th/api/report_data')).toBe(

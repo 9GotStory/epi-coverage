@@ -549,7 +549,7 @@ describe('rules-driven View 1 evaluation (no hardcode)', () => {
     expect(result.results).toEqual({});
   });
 
-  it('markSourceAware normalizes empty-string target_age_months from the sheet', () => {
+  it('markSourceAware normalizes an empty-string target_age_months', () => {
     const [normalized] = markSourceAware([v1Rule({ target_age_months: '' as unknown as number })]);
     expect(normalized?.source_aware).toBe(true);
     expect(normalized?.target_age_months).toBeUndefined();

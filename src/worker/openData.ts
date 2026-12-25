@@ -14,7 +14,7 @@ import { selectableFiscalYears } from './fiscalYears';
 import { HAND_OVER_MS, manualSync, takeTurn } from './openDataSync';
 
 /**
- * Aggregate HDC OpenData from the cache. Reading is public, as on the GAS backend (ADR-0014). Only the sync
+ * Aggregate HDC OpenData from the cache. Reading is public (ADR-0014). Only the sync
  * asks MOPH (openDataSync.ts), and only a superadmin can start one. No answer carries what MOPH sent for it.
  */
 export const openData = new Hono<AppEnv>();

@@ -45,28 +45,25 @@ EPI Coverage แสดงผลข้อมูลรายบุคคลจา�
 สถาปัตยกรรมหลักของระบบ:
 
 ```text
-Browser
+Browser (React + TypeScript)
   |
   v
-React + TypeScript
+Cloudflare Worker  ── serves the app and /api/*
   |
-  v
-Google Apps Script
+  +--> Cloudflare D1
   |
-  +--> Google Sheets
+  +--> MOPH/HDC OpenData (scheduled sync)
   |
-  +--> MOPH/HDC OpenData
+  +--> Cloudflare R2 (weekly backup, production only)
 ```
 
 องค์ประกอบหลัก:
 
 - **Frontend:** React SPA + TypeScript + Vite
-- **Backend/API:** Google Apps Script
-- **Persistence:** Google Sheets
+- **Backend/API:** Cloudflare Worker (Hono) ตัวเดียวที่ให้บริการทั้งหน้าเว็บและ `/api/*` ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md))
+- **Persistence:** Cloudflare D1 (`docs/schema.md`)
 - **Authentication:** Google OAuth ผ่าน Cloudflare Worker, Session อยู่ใน cookie ([ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md))
 - **External aggregate data:** MOPH/HDC OpenData ซิงค์โดย Cloudflare Worker วันละครั้งหรือเมื่อ superadmin สั่ง (ADR-0004) และอ่านบน `/dashboard` ผ่าน `GET /api/opendata` (`docs/spec.md` §3.1)
-
-ระบบกำลังย้ายไป Cloudflare Worker ตัวเดียวที่ใช้ D1 เป็นฐานข้อมูล ([ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md)) ปัจจุบัน Worker มี `/api/health` การเข้าสู่ระบบ การลงทะเบียน Session การจัดการผู้ใช้ การจัดการสถานบริการ การอ่าน Coverage Goal การคำนวณและอ่าน Dashboard Summary การอ่าน สร้างค่าเริ่มต้น คัดลอก บันทึก และแนะนำค่าของ Vaccine Rules การอ่านรายชื่อเด็กและรายการปีงบประมาณ การอ่าน Audit Log และการซิงค์กับการอ่าน HDC OpenData แอปที่รันจาก `main` ไม่เรียก GAS แล้ว ส่วน Pages + GAS เดิมยังทำงานจนกว่าจะเลิกใช้
 
 รายละเอียดและข้อจำกัดเชิงสถาปัตยกรรมดูที่ `docs/spec.md` และ `docs/adr/`
 
@@ -89,7 +86,6 @@ Google Apps Script
 - React Hook Form
 - Zod
 - SheetJS
-- zip.js
 - jsPDF
 - Vitest
 - Playwright (`@playwright/test`)
@@ -97,10 +93,13 @@ Google Apps Script
 
 ### Backend
 
-- Google Apps Script
-- Google Sheets
-- JavaScript / CommonJS-oriented tooling
-- Google Apps Script type definitions
+- Cloudflare Workers
+- Cloudflare D1
+- Cloudflare R2 (weekly backup)
+- Hono
+- Zod
+- SheetJS
+- zip.js
 
 ---
 
@@ -114,14 +113,10 @@ epi-coverage/
 │   └── shared/           # Code used by both Worker and client
 │
 ├── migrations/           # Numbered D1 SQL migrations
-├── e2e/                  # Offline Playwright E2E specs (local Worker and D1, GAS mocked)
+├── e2e/                  # Offline Playwright E2E specs (local Worker and D1)
 ├── cloudflare.config.ts  # Worker configuration: local, staging and prod modes
 │
-├── backend/
-│   ├── src/              # Google Apps Script backend
-│   └── tests/            # Offline node --test unit & contract suites
-│
-├── scripts/              # Verification orchestrator, GAS deploy guards, provisioning & data migration wizards
+├── scripts/              # Verification orchestrator, developer commands, provisioning & data migration wizards
 │
 ├── docs/
 │   ├── agent-workflow.md # Layer 3 read-on-demand execution & UI workflow playbook
@@ -213,23 +208,9 @@ pnpm preview
 
 ## Backend
 
-The backend is implemented with Google Apps Script.
+The backend is the Cloudflare Worker in `src/worker/`. It owns persistence, authentication and authorization, Import and Import Undo, Vaccine Rules, Dashboard Summaries, the Audit Log, the OpenData sync and the weekly backup. `docs/spec.md` §3.1 describes every route.
 
-Backend source is maintained under:
-
-```text
-backend/
-```
-
-The GAS application owns backend responsibilities such as:
-
-- persistence;
-- authenticated application operations;
-- imports and synchronization;
-- administrative behavior;
-- vaccine-rule configuration;
-- audit-related behavior;
-- server-side external API integration.
+Its database schema is the numbered SQL files in `migrations/`; `docs/schema.md` says what the data means.
 
 Do not move privileged backend behavior into the browser without an explicit architectural decision.
 
@@ -282,7 +263,7 @@ The repository uses a unified, **100% offline Verification Gate** at the root (`
 
 ### Unified Offline Verification Gate
 
-Run all nine checks in fail-closed order from the repository root:
+Run all seven checks in fail-closed order from the repository root:
 
 ```bash
 pnpm verify
@@ -292,13 +273,11 @@ pnpm verify
 
 1. Node.js 26 / pnpm 12 toolchain check (`.nvmrc` and `package.json` `engines`)
 2. TypeScript typecheck of client, Worker and tooling (`pnpm typecheck`)
-3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `backend/` and `.impeccable/` are ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
+3. ESLint 10 over client, Worker, shared code, scripts and E2E (`pnpm lint`; `.impeccable/` is ignored), then a Prettier check of the whole repository (`pnpm format:check`; `pnpm format` rewrites the files)
 4. Worker HTTP tests against a real local D1 with every migration applied (`pnpm test:worker`)
 5. Vitest suite for the client, shared code, configuration, wizards and developer commands (`pnpm test:client`)
 6. Production build of Worker and client (`pnpm build`)
-7. GAS unit & contract tests (`pnpm test:gas`)
-8. GAS deployment guard tests, mock-only and non-circular (`pnpm test:deploy-guards`)
-9. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`)
+7. Playwright E2E under fail-closed loopback-only network isolation (`pnpm test:e2e`)
 
 To test the verification orchestrator itself:
 
@@ -319,17 +298,9 @@ pnpm build
 
 For interactive development, Vitest watch mode is available (`pnpm test:watch`); `test:watch` is a developer convenience and is not a completion gate.
 
-#### Backend
-
-```bash
-pnpm test:gas
-```
-
-Backend tests use Node's built-in test runner (`node --test`).
-
 #### End-to-End (browser, local Worker and D1, loopback-only isolation)
 
-E2E tests run on the production build served by the local Worker, with the real Content Security Policy and a local D1 of their own that is created anew for every run (Issue #239). A test signs in by seeding a synthetic Session in that database, so no Google account is needed and the app has no entry point made for tests. Calls to the GAS backend are answered with synthetic fixtures, and both a non-loopback network request and a policy violation fail the test. Run them with:
+E2E tests run on the production build served by the local Worker, with the real Content Security Policy and a local D1 of their own that is created anew for every run (Issue #239). A test signs in by seeding a synthetic Session in that database, so no Google account is needed and the app has no entry point made for tests. All data is synthetic, and both a non-loopback network request and a policy violation fail the test. Run them with:
 
 ```bash
 pnpm test:e2e
@@ -343,7 +314,7 @@ The first run requires `pnpm setup:browsers` (Playwright Chromium binary). Spec 
 
 ### Verification Rule
 
-Typechecking, linting, unit testing, building, deploy-guard testing, and E2E testing are separate checks.
+Typechecking, linting, unit testing, building, and E2E testing are separate checks.
 
 A successful build does not imply that tests passed, and a successful test run does not imply that linting, typechecking, or E2E passed.
 
@@ -386,7 +357,7 @@ Complete ADR Index (`ADR-0001`–`ADR-0020`):
 - [ADR-0003](docs/adr/0003-centralize-config-driven-vaccine-rules.md) — Centralize configurable vaccine-rule ownership in the backend (**Accepted**)
 - [ADR-0004](docs/adr/0004-rate-limit-safe-moph-opendata-sync.md) — Use paced, bounded retries for MOPH OpenData synchronization (**Accepted**)
 - [ADR-0005](docs/adr/0005-route-opendata-through-external-relay.md) — Route OpenData acquisition through an external fetch relay (**Deprecated** — Workers runtime rejected at Issue #39 canary; acquisition is direct from the backend to MOPH under ADR-0004)
-- [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md) — The staff-configured `vaccine_rules` sheet is the primary source for follow-up; rule evaluation is authoritative for View 2 (**Accepted**)
+- [ADR-0006](docs/adr/0006-vaccine-rules-sheet-is-staff-owned-primary-source.md) — The staff-configured `vaccine_rules` are the primary source for follow-up; rule evaluation is authoritative for View 2 (**Accepted**)
 - [ADR-0007](docs/adr/0007-mandatory-import-preflight.md) — Every EPI import runs a read-only, server-enforced preflight; risky imports need typed confirmation (**Accepted**)
 - [ADR-0008](docs/adr/0008-vaccine-rule-birth-window-keyed-on-birth-date.md) — A schedule change between cohorts is a per-rule Birth Window keyed on birth date (**Accepted**)
 - [ADR-0009](docs/adr/0009-import-undo-is-exact-or-refused.md) — Import Undo reverses only record activity, exact or refused (**Accepted**)
@@ -398,7 +369,7 @@ Complete ADR Index (`ADR-0001`–`ADR-0020`):
 - [ADR-0015](docs/adr/0015-global-first-multi-agent-and-frontend-design-baseline.md) — Adopt 3-layer Global-First multi-agent governance (`AGENTS.md`, single-line `CLAUDE.md`, read-on-demand `docs/agent-workflow.md`), retire bundled repository skills, align GitHub Issues as sole SSOT, and configure `.impeccable/` ignore hygiene (**Accepted**)
 - [ADR-0016](docs/adr/0016-cloudflare-workers-and-d1-platform.md) — Run the app and its API on one Cloudflare Worker with D1 as the only store (**Accepted**)
 - [ADR-0017](docs/adr/0017-google-sign-in-and-cookie-session.md) — Sign-in is Authorization Code with PKCE handled by the Worker; the Session is an `HttpOnly` cookie stored only as a hash; state-changing requests must come from the app's own origin. (**Accepted**)
-- [ADR-0018](docs/adr/0018-rest-api.md) — REST resources with real HTTP status codes replace the POST-only rule; `401` means only Session End, and a Lost Response is the absence of an answer. (**Accepted**)
+- [ADR-0018](docs/adr/0018-rest-api.md) — REST resources with real HTTP status codes; `401` means only Session End, and a Lost Response is the absence of an answer. (**Accepted**)
 - [ADR-0019](docs/adr/0019-epi-records-in-one-table-with-a-json-column.md) — One table for the Individual EPI Records of every Age Group, with the Record Identity in columns and every other source field in one JSON object, because D1 allows 100 columns per table. (**Accepted**)
 - [ADR-0020](docs/adr/0020-import-and-import-undo-are-one-transaction.md) — An Import, and an Import Undo, is one request and one D1 transaction (**Accepted**)
 
@@ -412,7 +383,7 @@ The repository follows a **3-Layer Global-First Multi-Agent Governance** model (
 
 - **Layer 1 (Host Global — Untouched):** Host-level Global Rules, Global Skills, Global Design Hooks, and user-local settings live outside repository control. The repository bundles zero local skills (no `.agents/skills/`, `.claude/skills/`, or `skills-lock.json`).
 - **Layer 2 (Project Rules SSOT):** Root `AGENTS.md` is the canonical project-wide agent operating contract; `CLAUDE.md` is strictly a single-line adapter (`@AGENTS.md`).
-- **Layer 3 (Read-on-Demand Playbook):** `docs/agent-workflow.md` defines task-proportional workflows, the Impact-Driven Impeccable 3-Tier UI Overlay (with mandatory PO Design Approval before Tier 2/Tier 3 implementation), GAS browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), and Two-Layer Acceptance Verification.
+- **Layer 3 (Read-on-Demand Playbook):** `docs/agent-workflow.md` defines task-proportional workflows, the Impact-Driven Impeccable 3-Tier UI Overlay (with mandatory PO Design Approval before Tier 2/Tier 3 implementation), browser verification boundaries, Governance vs Production Release separation, One Issue per Session (`/clear`), and Two-Layer Acceptance Verification.
 - **Issue Tracker SSOT:** GitHub Issues (`9GotStory/epi-coverage`) via the `gh` CLI is the sole SSOT for specs, tickets, and tracking (`docs/agents/issue-tracker.md`, no `.scratch/` fallback).
 
 Agents must also follow the canonical domain, architecture, data, design, and ADR documentation applicable to each change. Skills do not override the repository's canonical rules.
