@@ -143,6 +143,7 @@ backend/deploy.config.sh
 
 # Data files / PDFs (Exclude PII data)
 *.xlsx
+*.zip
 *.pdf
 
 # Local HDC source records contain personal data

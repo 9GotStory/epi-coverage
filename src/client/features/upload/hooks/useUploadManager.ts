@@ -1,10 +1,11 @@
 import { parseHdcFile } from '@shared/import/parseHdcFile';
-import type {
-  ImportMode,
-  ImportPreflight,
-  ImportUndoPreview,
-  ImportUndoRefusal,
-  TypedConfirmations,
+import {
+  type ImportMode,
+  type ImportPreflight,
+  type ImportUndoPreview,
+  type ImportUndoRefusal,
+  isZipName,
+  type TypedConfirmations,
 } from '@shared/imports';
 import { useState, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -170,8 +171,12 @@ export function useUploadManager() {
       setTotalRows(0);
       const selected = acceptedFiles[0];
       setFile(selected);
-      setStatus('parsing');
       setErrorMsg('');
+      if (isZipName(selected.name)) {
+        setStatus('idle');
+        return; // the browser has no password for it, so there is no preview
+      }
+      setStatus('parsing');
 
       try {
         // Only to show the file and its mistakes at once: the Worker reads and checks it itself

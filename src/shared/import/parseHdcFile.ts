@@ -64,6 +64,12 @@ function readWorkbook(bytes: ArrayBuffer): Row[] {
   );
 }
 
+/** Refuses a file whose name says that it is about another Age Group. */
+export function refuseOtherAge(name: string, age: EpiAge) {
+  const namedAge = name.match(/EPI[-_ ]?([1235])YEAR/i)?.[1];
+  if (namedAge && Number(namedAge) !== age) throw new HdcFileError('กลุ่มอายุที่เลือกไม่ตรงกับชื่อไฟล์');
+}
+
 const REQUIRED_COLUMNS = Object.keys(uploadRowSchema.shape);
 
 /**
@@ -89,8 +95,7 @@ export async function parseHdcFile(file: File, age: EpiAge) {
   const unknown = [...columns].filter((field) => !allowed.includes(field));
   if (unknown.length)
     throw new HdcFileError(`คอลัมน์ไม่รองรับสำหรับกลุ่มอายุ ${age} ปี: ${unknown.join(', ')}`);
-  const namedAge = file.name.match(/EPI[-_ ]?([1235])YEAR/i)?.[1];
-  if (namedAge && Number(namedAge) !== age) throw new HdcFileError('กลุ่มอายุที่เลือกไม่ตรงกับชื่อไฟล์');
+  refuseOtherAge(file.name, age);
   if (![...columns].some((field) => field.endsWith('_date')))
     throw new HdcFileError('ไม่พบคอลัมน์วันที่วัคซีน');
 

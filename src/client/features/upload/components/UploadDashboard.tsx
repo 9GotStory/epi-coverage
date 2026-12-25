@@ -1,4 +1,4 @@
-import type { ImportMode } from '@shared/imports';
+import { type ImportMode, isZipName } from '@shared/imports';
 import { useDropzone } from 'react-dropzone';
 import {
   UploadCloud,
@@ -68,11 +68,13 @@ export function UploadDashboard() {
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
       'application/vnd.ms-excel': ['.xls'],
       'application/json': ['.json'],
+      'application/zip': ['.zip'],
     },
     // Issue #136: a file locks the year selector, so no file is accepted before a year is chosen.
     disabled: !fiscalYear || isUploading || status === 'parsing',
     maxFiles: 1,
   });
+  const isZip = !!file && isZipName(file.name);
 
   return (
     <>
@@ -84,8 +86,8 @@ export function UploadDashboard() {
             นำเข้าข้อมูลวัคซีน (EPI)
           </p>
           <p className="text-[17px] font-normal leading-[1.47] tracking-[-0.374px] text-[#7a7a7a]">
-            อัปโหลดไฟล์ Excel / JSON (.xlsx, .xls, .json) ที่ส่งออกจากระบบ HDC
-            เพื่อปรับปรุงฐานข้อมูลความครอบคลุมการได้รับวัคซีน
+            อัปโหลดไฟล์ ZIP เข้ารหัสจาก HDC Data Exchange ได้เลย ไม่ต้องแตกไฟล์หรือใส่รหัสผ่าน หรือไฟล์ Excel /
+            JSON (.xlsx, .xls, .json) ที่ส่งออกจากระบบ HDC เพื่อปรับปรุงฐานข้อมูลความครอบคลุมการได้รับวัคซีน
           </p>
         </div>
 
@@ -290,11 +292,11 @@ export function UploadDashboard() {
                 className={`mx-auto h-16 w-16 mb-6 transition-colors duration-300 ${isDragActive ? 'text-[#0066cc] animate-bounce' : 'text-[#cccccc]'}`}
               />
               <h3 className="text-[21px] font-semibold text-[#1d1d1f] mb-2 tracking-[0.231px]">
-                ลากไฟล์ Excel หรือ JSON มาวางที่นี่
+                ลากไฟล์ ZIP, Excel หรือ JSON มาวางที่นี่
               </h3>
               <p className="text-[17px] font-normal text-[#7a7a7a] tracking-[-0.374px]">
                 {fiscalYear
-                  ? 'หรือคลิกเพื่อเลือกไฟล์ (รองรับ .xlsx, .xls และ .json)'
+                  ? 'หรือคลิกเพื่อเลือกไฟล์ (รองรับ .zip จาก HDC, .xlsx, .xls และ .json)'
                   : 'เลือกปีงบประมาณก่อนอัปโหลดไฟล์'}
               </p>
             </div>
@@ -313,7 +315,8 @@ export function UploadDashboard() {
                     {file.name}
                   </h3>
                   <p className="text-[14px] font-normal text-[#7a7a7a] tracking-[-0.224px] mt-1">
-                    {totalRows.toLocaleString()} rows • {(file.size / 1024 / 1024).toFixed(2)} MB
+                    {isZip ? 'ไฟล์ ZIP เข้ารหัส' : `${totalRows.toLocaleString()} rows`} •{' '}
+                    {(file.size / 1024 / 1024).toFixed(2)} MB
                   </p>
                 </div>
               </div>
@@ -357,79 +360,91 @@ export function UploadDashboard() {
                 </p>
               ) : (
                 <div className="animate-in fade-in duration-500">
-                  <h4 className="text-[17px] font-semibold text-[#1d1d1f] mb-4 flex items-center gap-3 tracking-[-0.374px]">
-                    ตัวอย่างข้อมูล{' '}
-                    <span className="px-3 py-1 bg-[#f5f5f7] text-[#7a7a7a] rounded-full text-[12px] font-medium">
-                      10 แถวแรก
-                    </span>
-                  </h4>
-                  <div className="overflow-x-auto rounded-[16px] border border-[#e0e0e0]">
-                    <table className="w-full text-[14px] text-left">
-                      <thead className="bg-[#fafafc] text-[#7a7a7a] font-medium border-b border-[#e0e0e0]">
-                        <tr>
-                          <th className="px-4 py-3 whitespace-nowrap">รหัสสถานบริการ</th>
-                          <th className="px-4 py-3 whitespace-nowrap">PID</th>
-                          <th className="px-4 py-3 whitespace-nowrap">เลขบัตรประชาชน</th>
-                          <th className="px-4 py-3 whitespace-nowrap">ชื่อ-สกุล</th>
-                          <th className="px-4 py-3 whitespace-nowrap">เพศ</th>
-                          <th className="px-4 py-3 whitespace-nowrap">วันเกิด</th>
-                          <th className="px-4 py-3 whitespace-nowrap">ผลประเมิน</th>
-                          <th className="px-4 py-3 whitespace-nowrap">ที่อยู่</th>
-                          <th className="px-4 py-3 whitespace-nowrap">ประเภทพื้นที่</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#f0f0f0] bg-white">
-                        {previewData.map((row, i) => (
-                          <tr key={i} className="hover:bg-[#f5f5f7] transition-colors duration-150">
-                            <td className="px-4 py-3 font-mono text-[12px] text-[#1d1d1f]">
-                              {row.hoscode || row.hospcode || row.hosp}
-                            </td>
-                            <td className="px-4 py-3 font-mono text-[12px] text-[#7a7a7a]">
-                              {row.pid}
-                            </td>
-                            <td className="px-4 py-3 font-mono text-[12px] text-[#1d1d1f]">
-                              {row.cid}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap font-medium text-[#1d1d1f]">
-                              {row.name} {row.lname}
-                            </td>
-                            <td className="px-4 py-3 text-[#7a7a7a] text-[12px]">
-                              {String(row.sex) === '1'
-                                ? 'ชาย'
-                                : String(row.sex) === '2'
-                                  ? 'หญิง'
-                                  : row.sex}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-[#7a7a7a] text-[12px]">
-                              {row.birth}{' '}
-                              <span className="text-[#cccccc] text-[11px] ml-1 font-medium">
-                                ({getAgeString(row.birth)})
-                              </span>
-                            </td>
-                            <td className="px-4 py-3">
-                              {row.result ? (
-                                <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium tracking-[0.231px] ${
-                                    row.result.includes('ไม่ผ่าน')
-                                      ? 'bg-[#fff0f0] text-[#ff3b30]'
-                                      : 'bg-[#f0f9f0] text-[#34c759]'
-                                  }`}
-                                >
-                                  {row.result}
-                                </span>
-                              ) : (
-                                '-'
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-[12px] text-[#7a7a7a] max-w-[200px] truncate">
-                              {row.addr || '—'}
-                            </td>
-                            <td className="px-4 py-3">{row.check_typearea || '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  {isZip ? (
+                    <p className="text-[14px] font-normal tracking-[-0.224px] text-[#7a7a7a]">
+                      ไม่มีตัวอย่างข้อมูลของไฟล์ ZIP เข้ารหัส ระบบจะเปิดและตรวจไฟล์เมื่อกด "ตรวจสอบก่อนนำเข้า"
+                      และยังไม่นำเข้าจนกว่าจะยืนยัน
+                    </p>
+                  ) : (
+                    <>
+                      <h4 className="text-[17px] font-semibold text-[#1d1d1f] mb-4 flex items-center gap-3 tracking-[-0.374px]">
+                        ตัวอย่างข้อมูล{' '}
+                        <span className="px-3 py-1 bg-[#f5f5f7] text-[#7a7a7a] rounded-full text-[12px] font-medium">
+                          10 แถวแรก
+                        </span>
+                      </h4>
+                      <div className="overflow-x-auto rounded-[16px] border border-[#e0e0e0]">
+                        <table className="w-full text-[14px] text-left">
+                          <thead className="bg-[#fafafc] text-[#7a7a7a] font-medium border-b border-[#e0e0e0]">
+                            <tr>
+                              <th className="px-4 py-3 whitespace-nowrap">รหัสสถานบริการ</th>
+                              <th className="px-4 py-3 whitespace-nowrap">PID</th>
+                              <th className="px-4 py-3 whitespace-nowrap">เลขบัตรประชาชน</th>
+                              <th className="px-4 py-3 whitespace-nowrap">ชื่อ-สกุล</th>
+                              <th className="px-4 py-3 whitespace-nowrap">เพศ</th>
+                              <th className="px-4 py-3 whitespace-nowrap">วันเกิด</th>
+                              <th className="px-4 py-3 whitespace-nowrap">ผลประเมิน</th>
+                              <th className="px-4 py-3 whitespace-nowrap">ที่อยู่</th>
+                              <th className="px-4 py-3 whitespace-nowrap">ประเภทพื้นที่</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#f0f0f0] bg-white">
+                            {previewData.map((row, i) => (
+                              <tr
+                                key={i}
+                                className="hover:bg-[#f5f5f7] transition-colors duration-150"
+                              >
+                                <td className="px-4 py-3 font-mono text-[12px] text-[#1d1d1f]">
+                                  {row.hoscode || row.hospcode || row.hosp}
+                                </td>
+                                <td className="px-4 py-3 font-mono text-[12px] text-[#7a7a7a]">
+                                  {row.pid}
+                                </td>
+                                <td className="px-4 py-3 font-mono text-[12px] text-[#1d1d1f]">
+                                  {row.cid}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap font-medium text-[#1d1d1f]">
+                                  {row.name} {row.lname}
+                                </td>
+                                <td className="px-4 py-3 text-[#7a7a7a] text-[12px]">
+                                  {String(row.sex) === '1'
+                                    ? 'ชาย'
+                                    : String(row.sex) === '2'
+                                      ? 'หญิง'
+                                      : row.sex}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap text-[#7a7a7a] text-[12px]">
+                                  {row.birth}{' '}
+                                  <span className="text-[#cccccc] text-[11px] ml-1 font-medium">
+                                    ({getAgeString(row.birth)})
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3">
+                                  {row.result ? (
+                                    <span
+                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium tracking-[0.231px] ${
+                                        row.result.includes('ไม่ผ่าน')
+                                          ? 'bg-[#fff0f0] text-[#ff3b30]'
+                                          : 'bg-[#f0f9f0] text-[#34c759]'
+                                      }`}
+                                    >
+                                      {row.result}
+                                    </span>
+                                  ) : (
+                                    '-'
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 text-[12px] text-[#7a7a7a] max-w-[200px] truncate">
+                                  {row.addr || '—'}
+                                </td>
+                                <td className="px-4 py-3">{row.check_typearea || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
 
                   <div className="mt-6 flex justify-end">
                     {/* Issue #111: this only previews; nothing is written until the preflight summary is confirmed. */}
@@ -440,7 +455,7 @@ export function UploadDashboard() {
                       onClick={handleUpload}
                     >
                       <UploadCloud className="mr-2 h-5 w-5" />
-                      ตรวจสอบก่อนนำเข้า {totalRows.toLocaleString()} รายการ
+                      ตรวจสอบก่อนนำเข้า{!isZip && ` ${totalRows.toLocaleString()} รายการ`}
                     </Button>
                   </div>
                 </div>

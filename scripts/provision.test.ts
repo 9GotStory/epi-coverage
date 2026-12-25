@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import config from '../cloudflare.config';
 
 const WIZARD = path.join(import.meta.dirname, 'provision.sh');
 
@@ -12,6 +13,7 @@ const ACCOUNT_ID = 'synthetic-account-id';
 const DATABASE_ID = '33333333-3333-4333-8333-333333333333';
 const TOKEN = 'synthetic-deploy-token';
 const WORKER_SECRET = 'synthetic-worker-secret';
+const ZIP_PASSWORD = 'synthetic zip password';
 
 // Stands in for `cf`, `gh` and the browser. It records every command line and every value it reads
 // from standard input, and keeps "remote" state as files.
@@ -67,6 +69,7 @@ beforeEach(() => {
 
 afterEach(() => {
   fs.rmSync(state, { recursive: true, force: true });
+  vi.unstubAllEnvs();
 });
 
 function read(file: string) {
@@ -101,6 +104,8 @@ const FRESH_STAGING = [
   '', // GitHub Environment done
   'GOOGLE_CLIENT_SECRET',
   WORKER_SECRET,
+  'HDC_ZIP_PASSWORD',
+  ZIP_PASSWORD,
   '', // no more Worker secrets
   'y', // enable deployments
   'y', // start the first staging deployment
@@ -123,7 +128,8 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     expect(received).toContain(
       `worker epi-coverage-staging GOOGLE_CLIENT_SECRET <- ${WORKER_SECRET}\n`,
     );
-    expect(received).not.toContain('github staging GOOGLE_CLIENT_SECRET');
+    expect(received).toContain(`worker epi-coverage-staging HDC_ZIP_PASSWORD <- ${ZIP_PASSWORD}\n`);
+    expect(received).not.toMatch(/github staging (GOOGLE_CLIENT_SECRET|HDC_ZIP_PASSWORD)/);
 
     const calls = read('calls');
     expect(calls).toMatch(
@@ -145,10 +151,27 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
       .readdirSync(state, { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && !['cf', 'gh', 'wslview'].includes(entry.name))
       .map((entry) => fs.readFileSync(path.join(entry.parentPath, entry.name), 'utf8'));
-    for (const secret of [TOKEN, WORKER_SECRET, ACCOUNT_ID]) {
+    for (const secret of [TOKEN, WORKER_SECRET, ZIP_PASSWORD, ACCOUNT_ID]) {
       expect(output).not.toContain(secret);
       expect(files.join('\n')).not.toContain(secret);
     }
+  });
+
+  it.each(['staging', 'production'])('names every secret that a %s deployment needs', (target) => {
+    vi.stubEnv('STAGING_D1_DATABASE_ID', DATABASE_ID);
+    vi.stubEnv('PROD_D1_DATABASE_ID', DATABASE_ID);
+    if (typeof config !== 'function') throw new Error('expected a config function');
+    const mode = target === 'production' ? 'prod' : target;
+    const { worker } = config({ mode, isPreview: false }) as {
+      worker: { env: Record<string, { type?: string }> };
+    };
+    const secrets = Object.keys(worker.env).filter((name) => worker.env[name].type === 'secret');
+
+    const { output } = provision(target, target === 'staging' ? FRESH_STAGING : FRESH_PRODUCTION);
+
+    expect(secrets).toContain('HDC_ZIP_PASSWORD');
+    for (const secret of secrets) expect(output).toContain(secret);
+    expect(output.includes('FIRST_SUPERADMIN_EMAIL')).toBe(target === 'staging');
   });
 
   it('reserves the Worker with a placeholder that has no bindings', () => {

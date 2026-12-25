@@ -7,10 +7,11 @@ import {
   type ImportUndo,
   type ImportUndoPreview,
   type ImportUndoRefusal,
+  isZipName,
   RISK_CONFIRMATIONS,
   type TypedConfirmations,
 } from '@shared/imports';
-import { HdcFileError, parseHdcFile } from '@shared/import/parseHdcFile';
+import { HdcFileError, parseHdcFile, refuseOtherAge } from '@shared/import/parseHdcFile';
 import { AGE_OF } from '@shared/vaccine/hdcSourceFields';
 import { z } from '@shared/zod';
 import { type Context, Hono, type MiddlewareHandler } from 'hono';
@@ -18,6 +19,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { requireAdmin, requireUser } from './access';
 import { addressOf, NO_SUCH_ADDRESS, type Scope } from './address';
 import { auditEvent, type Condition } from './auditLog';
+import { openEncryptedZip } from './encryptedZip';
 import type { AppEnv } from './env';
 import { BATCH_COLUMNS, type BatchRow, fromRow } from './importBatch';
 import {
@@ -114,7 +116,12 @@ const progressOf = (scope: Scope, hoscodes: string[]) => ({
 
 /** Reads the file and compares it with the stored records. Writes nothing. */
 async function examine(c: Context<AppEnv>, scope: Scope, { file, mode }: Upload) {
-  const { rows: parsed } = await parseHdcFile(file, AGE_OF[scope.age_group]);
+  const age = AGE_OF[scope.age_group];
+  refuseOtherAge(file.name, age); // of a ZIP, whose content has a name of its own
+  const { rows: parsed } = await parseHdcFile(
+    isZipName(file.name) ? await openEncryptedZip(file, c.env.HDC_ZIP_PASSWORD) : file,
+    age,
+  );
   const rows = parsed.map(toImportRow);
   const hoscodes = [...new Set(rows.map((row) => row.hoscode))];
   const progress = progressOf(scope, hoscodes);

@@ -406,7 +406,14 @@ pause
 # ── 6 ─────────────────────────────────────────────────────────────────────
 stage "Worker secrets"
 say "Secrets the running app reads are stored in Cloudflare, never in GitHub."
-say "docs/deployment.md lists the ones the app needs today."
+say "The app needs these. A deployment fails while one of them is missing:"
+say "  GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, from the Google OAuth client"
+if [[ "$TARGET" == staging ]]; then
+  say "  FIRST_SUPERADMIN_EMAIL, the Google address of the first superadmin"
+  say "  HDC_ZIP_PASSWORD, a password you make up: staging opens only synthetic ZIPs"
+else
+  say "  HDC_ZIP_PASSWORD, the password of the ZIPs that HDC Data Exchange delivers"
+fi
 step "In Google Cloud Console, the OAuth client must allow this redirect address:"
 say "  $APP_URL/api/auth/google/callback"
 existing=$("$CF" workers secrets list --worker "$NAME" | jq -r '[.[].name] | join(", ")')

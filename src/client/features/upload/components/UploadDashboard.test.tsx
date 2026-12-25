@@ -121,6 +121,33 @@ describe('Issue #136 — no default Fiscal Year on the upload page', () => {
   });
 });
 
+describe('Issue #250 — the encrypted ZIP from HDC Data Exchange', () => {
+  it('is sent as it is, without a preview or a question about its password', async () => {
+    const { container } = renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'ปีงบประมาณ' }), {
+      target: { value: '2569' },
+    });
+    expect(screen.getByText(/รองรับ \.zip .*\.xlsx, \.xls และ \.json/)).toBeTruthy();
+    const zip = new File(['encrypted'], 'EPI-1YEAR.ZIP', { type: 'application/x-zip-compressed' });
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [zip] },
+    });
+
+    const examine = await screen.findByRole('button', { name: 'ตรวจสอบก่อนนำเข้า' });
+    expect(screen.getByText(/ไม่มีตัวอย่างข้อมูลของไฟล์ ZIP เข้ารหัส/)).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(container.querySelector('input[type="password"]')).toBeNull();
+    fireEvent.click(examine);
+    fireEvent.click(await screen.findByRole('button', { name: /ยืนยันนำเข้า/ }));
+
+    await screen.findByText('นำเข้าข้อมูลสำเร็จ');
+    expect(parser.parseHdcFile).not.toHaveBeenCalled();
+    const preflighted = api.preflightImport.mock.calls[0][3] as File;
+    expect([preflighted.name, await preflighted.text()]).toEqual(['EPI-1YEAR.ZIP', 'encrypted']);
+    expect(api.confirmImport.mock.calls[0][3].file).toBe(preflighted);
+  });
+});
+
 describe('Issue #247 — one confirmation imports the whole file', () => {
   const modeSelect = () =>
     screen.getByRole('combobox', { name: 'วิธีปรับปรุงข้อมูล' }) as HTMLSelectElement;
