@@ -3,6 +3,9 @@ import { z } from './zod';
 
 /** Import (`CONTEXT.md` §27) over HTTP (docs/spec.md §3.1). No answer holds individual-level data. */
 
+/** An encrypted ZIP from HDC Data Exchange. Only the Worker can open it (Issue #250). */
+export const isZipName = (name: string) => /\.zip$/i.test(name);
+
 const count = z.number().int().nonnegative();
 
 /** `merge` is the default mode; `sync` is the Full-File Sync (`CONTEXT.md` §29). */

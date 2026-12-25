@@ -47,15 +47,18 @@ Each environment has its own token with two permissions: `Editor` on its own Wor
 
 ### Worker secrets
 
-| Name                     | Environment | Value                                                                              |
-| ------------------------ | ----------- | ---------------------------------------------------------------------------------- |
-| `GOOGLE_CLIENT_ID`       | Both        | Client ID of the Google OAuth client                                               |
-| `GOOGLE_CLIENT_SECRET`   | Both        | Its client secret                                                                  |
-| `FIRST_SUPERADMIN_EMAIL` | Staging     | Google address that becomes the first `superadmin` while the database has no Users |
+| Name                     | Environment | Value                                                                                                               |
+| ------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`       | Both        | Client ID of the Google OAuth client                                                                                |
+| `GOOGLE_CLIENT_SECRET`   | Both        | Its client secret                                                                                                   |
+| `HDC_ZIP_PASSWORD`       | Both        | Production: the password of the encrypted ZIPs from HDC Data Exchange. Staging: one you make up, for synthetic ZIPs |
+| `FIRST_SUPERADMIN_EMAIL` | Staging     | Google address that becomes the first `superadmin` while the database has no Users                                  |
 
-Set all of them for an environment before its first deployment; `cloudflare.config.ts` declares them as required. Production has no `FIRST_SUPERADMIN_EMAIL`, because its Users come from the data migration, which needs an empty database.
+Set all of them for an environment before its first deployment, and a new one before the first deployment that needs it; `cloudflare.config.ts` declares them as required. Production has no `FIRST_SUPERADMIN_EMAIL`, because its Users come from the data migration, which needs an empty database.
 
 In a new staging database, sign in with that address before anyone else registers: one registration is enough for the database to have a User, and then nobody becomes `superadmin`. Registration needs an active Facility, and a new database has none: that `superadmin` adds them under **สถานบริการ** on `/admin`.
+
+When HDC Data Exchange changes its ZIP password, every Import of a ZIP is refused with the reason that the stored password does not open it. Run the wizard again to replace `HDC_ZIP_PASSWORD`; no deployment is needed. Until then, administrators can unpack a ZIP themselves and upload the file in it.
 
 Use one Google OAuth client (type **Web application**) per environment. Its only authorized redirect address is `$APP_URL/api/auth/google/callback`.
 

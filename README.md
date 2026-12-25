@@ -89,6 +89,7 @@ Google Apps Script
 - React Hook Form
 - Zod
 - SheetJS
+- zip.js
 - jsPDF
 - Vitest
 - Playwright (`@playwright/test`)
@@ -183,9 +184,10 @@ To sign in locally, put the Worker's secrets in an untracked `.dev.vars` file at
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 FIRST_SUPERADMIN_EMAIL=...
+HDC_ZIP_PASSWORD=...
 ```
 
-Use a Google OAuth client made for development, and allow the redirect address `http://localhost:5173/api/auth/google/callback` in it. In an empty local database, `FIRST_SUPERADMIN_EMAIL` becomes the first `superadmin`.
+Use a Google OAuth client made for development, and allow the redirect address `http://localhost:5173/api/auth/google/callback` in it. In an empty local database, `FIRST_SUPERADMIN_EMAIL` becomes the first `superadmin`. `HDC_ZIP_PASSWORD` opens the encrypted ZIPs you import; use one you make up, with synthetic ZIPs.
 
 Create the local D1 database, then start the development server, which runs the Worker and the app together:
 

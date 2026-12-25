@@ -42,6 +42,8 @@ function worker(
         }),
         GOOGLE_CLIENT_ID: bindings.secret(),
         GOOGLE_CLIENT_SECRET: bindings.secret(),
+        // Opens the encrypted ZIP that HDC Data Exchange delivers.
+        HDC_ZIP_PASSWORD: bindings.secret(),
         // Production's Users come from the data migration, which needs an empty database (Issue #229).
         ...(appEnv !== 'production' && { FIRST_SUPERADMIN_EMAIL: bindings.secret() }),
       },

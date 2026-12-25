@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { BlobReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
 import { utils, write } from 'xlsx';
 import { dashboardSummariesAnswerSchema } from '../src/shared/dashboardSummaries';
 import { thaiCalendarDay, thaiFiscalYear } from '../src/shared/vaccine/calendarDay';
@@ -222,4 +223,39 @@ test('admin ย้อนการซิงค์ไฟล์ผิดได้�
   await undoYear.selectOption(`ปีงบประมาณ ${FISCAL_YEAR}`);
   await expect(undo.getByText(/การนำเข้าล่าสุดถูกย้อนไปแล้ว/)).toBeVisible();
   await expect(undo.getByRole('button')).toHaveCount(0);
+});
+
+/** The happy path needs the password, which is a secret of the machine: src/worker/encryptedZip.test.ts has it. */
+test('admin ส่งไฟล์ ZIP เข้ารหัสได้โดยไม่ต้องใส่รหัสผ่าน และเห็นเหตุผลเมื่อระบบเปิดไฟล์ไม่ได้', async ({
+  page,
+  context,
+}) => {
+  await signInAs(
+    context,
+    syntheticUser({
+      id: 'e2e-zip-admin',
+      google_id: 'e2e-zip-admin-sub',
+      email: 'e2e-zip-admin@example.test',
+      hoscode: '00588',
+      role: 'admin',
+    }),
+  );
+  const { name, buffer } = workbook([{ cid: 1, lname: 'จำลอง' }]);
+  const zip = new ZipWriter(new Uint8ArrayWriter(), { password: 'a password nobody has set' });
+  await zip.add(name, new BlobReader(new Blob([buffer])));
+
+  await page.goto('/upload');
+  await page
+    .getByRole('combobox', { name: 'ปีงบประมาณ', exact: true })
+    .selectOption({ label: `ปีงบประมาณ ${FISCAL_YEAR}` });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'EPI-1YEAR.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(await zip.close()),
+  });
+  await expect(page.getByText(/ไม่มีตัวอย่างข้อมูลของไฟล์ ZIP เข้ารหัส/)).toBeVisible();
+  await page.getByRole('button', { name: 'ตรวจสอบก่อนนำเข้า' }).click();
+
+  await expect(page.getByText(/รหัสผ่าน ZIP ที่ตั้งไว้ในระบบเปิดไฟล์นี้ไม่ได้/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'ยืนยันนำเข้า' })).toHaveCount(0);
 });

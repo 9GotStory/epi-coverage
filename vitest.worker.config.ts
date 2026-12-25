@@ -13,6 +13,7 @@ export default defineConfig({
           TEST_MIGRATIONS: migrations,
           GOOGLE_CLIENT_ID: 'synthetic-client.apps.example.test',
           GOOGLE_CLIENT_SECRET: 'synthetic-client-secret',
+          HDC_ZIP_PASSWORD: 'synthetic-zip-password',
           FIRST_SUPERADMIN_EMAIL: 'first.superadmin@example.test',
         },
       },

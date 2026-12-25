@@ -111,7 +111,7 @@ Do not infer public-health business rules from general medical knowledge when re
 
 ### 5.4 Import Preflight, Undo & Audit Integrity
 
-- **Mandatory Import Preflight (`ADR-0007`):** Every EPI import runs a read-only, server-enforced preflight; risky imports require typed confirmation. The confirmation sends the file again with the fingerprint of its Preflight, and the Worker repeats the whole check.
+- **Mandatory Import Preflight (`ADR-0007`):** Every EPI import runs a read-only, server-enforced preflight; risky imports require typed confirmation. The confirmation sends the file again with the fingerprint of its Preflight, and the Worker repeats the whole check. Only the Worker opens an encrypted ZIP; its password (`HDC_ZIP_PASSWORD`) never reaches D1, a log, an answer or the browser.
 - **One Transaction (`ADR-0020`):** The Batch, every record change, the Dashboard Summaries and exactly one `cleanup_epi_data` audit event commit in one D1 `batch()`, or nothing does. Only the Worker computes a Dashboard Summary; never accept its numbers from a client. Never add a step between writing and finishing a Batch, or a status for an unfinished one. A confirmation carries a client-generated command reference; the same reference never writes twice.
 - **Exact-or-Refused Import Undo (`ADR-0009`, `ADR-0020`):** Import Undo reverses only record activity, exact or refused (batches that updated existing records cannot be undone), in one transaction. The same condition decides in the preview and inside the transaction; never add a state for an undo that is not finished.
 

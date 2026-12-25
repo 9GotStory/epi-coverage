@@ -6,6 +6,7 @@ import {
   importUndoPreviewSchema,
   importUndoSchema,
 } from '@shared/imports';
+import { BlobReader, BlobWriter, ZipWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
 import { env } from 'cloudflare:workers';
 import { expect } from 'vitest';
 import { utils, write } from 'xlsx';
@@ -43,6 +44,24 @@ export const workbookFile = (rows: Record<string, unknown>[], bookType: 'xlsx' |
   const bytes = write(book, { type: 'array', bookType }) as ArrayBuffer;
   return new File([bytes], bookType === 'xlsx' ? 'EPI.xlsx' : 'EPI.xls');
 };
+
+/** What HDC Data Exchange delivers: one file, encrypted with the password that the Worker holds. `null`: not encrypted. */
+export async function zipFile(
+  files: File[],
+  {
+    password = env.HDC_ZIP_PASSWORD,
+    zipCrypto = false,
+    name = 'EPI.zip',
+  }: { password?: string | null; zipCrypto?: boolean; name?: string } = {},
+) {
+  const zip = new ZipWriter(new BlobWriter(), {
+    password: password ?? undefined,
+    zipCrypto,
+    useWebWorkers: false,
+  });
+  for (const file of files) await zip.add(file.name, new BlobReader(file));
+  return new File([await zip.close()], name);
+}
 
 const asFile = (content: File | unknown[]) =>
   content instanceof File ? content : jsonFile(content, 'EPI.json');
