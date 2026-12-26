@@ -53,6 +53,7 @@ beforeEach(() => {
       worker.auditLogReads++;
       return Response.json({ events: [] });
     }
+    if (url === '/api/backup-status') return Response.json({ state: 'none' });
     if (url !== '/api/opendata/sync') throw new Error(`No fake for ${url}`);
     if (init?.method === 'POST') {
       worker.starts++;
@@ -73,7 +74,7 @@ function open(isSuperadmin = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <AuditLogsTab canSyncOpenData={isSuperadmin} />
+      <AuditLogsTab isSuperadmin={isSuperadmin} />
     </QueryClientProvider>,
   );
   return client;

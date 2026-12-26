@@ -3,6 +3,7 @@ import type { HealthStatus } from '@shared/health';
 import { Hono } from 'hono';
 import { sessionEnded } from './access';
 import { auditLog } from './auditLog';
+import { backupStatus } from './backupStatus';
 import { coverageGoals } from './coverageGoals';
 import { dashboardSummaries } from './dashboardSummaries';
 import type { AppEnv } from './env';
@@ -54,6 +55,7 @@ app.route('/api/epi-records', epiRecords);
 app.route('/api/imports', imports);
 app.route('/api/opendata', openData);
 app.route('/api/audit-log', auditLog);
+app.route('/api/backup-status', backupStatus);
 
 app.get('/api/session', async (c) => {
   const user = await readSession(c);

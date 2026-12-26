@@ -183,7 +183,7 @@ The Audit Log has one `backup_database` event for each run, by `Cron`:
 | `success` | `file` was written. `rows` counts the rows of each table. `too_long` is normally 0; it counts rows that the file has but D1 cannot import, because one statement may have only 100,000 bytes. Put those in [with bound values](https://developers.cloudflare.com/d1/best-practices/import-export-data/#resolve-statement-too-long-error). |
 | `failure` | `step` says where: `read_database`, `write_file` or `delete_old_backups`. Older backups are kept, and after `delete_old_backups` the new one is there too. The cause is in the logs of the Worker.                                                                                                                                        |
 
-No event on a Sunday also means that there is no backup. Nobody is notified, so look at the Audit Log from time to time.
+No event on a Sunday also means that there is no backup. Nobody is notified, but a `superadmin` sees a warning on `/admin` when the latest run failed or when there has been no new backup for more than 8 days. The tab **ประวัติการใช้งาน** shows when the last one was made. An `admin` sees neither, only the events in the Audit Log.
 
 ### Restore a backup
 
