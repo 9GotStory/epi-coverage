@@ -146,15 +146,9 @@ test('admin ตรวจสอบไฟล์ ยืนยัน และนำ
   expect(await summaryTotal(page, '1yr')).toBe(2);
 
   // Summary Regeneration gives the same numbers again and names the Age Groups without data
-  // Pressed again when it fails: another spec that seeds the same SQLite file at that moment locks it, which
-  // one D1 database does not do to itself. A regeneration that keeps failing still fails here
-  await expect(async () => {
-    await page.getByRole('button', { name: 'ประมวลผล Dashboard ใหม่ทั้งหมด' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'ประมวลผล' }).click();
-    await expect(page.getByText(/เด็ก 5 ปี ไม่มีข้อมูลปีนี้ จึงไม่มีสรุป/)).toBeVisible({
-      timeout: 3000,
-    });
-  }).toPass({ timeout: 12_000 });
+  await page.getByRole('button', { name: 'ประมวลผล Dashboard ใหม่ทั้งหมด' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'ประมวลผล' }).click();
+  await expect(page.getByText(/เด็ก 5 ปี ไม่มีข้อมูลปีนี้ จึงไม่มีสรุป/)).toBeVisible();
   expect(await summaryTotal(page, '1yr')).toBe(2);
 });
 
