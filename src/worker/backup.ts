@@ -1,3 +1,4 @@
+import type { BackupStep } from '@shared/backupStatus';
 import { thaiCalendarDay } from '@shared/vaccine/calendarDay';
 import { backgroundEvent, SYSTEM } from './auditLog';
 
@@ -125,7 +126,7 @@ export async function backUpOnSchedule({ DB: db, BACKUPS: bucket }: Cloudflare.E
     ).run();
 
   const file = `${FOLDER}${thaiCalendarDay(dueAt)}.sql.gz`;
-  let step = 'read_database';
+  let step: BackupStep = 'read_database';
   let counts: Counts;
   try {
     const taken = await snapshot(db);

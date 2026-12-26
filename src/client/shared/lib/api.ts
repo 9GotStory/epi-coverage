@@ -1,6 +1,7 @@
 import { apiErrorSchema } from '@shared/apiError';
 import { auditLogAnswerSchema, type AuditEvent } from '@shared/auditLog';
 import { sessionAnswerSchema, type SessionUser } from '@shared/auth';
+import { backupStatusSchema, type BackupStatus } from '@shared/backupStatus';
 import { coverageGoalsAnswerSchema, type CoverageGoal } from '@shared/coverageGoals';
 import {
   dashboardSummariesAnswerSchema,
@@ -369,6 +370,11 @@ export async function fetchOpenData(
   table: OpenDataTable,
 ): Promise<Record<string, unknown>[]> {
   return (await readWorker(`/api/opendata/${fiscalYear}/${table}`, openDataAnswerSchema)).records;
+}
+
+/** Whether the weekly backup of the database works, for a superadmin. */
+export async function fetchBackupStatus(): Promise<BackupStatus> {
+  return readWorker('/api/backup-status', backupStatusSchema);
 }
 
 /** Whether an OpenData sync is running and how the latest one went, for a superadmin. */
