@@ -357,7 +357,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle>จัดการเกณฑ์การประเมินวัคซีน (Vaccine Rules Engine)</CardTitle>
           <CardDescription>
@@ -462,7 +462,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
           </div>
 
           {isAdmin && displayRules.length > 0 && (
-            <div className="flex items-end gap-2 mb-1">
+            <div className="flex flex-wrap items-end gap-2 mb-1">
               {/* Issue #148: only beside existing rules — an empty fiscal year starts from seed or clone */}
               <Button
                 variant="outline"
@@ -533,7 +533,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
                 <p className="text-slate-500 mb-6">
                   คุณสามารถสร้างเกณฑ์เริ่มต้น (Default) หรือคัดลอกเกณฑ์จากปีที่ผ่านมา
                 </p>
-                <div className="flex justify-center gap-4">
+                <div className="flex flex-col justify-center gap-4 sm:flex-row">
                   <Button onClick={handleSeedRules} disabled={isProcessing}>
                     สร้างเกณฑ์เริ่มต้น (Default Rules)
                   </Button>
