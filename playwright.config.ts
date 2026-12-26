@@ -11,6 +11,9 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   timeout: 30_000,
+  // One at a time: a seed writes the Worker's SQLite file from a process of its own, and a write by the
+  // Worker for another spec at that moment fails with SQLITE_BUSY (Issue #299)
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: 'http://127.0.0.1:5199',
