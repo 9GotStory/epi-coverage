@@ -82,7 +82,7 @@ export function AdminDashboard() {
           }}
           className="space-y-6"
         >
-          <TabsList className="bg-white border border-slate-200">
+          <TabsList className="grid w-full auto-rows-[2.75rem] grid-cols-2 bg-white border border-slate-200 group-data-[orientation=horizontal]/tabs:h-auto sm:inline-flex sm:w-fit sm:group-data-[orientation=horizontal]/tabs:h-9">
             <TabsTrigger value="users" className="data-[state=active]:bg-slate-100 font-medium">
               <Users className="w-4 h-4 mr-2" />
               จัดการผู้ใช้งาน
