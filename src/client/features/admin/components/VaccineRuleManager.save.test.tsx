@@ -2,7 +2,8 @@
 /**
  * Issue #244 — the Rules Engine page saves its draft through the Worker: the whole rule set and the
  * rules to delete in one request. After a Lost Response (CONTEXT.md §50) it reads the rules again to
- * find out whether the save ran.
+ * find out whether the save ran. Issue #291 — the page says whether the Dashboard already follows the saved
+ * rules: the Worker computes the summaries of the current and of later Fiscal Years with them.
  *
  * Seam: `VaccineRuleManager` over the real API client, with the Worker faked behind `fetch`. All
  * fixtures are synthetic.
@@ -20,11 +21,14 @@ import { LOST_RESPONSE_MESSAGE } from '../../../shared/lib/api';
 import { getCurrentFiscalYear } from '../../../shared/utils/dateUtils';
 
 const fiscalYear = getCurrentFiscalYear();
-const URL = `/api/vaccine-rules/${fiscalYear}/1yr`;
 // Without a Target Age and Vaccine Date Checks, which the rule form then fills in
-const rule = (rule_id: string, display_name: string): StoredVaccineRule => ({
+const rule = (
+  rule_id: string,
+  display_name: string,
+  fiscal_year = fiscalYear,
+): StoredVaccineRule => ({
   rule_id,
-  fiscal_year: fiscalYear,
+  fiscal_year,
   age_group: '1yr',
   view_type: 1,
   vaccine_group: 'X',
@@ -49,6 +53,7 @@ const noAnswer = () => {
 
 /** The Worker: its rules, whether the next save runs, and how it answers. */
 const worker = {
+  year: fiscalYear,
   rules: [] as StoredVaccineRule[],
   runs: true,
   answer: saved as () => Response,
@@ -57,12 +62,12 @@ const worker = {
 
 beforeEach(() => {
   const rules = [rule('bcg', 'BCG'), rule('dtp', 'DTP เข็ม 1'), rule('opv', 'OPV เข็ม 1')];
-  Object.assign(worker, { rules, runs: true, answer: saved, saves: [] });
+  Object.assign(worker, { year: fiscalYear, rules, runs: true, answer: saved, saves: [] });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
-      expect(url).toBe(URL);
       if (init?.method !== 'PUT') return Response.json({ rules: worker.rules });
+      expect(url).toBe(`/api/vaccine-rules/${worker.year}/1yr`);
       const save = JSON.parse(String(init.body)) as Save;
       worker.saves.push(save);
       if (worker.runs) worker.rules = save.rules;
@@ -78,6 +83,8 @@ beforeEach(() => {
       disconnect() {}
     },
   );
+  // Nor this, which its open Select calls
+  Element.prototype.scrollIntoView = () => undefined;
   vi.spyOn(toast, 'success');
   vi.spyOn(toast, 'error');
 });
@@ -87,14 +94,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const SUMMARY_KEYS = ['dashboardSummaries', 'dashboardSummariesMultiYear', 'dashboardSummaryYears'];
+
 const press = async (name: string) => fireEvent.click(await screen.findByRole('button', { name }));
 const draftBanner = () => screen.queryByText(/ที่ยังไม่ได้บันทึก \(Draft\)/);
 const review = () => screen.queryByText('ยืนยันการบันทึกการเปลี่ยนแปลง');
 
-/** Renames BCG, deletes OPV and confirms the save. */
-async function editAndSave() {
+const DELETION_WARNING = /เกณฑ์ชื่อเดียวกันที่เพิ่มภายหลังจะเป็นตัวชี้วัดใหม่/;
+
+async function chooseYear(year: number) {
+  worker.year = year;
+  const [years] = await screen.findAllByRole('combobox');
+  fireEvent.keyDown(years!, { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: String(year) }));
+}
+
+/** Renames BCG, deletes OPV and confirms the save. Returns what the review says about the deletion. */
+async function editAndSave(year = fiscalYear) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(['availableYears'], [fiscalYear]);
+  client.setQueryData(['availableYears'], [fiscalYear + 1, fiscalYear, fiscalYear - 1]);
+  for (const key of SUMMARY_KEYS) client.setQueryData([key], 'before the save');
   const auth = { user: { role: 'admin' } } as unknown as React.ContextType<typeof AuthContext>;
   const router = createMemoryRouter([{ path: '/', element: <VaccineRuleManager /> }]);
   render(
@@ -104,6 +123,7 @@ async function editAndSave() {
       </AuthContext.Provider>
     </QueryClientProvider>,
   );
+  if (year !== fiscalYear) await chooseYear(year);
   await press('แก้ไขเกณฑ์ BCG');
   fireEvent.change(screen.getByLabelText('ชื่อแสดงผล (Display Name)'), {
     target: { value: 'BCG แรกเกิด' },
@@ -111,7 +131,9 @@ async function editAndSave() {
   await press('ตกลง (บันทึกฉบับร่าง)');
   await press('ลบเกณฑ์ OPV เข็ม 1');
   await press('บันทึกการแก้ไขทั้งหมด (Batch Save)');
+  const warning = (await screen.findByText(DELETION_WARNING)).textContent;
   await press('ยืนยันการบันทึก');
+  return { client, warning };
 }
 
 it('sends the whole rule set and names the deleted rule, then shows what is stored', async () => {
@@ -176,4 +198,33 @@ it('after a Lost Response to a save that never ran, says so and keeps the draft 
   await press('ยืนยันการบันทึก');
   expect(await screen.findByText('บันทึกข้อมูลกฎสำเร็จแล้ว!')).toBeTruthy();
   expect(worker.saves[1]).toEqual(worker.saves[0]);
+});
+
+it.each([
+  ['the current Fiscal Year', fiscalYear],
+  ['a later one', fiscalYear + 1],
+])('after a save of %s, says that the Dashboard follows the rules', async (_what, year) => {
+  const { client, warning } = await editAndSave(year);
+
+  const banner = await screen.findByText(/^สรุป Dashboard/);
+  expect(banner.textContent).toContain(`ปีงบประมาณ ${year}`);
+  expect(banner.textContent).toContain('คำนวณใหม่ตามเกณฑ์ที่บันทึกแล้ว');
+  expect(screen.queryByRole('link', { name: /Re-sync/ })).toBeNull();
+  expect(warning).toContain('จะคำนวณใหม่ตามเกณฑ์ที่เหลือ');
+  for (const key of SUMMARY_KEYS) expect(client.getQueryState([key])?.isInvalidated).toBe(true);
+});
+
+it('after a save of an earlier Fiscal Year, says that its Dashboard is as before and leads to the upload page', async () => {
+  const { warning } = await editAndSave(fiscalYear - 1);
+
+  const banner = await screen.findByText(/^สรุป Dashboard/);
+  expect(banner.textContent).toContain(`ปีงบประมาณ ${fiscalYear - 1} ยังเป็นตัวเลขเดิม`);
+  expect(screen.getByRole('link', { name: /Re-sync/ }).getAttribute('href')).toBe('/upload');
+  expect(warning).toContain('ที่บันทึกไว้แล้วไม่เปลี่ยน');
+
+  // It is about the year that was saved, whichever is on the screen
+  await chooseYear(fiscalYear);
+  expect((await screen.findByText(/^สรุป Dashboard/)).textContent).toContain(
+    `ปีงบประมาณ ${fiscalYear - 1}`,
+  );
 });

@@ -8,7 +8,7 @@ Cloudflare Worker ตัวเดียวให้บริการทั้�
 - **Backend/API:** Cloudflare Worker (Hono)
 - **Database:** Cloudflare D1 ([`schema.md`](schema.md))
 - **Hosting:** Cloudflare Workers Static Assets ของ Worker ตัวเดียวกัน
-- **งานตามเวลา:** Cron Trigger ซิงค์ HDC OpenData ทุกวัน และใน production สำรองฐานข้อมูลลง R2 ทุกสัปดาห์
+- **งานตามเวลา:** Cron Trigger คำนวณ Dashboard Summary ของปีงบประมาณปัจจุบันใหม่ทุกวัน ซิงค์ HDC OpenData ทุกวัน และใน production สำรองฐานข้อมูลลง R2 ทุกสัปดาห์
 
 แอปเรียกเฉพาะ `/api/*` ของ origin ตัวเอง staging และ production เป็น Worker คนละตัวและมีฐานข้อมูลของตัวเอง ([`deployment.md`](deployment.md))
 
@@ -51,10 +51,11 @@ Cloudflare Worker ตัวเดียวให้บริการทั้�
   - `POST /api/imports/:fiscalYear/:ageGroup/:batchId/undo` ไม่มี body ย้อน Batch นั้นใน transaction เดียว ปฏิเสธด้วยรหัสเดียวกับ `refusal`: `404` (`NO_BATCH`) หรือ `409` (`ALREADY_UNDONE`, `NEWER_IMPORT`, `UPDATED_EXISTING`, `RECORDS_DIFFER`) ไม่ต้องส่งตัวเลขจากตัวอย่าง เพราะจำนวนที่ย้อนเท่ากับที่ Batch บันทึกไว้เสมอ
   - การตรวจและการยืนยันปฏิเสธด้วย `400` (`INVALID_IMPORT_REQUEST` หรือ `INVALID_IMPORT_FILE` ซึ่ง `message` เป็นเหตุผลภาษาไทยสำหรับผู้นำเข้า) หรือ `409` (`DIFFERENT_FILE`, `REFERENCE_USED`, `TYPED_NUMBER_MISMATCH`, `STALE_PREFLIGHT` เมื่อ `progress` ไม่ใช่ค่าปัจจุบันแล้ว)
 - **รายการปีงบประมาณ (Issue #245):** `GET /api/fiscal-years` เป็น public ตอบปีงบประมาณปัจจุบันตามวันปฏิทินไทย รวมกับทุกปีที่มี Active Record หรือ Vaccine Rules เรียงใหม่ไปเก่า
-- **Dashboard Summary (Issue #251, #252, [`CONTEXT.md`](../CONTEXT.md) §44):** อ่านจาก `dashboard_summaries` ([`schema.md`](schema.md) §10) route ที่อ่านเป็น public เพราะ `/dashboard` เป็นสาธารณะ Worker คำนวณเองทั้งหมดด้วย engine ใน `src/shared/vaccine/` จากข้อมูลและกฎที่เก็บไว้ ณ วันปฏิทินไทย ไม่มี route ใดรับตัวเลขสรุป การนำเข้าและการย้อนการนำเข้าเขียนสรุปใน transaction ของตัวเอง
+- **Dashboard Summary (Issue #251, #252, [`CONTEXT.md`](../CONTEXT.md) §44):** อ่านจาก `dashboard_summaries` ([`schema.md`](schema.md) §10) route ที่อ่านเป็น public เพราะ `/dashboard` เป็นสาธารณะ Worker คำนวณเองทั้งหมดด้วย engine ใน `src/shared/vaccine/` จากข้อมูลและกฎที่เก็บไว้ ณ วันปฏิทินไทย ไม่มี route ใดรับตัวเลขสรุป การนำเข้า การย้อนการนำเข้า และการเปลี่ยน Vaccine Rules ของปีปัจจุบันหรือปีถัดไปเขียนสรุปใน transaction ของตัวเอง
   - `GET /api/dashboard-summaries?fiscal_years=2568,2569&period=all` ใช้ทั้งหน้า `/dashboard` (ปีเดียว) และหน้าเปรียบเทียบ (หลายปี) `period` เป็น `all` (ค่าเริ่มต้น) หรือไตรมาส `1`–`4` ตอบไม่เกินหนึ่งสรุปต่อกลุ่มอายุและปี กลุ่มอายุที่ไม่มีสรุปไม่อยู่ในคำตอบ ปีหรือ `period` ที่ไม่ถูกต้องได้ `400` (`INVALID_SUMMARIES_REQUEST`)
   - `GET /api/dashboard-summaries/years` ตอบปีที่มีสรุปทั้งปีของแต่ละกลุ่มอายุ เรียงเก่าไปใหม่ ไม่มีข้อมูลรายหน่วยบริการจึงไม่ตรวจ Session
   - `POST /api/dashboard-summaries/:fiscalYear/regenerate` คือ Summary Regeneration ([`CONTEXT.md`](../CONTEXT.md) §45) เฉพาะ `admin` และ `superadmin` ไม่อ่าน body คำนวณทั้ง 4 กลุ่มอายุใหม่และเขียนพร้อมเหตุการณ์ `regenerate_dashboard_summaries` ใน transaction เดียว ส่งซ้ำได้อย่างปลอดภัย ตอบ `{ "fiscal_year", "age_groups", "computed_at" }` โดย `age_groups` คือกลุ่มอายุที่มีสรุปแล้ว กลุ่มอื่นไม่มี Active Record และสรุปเดิมถูกลบ ปีที่ไม่ถูกต้องได้ `400` (`INVALID_SUMMARIES_REQUEST`)
+  - Cron Trigger ของ Worker (`cloudflare.config.ts`) เรียก `src/worker/dailySummaries.ts` ทุกวันเวลา 17:10 UTC คือ 00:10 น. ตามเวลาไทย ทำ Summary Regeneration เดียวกันให้ปีงบประมาณปัจจุบันปีเดียว (Issue #291) สำเร็จแล้วไม่เขียน Audit Log ล้มเหลวเขียน `regenerate_dashboard_summaries` ของ `SYSTEM` (`{"status":"failure","fiscal_year"}`) โดยไม่มีข้อมูลรายบุคคล สาเหตุอยู่ใน log ของ Worker
 - **Secrets:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `HDC_ZIP_PASSWORD` และ `FIRST_SUPERADMIN_EMAIL` เป็น Worker secret ([`deployment.md`](deployment.md)) ในเครื่องอยู่ใน `.dev.vars` ห้าม hardcode และห้าม commit ไฟล์นี้
 - **superadmin คนแรก:** ถ้าตาราง `users` ว่าง บัญชี Google ที่อีเมลยืนยันแล้วและตรงกับ `FIRST_SUPERADMIN_EMAIL` จะเป็น `superadmin` สถานะ `approved` สังกัด `00588` ตอนเข้าสู่ระบบ production ไม่มีค่านี้ เพราะผู้ใช้มาจากการย้ายข้อมูล
 - **คำขอที่เปลี่ยนข้อมูล:** ทุกคำขอที่ไม่ใช่ `GET`/`HEAD`/`OPTIONS` ต้องมี `Origin` ตรงกับ origin ของแอปทุกตัวอักษร ไม่เช่นนั้นตอบ `403`

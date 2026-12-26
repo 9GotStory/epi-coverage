@@ -64,7 +64,7 @@ scripts/      Verification Gate, developer commands, provisioning and data migra
 docs/         Canonical business, schema, spec, ADR, workflow, and agent metadata docs
 ```
 
-One Cloudflare Worker serves the app and its API, with D1 as the only store (`ADR-0016`). It also syncs OpenData every day and, in production, backs up the database to R2 every week. `docs/spec.md` §3.1 describes every route. `pnpm seed` writes synthetic records.
+One Cloudflare Worker serves the app and its API, with D1 as the only store (`ADR-0016`). It also regenerates the Dashboard Summaries of the current Fiscal Year and syncs OpenData every day and, in production, backs up the database to R2 every week. `docs/spec.md` §3.1 describes every route. `pnpm seed` writes synthetic records.
 
 - **Client (Feature-Sliced Design):** `src/client/` is organized into `app/`, `features/`, `pages/`, `shared/`, and `widgets/`. Respect existing FSD layer boundaries; do not move code between layers or introduce speculative abstractions without a concrete requirement. Keep `src/client/` free of `src/worker/` imports, and let only `src/client/shared/lib/api.ts` call the API.
 - **Dev server file access:** The Vite root is the repository root, where untracked health datasets sit. Keep `server.fs.allow` in `vite.config.ts` limited to the app's own folders.

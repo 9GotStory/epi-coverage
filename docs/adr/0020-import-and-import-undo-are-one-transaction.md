@@ -24,6 +24,7 @@ D1 (ADR-0016) runs the statements of one `batch()` as [one transaction](https://
    - **Amended 2026-12-24 (Issue #249):** one condition decides whether a Batch can be undone (ADR-0009). The preview reads it, and the statement that marks the Batch reads it again inside the transaction. A Batch that cannot be undone any more loses its number, which the table refuses, so everything is rolled back. The condition also requires that the stored records match the counts of the Batch. The request therefore brings no numbers from the preview: what it undoes is always what the Batch did. It needs no command reference either, because a Batch is undone at most once.
 7. **The Dashboard Summaries belong to the transaction that changes the records.**
    - **Added 2026-12-24 (Issue #252):** the Worker computes the summaries (`CONTEXT.md` §44) of the records as they will be, before the transaction, because the rule engine cannot run inside it. The transaction then also checks that every Batch, Import Undo and Vaccine Rule of the Fiscal Year and Age Group is still what the summaries were computed from. If not, it writes nothing, and the Worker computes and writes again, at most five times. An Import of another Facility therefore never makes a Preflight stale, but its records are always counted. A Summary Regeneration (§45) writes under the same condition for the whole Fiscal Year. It removes the summaries of an Age Group without Active Records, which ADR-0010 did not allow because a failed reading of a sheet could look like an empty one.
+   - **Added 2026-12-26 (Issue #291):** the summaries also belong to the transaction that changes the Vaccine Rules of the current or a later Fiscal Year. The Worker computes them under the rules as they will be. If a Batch or an Import Undo of that scope commits meanwhile, it computes and writes again. If the rules themselves changed, it refuses the request as before and writes nothing. Time also changes results, so a Cron Trigger runs a Summary Regeneration of the current Fiscal Year every day, shortly after midnight in Thailand. Neither touches an earlier Fiscal Year: that would evaluate its children on the current day and replace a figure that may have been reported.
 
 What the superseded ADRs protected still holds:
 
@@ -49,6 +50,8 @@ What the superseded ADRs protected still holds:
 - Reading a workbook takes CPU time in the Worker. The Workers Free plan allows [10 ms per request](https://developers.cloudflare.com/workers/platform/limits/#cpu-time), which is not enough for a district file; the plan of the account has to allow more before Import is used.
 - `upload_excel` and `confirm_epi_import` events are no longer written. The one event of the Batch holds their counts and typed numbers.
 - Computing the summaries takes CPU time that grows with the children of the Age Group in the whole district, not with the file.
+- Vaccine Rules of the current or a later Fiscal Year cannot be saved while the summaries of their scope cannot be computed or written.
+- A daily regeneration that succeeds changes data without an Audit Log event. The weekly backup recognises changed data by new events, so the two must not run at the same time.
 - An unfinished Import Undo (ADR-0010) can only come from the old platform. The migration refuses to start while one exists (Issue #257).
 
 ## Alternatives Considered
@@ -60,7 +63,7 @@ What the superseded ADRs protected still holds:
 
 ## References
 
-- Issues #229, #247, #248, #249, #252
-- `../../migrations/0007_create_import_batches.sql`, `../../migrations/0008_add_import_undone_at.sql`, `../../src/worker/imports.ts`, `../../src/worker/importPlan.ts`, `../../src/worker/importUndo.ts`, `../../src/worker/summaries.ts`, `../../src/shared/import/`
+- Issues #229, #247, #248, #249, #252, #291
+- `../../migrations/0007_create_import_batches.sql`, `../../migrations/0008_add_import_undone_at.sql`, `../../src/worker/imports.ts`, `../../src/worker/importPlan.ts`, `../../src/worker/importUndo.ts`, `../../src/worker/summaries.ts`, `../../src/worker/dailySummaries.ts`, `../../src/worker/vaccineRules.ts`, `../../src/shared/import/`
 - `../features.md` §2, `../schema.md` §2.2, `../spec.md` §3.1, `../../CONTEXT.md` §27, §28, §44, §45, §47, §48, §50, §52
 - ADR-0007, ADR-0009, ADR-0016, ADR-0018, ADR-0019

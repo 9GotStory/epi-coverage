@@ -77,7 +77,10 @@ async function* dump(db: D1Database, counts: Counts) {
   for (const { type, sql } of schema) if (type !== 'table') yield `${sql};\n`;
 }
 
-/** Whatever the app changes in the data, it writes an event with it, so this tells whether the data changed. */
+/**
+ * Whatever the app changes in the data, it writes an event with it, so this tells whether the data changed. Only
+ * the daily Summary Regeneration writes none, and it is over hours before a backup begins.
+ */
 const lastEvent = (db: D1Database) =>
   db.prepare('SELECT max(rowid) AS last FROM audit_logs').first<number>('last');
 

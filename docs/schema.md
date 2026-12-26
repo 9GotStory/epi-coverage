@@ -143,7 +143,7 @@ Worker เขียน `action` ต่อไปนี้ ชื่ออื่�
 - บัญชี: `login`, `login_refused`, `create_user` (การลงทะเบียน และ superadmin คนแรก), `update_user_status`, `update_user_facility`
 - สถานบริการ: `add_facility`, `update_facility`
 - Vaccine Rules: `seed_vaccine_rules`, `clone_vaccine_rules`, `batch_save_rules` (§9)
-- การนำเข้าและสรุป: `cleanup_epi_data` (การนำเข้า), `undo_epi_import` (การย้อนการนำเข้า), `regenerate_dashboard_summaries`
+- การนำเข้าและสรุป: `cleanup_epi_data` (การนำเข้า), `undo_epi_import` (การย้อนการนำเข้า), `regenerate_dashboard_summaries` (Summary Regeneration ที่ผู้ดูแลสั่ง หรือรอบประจำวันที่ล้มเหลว ซึ่งเป็นของ `SYSTEM` รอบประจำวันที่สำเร็จไม่มีเหตุการณ์)
 - ระบบ: `sync_opendata` (ผลการซิงค์ HDC OpenData รอบประจำวันเป็นของ `SYSTEM` รอบที่สั่งเองเป็นของผู้สั่ง), `start_opendata_sync` (superadmin สั่งซิงค์), `backup_database` (ผลการสำรองฐานข้อมูลรายสัปดาห์ เป็นของ `SYSTEM`)
 
 ## 7. `coverage_goals` (เป้าหมายร้อยละ)
@@ -266,7 +266,7 @@ JSON ที่มี `before_birth` (Boolean), `allow_on_birth` (Boolean), `same
 | `summary`     | Text (JSON) | ตัวเลขสรุปของมุมมองที่ 1 และ 2 โครงสร้างอยู่ที่ `dashboardSummarySchema` ใน `src/shared/dashboardSummaries.ts` |
 | `computed_at` | Text        | เวลาที่คำนวณสรุปชุดนั้น ไม่ใช่เวลาอัปโหลดไฟล์ต้นทาง                                                             |
 
-- ผู้เขียนมีที่เดียวคือ `src/worker/summaries.ts` (Issue #252) ซึ่งแทนที่ทุกแถวของ (กลุ่มอายุ, ปีงบประมาณ) พร้อมกันใน transaction ของการนำเข้า การย้อนการนำเข้า หรือ Summary Regeneration `computed_at` จึงเท่ากันทั้งชุด
+- ผู้เขียนมีที่เดียวคือ `src/worker/summaries.ts` (Issue #252) ซึ่งแทนที่ทุกแถวของ (กลุ่มอายุ, ปีงบประมาณ) พร้อมกันใน transaction ของการนำเข้า การย้อนการนำเข้า การเปลี่ยน Vaccine Rules หรือ Summary Regeneration `computed_at` จึงเท่ากันทั้งชุด
 - ฐานข้อมูลปฏิเสธ `summary` ที่ไม่มี `total`, `view2Coverage` หรือ `view2Passed` เป็นตัวเลข (0 ใช้ได้) ฟิลด์อื่นไม่ถูกตรวจในฐานข้อมูล ผู้เขียนจึงต้องตรวจด้วย `dashboardSummarySchema` ก่อนเขียนทุกครั้ง เพราะแถวที่ไม่ตรงทำให้การอ่านทั้งคำขอล้มเหลว
 - ฟิลด์ที่เพิ่มในภายหลังไม่มีในสรุปรุ่นเก่า และแปลว่าไม่ทราบ ไม่ใช่ 0
 - ฟิลด์ใหม่ใน `summary` ไม่ไปถึงผู้ที่ไม่ได้เข้าสู่ระบบ จนกว่าจะเพิ่มใน `districtSummarySchema` ซึ่งห้ามมีข้อมูลรายหน่วยบริการ ([ADR-0014](adr/0014-facility-breakdown-is-not-public.md))
