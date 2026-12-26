@@ -14,14 +14,7 @@ import { yearOf } from './address';
 import { auditEvent } from './auditLog';
 import type { AppEnv } from './env';
 import { readSession } from './session';
-import {
-  replaceSummaries,
-  selectRecords,
-  summarize,
-  type SummaryRow as ComputedRow,
-  whileUnchanged,
-} from './summaries';
-import { scopeOf } from './vaccineRules';
+import { regenerate } from './summaries';
 
 /** Reading is public, except for the Facility Breakdown (ADR-0014). No route takes numbers from a client. */
 export const dashboardSummaries = new Hono<AppEnv>();
@@ -73,41 +66,21 @@ dashboardSummaries.get('/years', async (c) => {
   return c.json<SummaryYearsAnswer>({ years });
 });
 
-/** Computes the summaries of a Fiscal Year again from the stored records, and writes them all or none. */
-const regenerate = (c: Context<AppEnv>, fiscal_year: number): Promise<SummaryRegeneration> => {
-  const scope = scopeOf(fiscal_year);
-  return whileUnchanged(c, scope, async (unchanged) => {
-    const now = new Date(); // one evaluation date for every Age Group
-    const rows: ComputedRow[] = [];
-    for (const age_group of ruleAgeGroupSchema.options) {
-      const group = { fiscal_year, age_group };
-      const active = await selectRecords(c, group, { sql: 'is_active = 1', params: [] });
-      rows.push(...(await summarize(c, group, active, now)));
-    }
-    const hasRows = (ageGroup: RuleAgeGroup) => rows.some((row) => row.age_group === ageGroup);
-    const age_groups = ruleAgeGroupSchema.options.filter(hasRows);
-    const empty = ruleAgeGroupSchema.options.filter((ageGroup) => !hasRows(ageGroup));
-
-    const [event] = await c.env.DB.batch([
-      auditEvent(
-        c,
-        c.var.user,
-        'regenerate_dashboard_summaries',
-        `Regenerated the Dashboard Summaries of fiscal_year=${fiscal_year}, ` +
-          `evaluated on ${thaiCalendarDay(now)}; computed [${age_groups.join(', ')}]; ` +
-          `without Active Records [${empty.join(', ')}]`,
-        now,
-        unchanged,
-      ),
-      ...replaceSummaries(c, scope, rows, now, unchanged),
-    ]);
-    if (event!.meta.changes === 0) throw new Error('Records or Vaccine Rules changed meanwhile');
-    return { fiscal_year, age_groups, computed_at: now.toISOString() };
-  });
-};
-
 dashboardSummaries.post('/:fiscalYear/regenerate', requireUser, requireAdmin, async (c) => {
   const fiscalYear = yearOf(c);
   if (!fiscalYear.success) return invalidRequest(c, 'No such Fiscal Year.');
-  return c.json<SummaryRegeneration>(await regenerate(c, fiscalYear.data));
+  const done = await regenerate(c.env.DB, fiscalYear.data, (ageGroups, at, onlyIf) => {
+    const empty = ruleAgeGroupSchema.options.filter((ageGroup) => !ageGroups.includes(ageGroup));
+    return auditEvent(
+      c,
+      c.var.user,
+      'regenerate_dashboard_summaries',
+      `Regenerated the Dashboard Summaries of fiscal_year=${fiscalYear.data}, ` +
+        `evaluated on ${thaiCalendarDay(at)}; computed [${ageGroups.join(', ')}]; ` +
+        `without Active Records [${empty.join(', ')}]`,
+      at,
+      onlyIf,
+    );
+  });
+  return c.json<SummaryRegeneration>(done);
 });
