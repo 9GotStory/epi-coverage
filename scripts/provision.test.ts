@@ -116,6 +116,7 @@ const FRESH_STAGING = [
   'HDC_ZIP_PASSWORD',
   ZIP_PASSWORD,
   '', // no more Worker secrets
+  'y', // the redirect address is in Google
   'y', // enable deployments
   'y', // start the first staging deployment
 ];
@@ -204,6 +205,7 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
       TOKEN,
       '', // GitHub Environment done
       '', // no Worker secrets
+      'y', // the redirect address is in Google
       'y', // enable deployments
       'n', // do not start a deployment
     ]);
@@ -238,6 +240,7 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
         'GOOGLE_CLIENT_SECRET',
         WORKER_SECRET,
         '', // no more Worker secrets
+        'y', // the redirect address is in Google
         'n', // leave deployments off
         'n', // do not start a deployment
       ],
@@ -281,6 +284,7 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     'y', // this GitHub account approves production
     '', // GitHub Environment done
     '', // no Worker secrets
+    'y', // the redirect address is in Google
     'y', // enable deployments
   ];
 
@@ -346,6 +350,24 @@ describe('provisioning wizard', { timeout: 30_000 }, () => {
     expect(status).toBe(1);
     expect(output).toContain('no secret was stored');
     expect(read('calls')).not.toContain('gh secret set');
+  });
+
+  it.each([
+    ['staging', 'https://epi-coverage-staging.synthetic.workers.dev'],
+    ['production', 'https://epi-coverage.synthetic.workers.dev'],
+  ])('reminds of the redirect address at the end, unless it is in Google: %s', (target, url) => {
+    const answers = target === 'staging' ? FRESH_STAGING : FRESH_PRODUCTION;
+    const confirmation = answers.length - (target === 'staging' ? 3 : 2);
+    const summaryOf = (last: string) => {
+      const { status, output } = provision(target, answers.with(confirmation, last));
+      expect(status).toBe(0);
+      return output.slice(output.indexOf('Setup complete'));
+    };
+
+    expect(summaryOf('y')).not.toContain('/api/auth/google/callback');
+    for (const other of ['n', '']) {
+      expect(summaryOf(other)).toContain(`${url}/api/auth/google/callback`);
+    }
   });
 
   it('refuses a target it does not know, before calling anything', () => {
