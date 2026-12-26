@@ -450,8 +450,6 @@ if [[ "$TARGET" == staging ]]; then
 else
   say "  HDC_ZIP_PASSWORD, the password of the ZIPs that HDC Data Exchange delivers"
 fi
-step "In Google Cloud Console, the OAuth client must allow this redirect address:"
-say "  $APP_URL/api/auth/google/callback"
 existing=$("$CF" workers secrets list --worker "$NAME" | jq -r '[.[].name] | join(", ")')
 say "Already set: ${existing:-none}"
 while ask SECRET_NAME "Name of a secret to set (Enter when done):" && [[ -n "$SECRET_NAME" ]]; do
@@ -469,6 +467,18 @@ while ask SECRET_NAME "Name of a secret to set (Enter when done):" && [[ -n "$SE
   unset SECRET_VALUE
   say "Set the Worker secret $SECRET_NAME."
 done
+
+REDIRECT_ADDRESS="$APP_URL/api/auth/google/callback"
+printf '\n'
+say "Nobody can sign in until Google knows this address:"
+say "  $REDIRECT_ADDRESS"
+open_url "https://console.cloud.google.com/apis/credentials"
+step "Open the OAuth client whose client ID is the GOOGLE_CLIENT_ID of $TARGET."
+step "Add the address under Authorized redirect URIs, not under Authorized JavaScript origins."
+step "It must be exactly as above, without a / at the end. Then select Save."
+note "Google can take from some minutes to some hours to apply it."
+confirm "Is the address saved there?" ||
+  SKIPPED+=("add this under Authorized redirect URIs of the Google OAuth client: $REDIRECT_ADDRESS")
 
 # ── 7 ─────────────────────────────────────────────────────────────────────
 stage "Turn on deployments"
