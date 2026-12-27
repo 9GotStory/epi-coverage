@@ -1,14 +1,19 @@
 /**
  * Issue #252 — the Worker computes the Dashboard Summaries: with every Import, Full-File Sync and Import
- * Undo, and in a Summary Regeneration. Over HTTP. All data is synthetic.
+ * Undo, and in a Summary Regeneration. Issue #291 — also once a day, and when Vaccine Rules are saved. Over
+ * HTTP and through the scheduled entry of the Worker. All data is synthetic.
  */
 import {
   dashboardSummariesAnswerSchema,
   summaryPeriodSchema,
   summaryRegenerationSchema,
 } from '@shared/dashboardSummaries';
+import { createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import cloudflareConfig from '../../cloudflare.config';
+import { DAILY_SUMMARIES } from './dailySummaries';
+import worker from './index';
 import { answerTo, givenRecord, resetRecords } from './test/epiRecords';
 import {
   child,
@@ -27,7 +32,7 @@ import {
 import { type Browser, browser, ORIGIN, signedInAs } from './test/signIn';
 import clientSummaries from './test/clientSummaries.json';
 import { COMPUTED_AT, RECORDS, RULES } from './test/summaryFixture';
-import { AGE_GROUPS, codeOf, eventsSeenBy, givenRule } from './test/vaccineRules';
+import { AGE_GROUPS, codeOf, eventsSeenBy, givenRule, rulesOf } from './test/vaccineRules';
 
 const SCOPE = '2569/1yr';
 const sync = { mode: 'sync' } as const;
@@ -358,9 +363,269 @@ describe('Summary Regeneration', () => {
   });
 });
 
+describe('the daily run', () => {
+  const runDaily = (bindings = env) =>
+    worker.scheduled(createScheduledController({ cron: DAILY_SUMMARIES }), bindings);
+  /** Due at 9 months, which `child()` reaches on 1 October 2025 and a child of 10 March on 10 December. */
+  const givenDueAt9Months = (overrides: Parameters<typeof givenRule>[0] = {}) =>
+    givenBcgRule({ target_age_months: 9, ...overrides });
+  const pending = { birth: '2025-03-10', bcg_date: '' };
+
+  it('runs on a schedule that Cloudflare is given', () => {
+    expect(cloudflareConfig({ mode: undefined, isPreview: false })).toMatchObject({
+      worker: {
+        triggers: expect.arrayContaining([{ type: 'scheduled', schedule: DAILY_SUMMARIES }]),
+      },
+    });
+  });
+
+  it('gives the current Fiscal Year what a Summary Regeneration gives on that Thai day', async () => {
+    vi.setSystemTime('2025-12-09T16:50:00.000Z'); // 23:50 on 9 December in Thailand
+    await givenDueAt9Months();
+    await givenDueAt9Months({ rule_id: 'B', fiscal_year: 2568 });
+    await givenDueAt9Months({ rule_id: 'C', fiscal_year: 2570 });
+    const tab = await importer();
+    await importFile(tab, children(2, pending));
+    await importFile(tab, children(1, { birth: '2024-01-01' }), { path: '2569/2yr' });
+    await importFile(tab, children(1, { birth: '2024-03-10' }), { path: '2568/1yr' });
+    await importFile(tab, children(1, { birth: '2026-03-10' }), { path: '2570/1yr' });
+    const pendingNow = async () =>
+      ((await summariesSeenBy(tab))['1yr']!.all as { view2PendingCount: number }).view2PendingCount;
+    expect(await pendingNow()).toBe(2);
+    const stored = () =>
+      env.DB.prepare('SELECT * FROM dashboard_summaries WHERE fiscal_year <> 2569').all();
+    const otherYears = (await stored()).results;
+    const [records, batches, events] = await everythingStored();
+
+    vi.setSystemTime('2025-12-09T17:10:00.000Z'); // 00:10 on 10 December in Thailand
+    await runDaily();
+
+    expect(await pendingNow()).toBe(0);
+    expect(otherYears).toHaveLength(10);
+    expect((await stored()).results).toEqual(otherYears);
+    // A run that succeeds writes no event
+    expect((await everythingStored()).slice(0, 3)).toEqual([records, batches, events]);
+    await expectUpToDate(tab);
+  });
+
+  it('moves to the new Fiscal Year on 1 October in Thailand', async () => {
+    const tab = await importer();
+    await importFile(tab, children(1));
+    await importFile(tab, children(1), { path: '2570/1yr' });
+    const computedAt = async () => {
+      const { results } = await env.DB.prepare(
+        'SELECT DISTINCT fiscal_year, computed_at FROM dashboard_summaries ORDER BY fiscal_year',
+      ).all<{ computed_at: string }>();
+      return results.map(({ computed_at }) => computed_at);
+    };
+
+    vi.setSystemTime('2026-09-30T16:59:59.000Z');
+    await runDaily();
+    expect(await computedAt()).toEqual(['2026-09-30T16:59:59.000Z', COMPUTED_AT]);
+
+    vi.setSystemTime('2026-09-30T17:10:00.000Z');
+    await runDaily();
+    expect(await computedAt()).toEqual(['2026-09-30T16:59:59.000Z', '2026-09-30T17:10:00.000Z']);
+  });
+
+  it('counts an Import that commits just before it writes', async () => {
+    const tab = await importer();
+    await importFile(tab, [child()]);
+    const other = await importer();
+    const { bindings, happened } = interrupted(
+      tab,
+      () => importFile(other, [child({ hoscode: '06422' })]),
+      1,
+    );
+
+    await runDaily(bindings);
+
+    expect(happened()).toBe(true);
+    expect(await yearOf1(tab)).toMatchObject({ total: 2 });
+  });
+
+  it.each([
+    ['cannot be written', () => failWhen('INSERT ON dashboard_summaries', "NEW.period = '4'")],
+    [
+      'does not fit its schema',
+      () => storedChild({ hoscode: '06422', pid: '9', fields: '{"hosname":5,"name":"เด็กลับ"}' }),
+    ],
+  ])('when a summary %s, keeps the previous ones and records the failure', async (_what, spoil) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await importFile(await importer(), children(2));
+    await spoil();
+    const [records, batches, events, summaries] = await everythingStored();
+
+    vi.setSystemTime('2025-12-10T17:10:00.000Z');
+    await expect(runDaily()).rejects.toThrow();
+
+    const after = await everythingStored();
+    expect([after[0], after[1], after[3]]).toEqual([records, batches, summaries]);
+    expect(after[2]!.slice(0, -1)).toEqual(events);
+    expect(after[2]!.at(-1)).toMatchObject({
+      user_id: 'SYSTEM',
+      email: 'Cron',
+      action: 'regenerate_dashboard_summaries',
+      details: '{"status":"failure","fiscal_year":2569}',
+      timestamp: '2025-12-10T17:10:00.000Z',
+      ip_address: null,
+      user_agent: null,
+    });
+    expect(log).toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls.map((call) => call.map(String)))).not.toContain('เด็กลับ');
+  });
+});
+
+describe('saving Vaccine Rules', () => {
+  /** Two stored children with BCG, and one rule that they do not pass: HBV. */
+  async function givenYear(year: number) {
+    await givenBcgRule({
+      ...{ rule_id: `hbv-${year}`, fiscal_year: year, display_name: 'HBV' },
+      ...{ required_fields: '["hbv1_date"]', metric_key: `hbv-${year}` },
+    });
+    const born = `${year - 543 - 1}-01-01`;
+    await importFile(await importer(), children(2, { birth: born, bcg_date: born }), {
+      path: `${year}/1yr`,
+    });
+  }
+  const asBcg = async (year: number) =>
+    (await rulesOf(year, '1yr')).map((rule) => ({ ...rule, required_fields: ['bcg_date'] }));
+  const saveBcg = async (tab: Browser, year = 2569) =>
+    tab.put(`/api/vaccine-rules/${year}/1yr`, { rules: await asBcg(year), deleted_rule_ids: [] });
+  const passedIn = async (tab: Browser, year: number) =>
+    (
+      (await summariesSeenBy(tab, String(year)))['1yr']?.all as
+        { view2Passed: number; view2ApplicableTotal: number } | undefined
+    )?.view2Passed;
+
+  it.each([
+    ['the current Fiscal Year', 2569],
+    ['a later one', 2571],
+  ])('of %s writes the summaries of that Age Group with them', async (_what, year) => {
+    await givenYear(year);
+    const tab = await importer();
+    await importFile(tab, children(1), { path: `${year}/2yr` });
+    expect(await passedIn(tab, year)).toBe(0);
+    const [records, batches] = await everythingStored();
+    const elsewhere = (await summariesSeenBy(tab, String(year)))['2yr'];
+
+    vi.setSystemTime('2025-12-09T19:00:00.000Z');
+    expect((await saveBcg(tab, year)).status).toBe(204);
+
+    expect(await passedIn(tab, year)).toBe(2);
+    const { results } = await env.DB.prepare(
+      `SELECT DISTINCT age_group, computed_at FROM dashboard_summaries ORDER BY age_group`,
+    ).all();
+    expect(results).toEqual([
+      { age_group: '1yr', computed_at: '2025-12-09T19:00:00.000Z' },
+      { age_group: '2yr', computed_at: COMPUTED_AT },
+    ]);
+    const written = await summariesSeenBy(tab, String(year));
+    expect(written['2yr']).toEqual(elsewhere);
+    expect((await everythingStored()).slice(0, 2)).toEqual([records, batches]);
+    await regenerate(tab, year);
+    expect(await summariesSeenBy(tab, String(year))).toEqual(written);
+  });
+
+  it('counts by the rules it adds, edits and deletes', async () => {
+    await givenYear(2569);
+    await givenBcgRule({ rule_id: 'gone', display_name: 'OPV' });
+    const tab = await importer();
+    const [hbv] = await rulesOf(2569, '1yr');
+    const added = { rule_id: 'new', display_name: 'BCG', required_fields: ['bcg_date'] };
+    const rules = [
+      { ...hbv, is_active: false },
+      { ...hbv, ...added, metric_key: undefined },
+    ];
+
+    const response = await tab.put('/api/vaccine-rules/2569/1yr', {
+      rules,
+      deleted_rule_ids: ['gone'],
+    });
+
+    expect(response.status, await response.text()).toBe(204);
+    const all = (await summariesSeenBy(tab))['1yr']!.all as { view2Breakdown: { name: string }[] };
+    expect(all.view2Breakdown.map(({ name }) => name)).toEqual(['BCG']);
+    await expectUpToDate(tab);
+  });
+
+  it('of an earlier Fiscal Year leaves its summaries as they are', async () => {
+    await givenYear(2568);
+    const tab = await importer();
+    const [, , , summaries] = await everythingStored();
+
+    expect((await saveBcg(tab, 2568)).status).toBe(204);
+    await tab.post('/api/vaccine-rules/2568/defaults', { replace: true });
+
+    expect((await rulesOf(2568, '1yr')).length).toBeGreaterThan(1);
+    expect((await everythingStored())[3]).toEqual(summaries);
+  });
+
+  it('of a whole Fiscal Year at once, as defaults or a copy, writes all its summaries', async () => {
+    const tab = await importer();
+    for (const [path, birth] of [
+      ['2569/1yr', '2025-01-01'],
+      ['2569/2yr', '2024-01-01'],
+      ['2570/1yr', '2026-01-01'],
+    ]) {
+      await importFile(tab, children(2, { birth, bcg_date: birth }), { path });
+    }
+    const ruleCounts = async (years: string) =>
+      Object.values(await summariesSeenBy(tab, years)).map(
+        ({ all }) => (all as { view1Breakdown: unknown[] }).view1Breakdown.length > 0,
+      );
+    expect(await ruleCounts('2569')).toEqual([false, false]);
+
+    const seeded = await tab.post('/api/vaccine-rules/2569/defaults', { replace: false });
+    expect(seeded.status).toBe(204);
+    expect(await ruleCounts('2569')).toEqual([true, true]);
+    expect(await ruleCounts('2570')).toEqual([false]);
+    await expectUpToDate(tab);
+
+    const cloned = await tab.post('/api/vaccine-rules/2570/clone', { from: 2569 });
+    expect(cloned.status).toBe(204);
+    expect(await ruleCounts('2570')).toEqual([true]);
+  });
+
+  it('counts an Import that commits just before it writes, and is recorded once', async () => {
+    await givenYear(2569);
+    const tab = await importer();
+    const other = await importer();
+    const { slow, happened } = interrupted(tab, () =>
+      importFile(other, [child({ hoscode: '06422' })]),
+    );
+
+    expect((await saveBcg(slow)).status).toBe(204);
+
+    expect(happened()).toBe(true);
+    expect(await yearOf1(tab)).toMatchObject({ total: 3, view2Passed: 3 });
+    expect(await eventsOf('batch_save_rules')).toHaveLength(1);
+    await expectUpToDate(tab);
+  });
+
+  it('writes no summary when the rules changed just before it', async () => {
+    await givenYear(2569);
+    const tab = await importer();
+    const other = await importer();
+    const [, , , summaries] = await everythingStored();
+    const { slow } = interrupted(tab, () =>
+      env.DB.prepare("UPDATE vaccine_rules SET note = 'synthetic'").run(),
+    );
+
+    const response = await saveBcg(slow);
+
+    expect(response.status).toBe(409);
+    expect(await codeOf(response)).toBe('RULES_CHANGED');
+    expect((await everythingStored())[3]).toEqual(summaries);
+    expect(await passedIn(other, 2569)).toBe(0);
+  });
+});
+
 describe('all or nothing', () => {
   /** Everything that writes summaries, on two stored Batches of which the second can be undone. */
   async function writers() {
+    await givenBcgRule();
+    const rules = await rulesOf(2569, '1yr');
     const tab = await importer();
     await importFile(tab, children(2));
     const { batch_id } = await importFile(tab, children(1, {}, 51));
@@ -371,35 +636,49 @@ describe('all or nothing', () => {
       Import: () => sendConfirmation(tab, file, { fingerprint, progress, ...typed }),
       'Import Undo': () => sendUndo(tab, batch_id),
       'Summary Regeneration': () => sendRegeneration(tab),
+      'saving of Vaccine Rules': () => tab.put('/api/vaccine-rules/2569/1yr', { rules }),
     };
   }
+  const WRITERS = [
+    ...(['Import', 'Import Undo', 'Summary Regeneration'] as const),
+    'saving of Vaccine Rules' as const,
+  ];
+  const rulesStored = async () =>
+    (await env.DB.prepare('SELECT * FROM vaccine_rules ORDER BY rowid').all()).results;
 
-  it.each(['Import', 'Import Undo', 'Summary Regeneration'] as const)(
-    'when a summary cannot be written, the %s leaves no trace',
-    async (name) => {
-      vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      const write = (await writers())[name];
-      const before = await everythingStored();
-      await failWhen('INSERT ON dashboard_summaries', "NEW.period = '4'");
+  it.each(WRITERS)('when a summary cannot be written, the %s leaves no trace', async (name) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const write = (await writers())[name];
+    const before = [await everythingStored(), await rulesStored()];
+    await failWhen('INSERT ON dashboard_summaries', "NEW.period = '4'");
 
-      expect((await write()).status).toBe(500);
-      expect(await everythingStored()).toEqual(before);
-    },
-  );
+    expect((await write()).status).toBe(500);
+    expect([await everythingStored(), await rulesStored()]).toEqual(before);
+  });
 
-  it.each(['Import', 'Import Undo', 'Summary Regeneration'] as const)(
+  it.each(WRITERS)(
     'when a summary does not fit its schema, the %s writes nothing',
     async (name) => {
       const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const write = (await writers())[name];
       // No Import can store this: the name of a Facility that is no text
       await storedChild({ hoscode: '06422', pid: '9', fields: '{"hosname":5}' });
-      const before = await everythingStored();
+      const before = [await everythingStored(), await rulesStored()];
 
       expect((await write()).status).toBe(500);
 
       expect(JSON.stringify(log.mock.calls.map((call) => call.map(String)))).toContain('hosname');
-      expect(await everythingStored()).toEqual(before);
+      expect([await everythingStored(), await rulesStored()]).toEqual(before);
     },
   );
+
+  it('when a Vaccine Rule cannot be written, saving the rules changes no summary', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const write = (await writers())['saving of Vaccine Rules'];
+    const before = [await everythingStored(), await rulesStored()];
+    await failWhen('INSERT ON vaccine_rules');
+
+    expect((await write()).status).toBe(500);
+    expect([await everythingStored(), await rulesStored()]).toEqual(before);
+  });
 });

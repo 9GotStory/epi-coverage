@@ -38,6 +38,20 @@ describe('cloudflare.config', () => {
     });
   });
 
+  it.each(['staging', 'prod'])(
+    'regenerates the Dashboard Summaries once a day at 00:10 in Thailand on %s',
+    (mode) => {
+      vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
+      vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);
+
+      expect(resolve(mode)).toMatchObject({
+        worker: {
+          triggers: expect.arrayContaining([{ type: 'scheduled', schedule: '10 17 * * *' }]), // in UTC
+        },
+      });
+    },
+  );
+
   it.each(['staging', 'prod'])('syncs OpenData once a day at 02:00 in Thailand on %s', (mode) => {
     vi.stubEnv('STAGING_D1_DATABASE_ID', STAGING_ID);
     vi.stubEnv('PROD_D1_DATABASE_ID', PROD_ID);

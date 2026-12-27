@@ -27,8 +27,10 @@ function worker(
       },
       // Cron Triggers count in UTC.
       triggers: [
+        // DAILY_SUMMARIES in src/worker/dailySummaries.ts, at 00:10 in Thailand
+        triggers.scheduled({ schedule: '10 17 * * *' }),
         triggers.scheduled({ schedule: '0 19 * * *' }), // the OpenData sync, at 02:00 in Thailand
-        // DATABASE_BACKUP in src/worker/backup.ts, which the dev server cannot load if it is imported here
+        // DATABASE_BACKUP in src/worker/backup.ts. The dev server cannot load either file if it is imported here
         ...(hasBackups ? [triggers.scheduled({ schedule: '0 20 * * SAT' })] : []),
       ],
       // Runs the sync that a superadmin starts. Its data is only what that run needs.

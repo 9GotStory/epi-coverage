@@ -112,7 +112,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
   const [hasUnsavedChangesState, setHasUnsavedChangesState] = useState(false);
   const [draftRules, setDraftRules] = useState<VaccineRule[] | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [needsResync, setNeedsResync] = useState(false);
+  /** The Fiscal Year of the last save, which may no longer be the one on the screen. */
+  const [savedYear, setSavedYear] = useState<number | null>(null);
 
   const setHasUnsavedChanges = (val: boolean) => {
     setHasUnsavedChangesState(val);
@@ -189,6 +190,19 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
     setAgeGroup(v);
   };
 
+  /** Issue #291: the Worker computes the summaries of an earlier Fiscal Year only when asked to. */
+  const keepsSummaries = (year: number) => year < currentYear;
+
+  const refreshSummaries = () => {
+    for (const key of [
+      'dashboardSummaries',
+      'dashboardSummariesMultiYear',
+      'dashboardSummaryYears',
+    ]) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
+
   /** Seeds, restores or clones the Fiscal Year on screen, then shows the rules the server has. */
   const changeYearRules = async (
     change: () => Promise<void>,
@@ -206,6 +220,7 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
     } finally {
       // After a failure too: only the server knows what a Lost Response did
       await queryClient.invalidateQueries({ queryKey: ['vaccineRules'] });
+      refreshSummaries();
       setIsProcessing(false);
     }
   };
@@ -349,8 +364,8 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
       toast.success('บันทึกเกณฑ์วัคซีนทั้งหมดลงฐานข้อมูลสำเร็จ!');
       discardDraft();
       setShowConfirmModal(false);
-      setNeedsResync(true);
-      queryClient.invalidateQueries({ queryKey: ['dashboardSummaries'] });
+      setSavedYear(fiscalYear);
+      refreshSummaries();
     }
     setIsProcessing(false);
   };
@@ -410,23 +425,27 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
           </div>
         )}
 
-        {needsResync && !hasUnsavedChanges && (
-          <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center justify-between">
+        {savedYear !== null && !hasUnsavedChanges && (
+          <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-lg flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div>
                 <h4 className="font-semibold text-emerald-800">บันทึกข้อมูลกฎสำเร็จแล้ว!</h4>
                 <p className="text-sm text-emerald-700 mt-1">
-                  เพื่อให้ Dashboard แสดงผลตัวเลขใหม่ล่าสุดตามกฎที่คุณเพิ่งแก้ คุณต้องสั่งประมวลผลข้อมูลใหม่
+                  {keepsSummaries(savedYear)
+                    ? `สรุป Dashboard ของปีงบประมาณ ${savedYear} ยังเป็นตัวเลขเดิม เพราะระบบไม่คำนวณปีที่ผ่านมาแล้วใหม่เอง หากต้องการตัวเลขตามเกณฑ์ที่เพิ่งแก้ ให้สั่งประมวลผลใหม่`
+                    : `สรุป Dashboard ของปีงบประมาณ ${savedYear} คำนวณใหม่ตามเกณฑ์ที่บันทึกแล้ว`}
                 </p>
               </div>
             </div>
-            <Link to="/upload">
-              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap shadow-sm">
-                <RotateCw className="w-4 h-4 mr-2" />
-                ไปหน้าอัปโหลดเพื่อ Re-sync
-              </Button>
-            </Link>
+            {keepsSummaries(savedYear) && (
+              <Link to="/upload">
+                <Button className="bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap shadow-sm">
+                  <RotateCw className="w-4 h-4 mr-2" />
+                  ไปหน้าอัปโหลดเพื่อ Re-sync
+                </Button>
+              </Link>
+            )}
           </div>
         )}
 
@@ -1035,7 +1054,10 @@ export const VaccineRuleManager = ({ onDirtyChange }: VaccineRuleManagerProps) =
                       <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-800 space-y-1">
                         <p>
                           การลบทำให้ความต่อเนื่องข้ามปีของตัวชี้วัดนี้สิ้นสุดที่ปีงบประมาณนี้ในหน้าเปรียบเทียบ
-                          เกณฑ์ชื่อเดียวกันที่เพิ่มภายหลังจะเป็นตัวชี้วัดใหม่ ส่วนผลสรุป Dashboard ที่บันทึกไว้แล้วไม่เปลี่ยน
+                          เกณฑ์ชื่อเดียวกันที่เพิ่มภายหลังจะเป็นตัวชี้วัดใหม่{' '}
+                          {keepsSummaries(fiscalYear)
+                            ? 'ส่วนผลสรุป Dashboard ที่บันทึกไว้แล้วไม่เปลี่ยน'
+                            : 'ส่วนผลสรุป Dashboard ของปีนี้จะคำนวณใหม่ตามเกณฑ์ที่เหลือ'}
                         </p>
                         <p>
                           ถ้าต้องการหยุดใช้เกณฑ์ชั่วคราว ให้ปิดใช้งาน (Inactive) แทนการลบ

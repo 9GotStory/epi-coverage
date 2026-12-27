@@ -33,8 +33,14 @@ import {
   toImportRow,
 } from './importPlan';
 import { judgeBatch, previewUndo, undoBatch } from './importUndo';
-import { replaceSummaries, selectRecords, summarize, whileUnchanged } from './summaries';
-import { scopeOf } from './vaccineRules';
+import {
+  recordsAndRulesOf,
+  replaceSummaries,
+  selectRecords,
+  summarize,
+  whileUnchanged,
+} from './summaries';
+import { scopeOf, storedRules } from './storedRules';
 
 /**
  * Import and Import Undo (docs/features.md §2, ADR-0020): a Batch is written, and undone, in one transaction
@@ -207,14 +213,15 @@ async function writeBatch(
     imported_at: now.toISOString(),
     imported_by: c.var.user.email,
   };
-  const stored = await selectRecords(c, plan, {
+  const stored = await selectRecords(c.env.DB, plan, {
     sql: 'is_active = 1 OR hoscode IN (SELECT value FROM json_each(?))',
     params: [JSON.stringify(batch.hoscodes)],
   });
-  const summaries = await summarize(
-    c,
+  const scope = scopeOf(plan.fiscal_year, plan.age_group);
+  const summaries = summarize(
     { fiscal_year: plan.fiscal_year, age_group: plan.age_group },
     recordsAfter(plan, rows, stored),
+    await storedRules(c.env.DB, scope),
     now,
   );
   const current = progressOf(plan, batch.hoscodes);
@@ -249,7 +256,7 @@ async function writeBatch(
   }
   if (batch.mode === 'sync') statements.push(deactivateAbsent(c, batch));
   statements.push(
-    ...replaceSummaries(c, scopeOf(plan.fiscal_year, plan.age_group), summaries, now),
+    ...replaceSummaries(c.env.DB, scope, summaries, now),
     auditEvent(
       c,
       c.var.user,
@@ -353,8 +360,10 @@ imports.put('/:fiscalYear/:ageGroup/:batchId', async (c) => {
   }
 
   try {
-    const batch = await whileUnchanged(c, scopeOf(plan.fiscal_year, plan.age_group), (unchanged) =>
-      writeBatch(c, batchId, plan, rows, { fingerprint, progress }, unchanged),
+    const batch = await whileUnchanged(
+      c.env.DB,
+      recordsAndRulesOf(scopeOf(plan.fiscal_year, plan.age_group)),
+      (unchanged) => writeBatch(c, batchId, plan, rows, { fingerprint, progress }, unchanged),
     );
     return c.json<ImportBatch>(batch);
   } catch (error) {
@@ -398,8 +407,10 @@ imports.post('/:fiscalYear/:ageGroup/:batchId/undo', async (c) => {
   if (!found) return refuseUndo('NO_BATCH');
   if (found.refusal) return refuseUndo(found.refusal);
   try {
-    const undo = await whileUnchanged(c, scopeOf(scope.fiscal_year, scope.age_group), (unchanged) =>
-      undoBatch(c, found.batch, unchanged),
+    const undo = await whileUnchanged(
+      c.env.DB,
+      recordsAndRulesOf(scopeOf(scope.fiscal_year, scope.age_group)),
+      (unchanged) => undoBatch(c, found.batch, unchanged),
     );
     return c.json<ImportUndo>(undo);
   } catch (error) {

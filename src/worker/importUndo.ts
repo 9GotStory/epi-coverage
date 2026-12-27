@@ -10,7 +10,7 @@ import { auditEvent, type Condition } from './auditLog';
 import type { AppEnv } from './env';
 import { BATCH_COLUMNS, type BatchRow, fromRow } from './importBatch';
 import { replaceSummaries, selectRecords, summarize } from './summaries';
-import { scopeOf } from './vaccineRules';
+import { scopeOf, storedRules } from './storedRules';
 
 /** Import Undo (`CONTEXT.md` §47): exact or refused (ADR-0009), and in one transaction (ADR-0020). */
 
@@ -119,11 +119,13 @@ export async function undoBatch(
     undone_at: now.toISOString(),
   };
   // The Active Records as the two updates below leave them
-  const left = await selectRecords(c, batch, {
+  const left = await selectRecords(c.env.DB, batch, {
     sql: '(is_active = 1 AND last_seen_batch <> ?) OR deactivated_by_batch = ?',
     params: [batch_id, batch_id],
   });
-  const summaries = await summarize(c, { fiscal_year, age_group }, left, now);
+  const scope = scopeOf(fiscal_year, age_group);
+  const rules = await storedRules(c.env.DB, scope);
+  const summaries = summarize({ fiscal_year, age_group }, left, rules, now);
   await c.env.DB.batch([
     // First, because it judges the records as they are before the undo
     c.env.DB.prepare(
@@ -140,7 +142,7 @@ export async function undoBatch(
       `UPDATE epi_records SET is_active = 1, deactivated_by_batch = NULL
        WHERE age_group = ? AND fiscal_year = ? AND deactivated_by_batch = ?`,
     ).bind(age_group, fiscal_year, batch_id),
-    ...replaceSummaries(c, scopeOf(fiscal_year, age_group), summaries, now),
+    ...replaceSummaries(c.env.DB, scope, summaries, now),
     auditEvent(
       c,
       c.var.user,

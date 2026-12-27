@@ -187,7 +187,8 @@ export const storedChildren = async (
 
 /**
  * A browser of the same Session, for which `meanwhile` happens just before the write transaction: the
- * second D1 batch of a confirmation, and the first one of an Import Undo.
+ * second D1 batch of a confirmation, and the first one of an Import Undo. `bindings` are those of a scheduled
+ * run to which the same happens.
  */
 export const interrupted = (tab: Browser, meanwhile: () => Promise<unknown>, writing = 2) => {
   let batches = 0;
@@ -202,7 +203,8 @@ export const interrupted = (tab: Browser, meanwhile: () => Promise<unknown>, wri
       return typeof value === 'function' ? (value.bind(target) as unknown) : value;
     },
   });
-  const slow = browser(undefined, { ...env, DB: db } as typeof env);
+  const bindings = { ...env, DB: db } as typeof env;
+  const slow = browser(undefined, bindings);
   for (const [name, value] of tab.cookies) slow.cookies.set(name, value);
-  return { slow, happened: () => batches >= writing };
+  return { slow, bindings, happened: () => batches >= writing };
 };

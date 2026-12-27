@@ -304,7 +304,7 @@ Rules are scoped by domain properties such as fiscal year and age group and may 
 Staff can add, deactivate and delete a Vaccine Rule on the Rules Engine page (Issue #122). Deactivating and deleting are different:
 
 - An **Inactive Vaccine Rule** ("ปิดใช้งาน") is still part of that fiscal year's configuration. It is not evaluated, and cloning a fiscal year copies it. Use it to pause a rule.
-- **Deleting** a Vaccine Rule removes it from that fiscal year's configuration. Its cross-year identity (`metric_key` lineage) ends there: a rule added later under the same name is a new metric, never a continuation. Dashboard Summaries already stored are unchanged.
+- **Deleting** a Vaccine Rule removes it from that fiscal year's configuration. Its cross-year identity (`metric_key` lineage) ends there: a rule added later under the same name is a new metric, never a continuation. The Dashboard Summaries (§44) of the current and of later Fiscal Years follow the remaining rules at once. Those of an earlier year are unchanged until a Summary Regeneration (§45).
 
 A newly added Vaccine Rule always starts its own cross-year identity, whatever its name.
 
@@ -659,6 +659,8 @@ It holds counts only, never individual records. Its timestamp is when it was com
 
 A Dashboard Summary is a measurement of data that exists. An Age Group with no Active Records for a Fiscal Year has no Dashboard Summary for that year. It does not have a summary of zero (Issue #115). When its last Active Record goes, its summaries are removed (Issue #252).
 
+The summaries of the current Fiscal Year match its Active Records and Vaccine Rules on the current Thai calendar day, once the daily regeneration (§45) has run (Issue #291). Those of an **earlier** Fiscal Year may have been reported already. They stay as they were last computed until someone changes that year's records or asks for a Summary Regeneration (§45). Neither the passing of time nor a change of that year's Vaccine Rules changes them.
+
 ---
 
 ## 45. Summary Regeneration
@@ -667,7 +669,10 @@ A Dashboard Summary is a measurement of data that exists. An Age Group with no A
 
 It is not a sync. "Sync" in this project means Full-File Sync (§29), which can deactivate records. Summary Regeneration never changes Individual EPI Records.
 
-An Import and an Import Undo (§47) already write the summaries they affect. Summary Regeneration is for what changes without them: the Vaccine Rules, and the evaluation date.
+An Import and an Import Undo (§47) already write the summaries they affect. So does a change of the Vaccine Rules (§19) of the current or a later Fiscal Year. Summary Regeneration is for what changes without them:
+
+- **The evaluation date.** The system regenerates the current Fiscal Year itself, every day shortly after midnight in Thailand. On 1 October it moves to the new year. It never regenerates another year (Issue #291).
+- **The Vaccine Rules of an earlier Fiscal Year.** Only an administrator regenerates such a year. This evaluates its children on the current day, so it can replace a figure that was reported.
 
 ---
 
