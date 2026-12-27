@@ -152,8 +152,8 @@ describe('HDC source data', () => {
 });
 
 describe('HDC history date formatting', () => {
-  it('displays the literal source day as DD-MM-YYYY without a timezone shift', () => {
-    // 17:00Z คือเที่ยงคืนของ "วันถัดไป" ตามเวลาไทย — ต้องแสดงวันที่ตามเขตเวลาท้องถิ่น ไม่ตัดหน้า T
+  it('displays the Thai calendar day as DD-MM-YYYY', () => {
+    // 17:00Z คือเที่ยงคืนของ "วันถัดไป" ตามเวลาไทย — ต้องแสดงวันปฏิทินไทยเสมอ ไม่ขึ้นกับเขตเวลาของเครื่อง และไม่ตัดหน้า T
     expect(formatHdcDate('2023-10-03T17:00:00.000Z')).toBe('04-10-2023');
     expect(formatHdcDate('2023-10-03')).toBe('03-10-2023');
     expect(formatHdcDate('2023-10-03T23:30:00-07:00')).toBe('04-10-2023');

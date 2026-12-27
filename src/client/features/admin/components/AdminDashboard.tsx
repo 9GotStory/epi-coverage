@@ -8,6 +8,7 @@ import { DataTable } from './data-table';
 import { columns } from './columns';
 import { FacilitiesTab } from './FacilitiesTab';
 import { AuditLogsTab } from './AuditLogsTab';
+import { BackupWarning } from './BackupStatus';
 import { VaccineRuleManager } from './VaccineRuleManager';
 import { Users, Building2, ScrollText, ShieldAlert, AlertCircle } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../shared/components/ui/tabs';
@@ -28,6 +29,7 @@ export function AdminDashboard() {
   const [pendingTab, setPendingTab] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
+  const isSuperadmin = currentUser?.role === 'superadmin';
 
   const handleChangeUser = async (id: string, change: UserChange) => {
     const isMove = change.hoscode !== undefined;
@@ -68,6 +70,7 @@ export function AdminDashboard() {
       <SubNav title="ระบบตั้งค่าและควบคุม (Admin Control Panel)" />
 
       <main className="max-w-[1440px] mx-auto w-full px-4 md:px-8 py-8">
+        {isSuperadmin && <BackupWarning />}
         <Tabs
           value={activeTab}
           onValueChange={(val) => {
@@ -79,7 +82,7 @@ export function AdminDashboard() {
           }}
           className="space-y-6"
         >
-          <TabsList className="bg-white border border-slate-200">
+          <TabsList className="grid w-full auto-rows-[2.75rem] grid-cols-2 bg-white border border-slate-200 group-data-[orientation=horizontal]/tabs:h-auto sm:inline-flex sm:w-fit sm:group-data-[orientation=horizontal]/tabs:h-9">
             <TabsTrigger value="users" className="data-[state=active]:bg-slate-100 font-medium">
               <Users className="w-4 h-4 mr-2" />
               จัดการผู้ใช้งาน
@@ -149,7 +152,7 @@ export function AdminDashboard() {
           </TabsContent>
 
           <TabsContent value="audit-logs" className="mt-6">
-            <AuditLogsTab canSyncOpenData={currentUser?.role === 'superadmin'} />
+            <AuditLogsTab isSuperadmin={isSuperadmin} />
           </TabsContent>
 
           <TabsContent value="vaccine-rules" className="mt-6">

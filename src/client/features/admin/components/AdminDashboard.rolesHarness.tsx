@@ -14,7 +14,7 @@ import { RouterProvider } from 'react-router/dom';
 import { vi } from 'vitest';
 import { AdminDashboard } from './AdminDashboard';
 import { AuthContext } from '../../../shared/contexts/AuthContext';
-import { fetchFacilities, fetchUsers } from '../../../shared/lib/api';
+import { fetchBackupStatus, fetchFacilities, fetchUsers } from '../../../shared/lib/api';
 import type { UserRole } from '../../../shared/types';
 import type { UserAccount } from '@shared/users';
 
@@ -54,6 +54,7 @@ export const renderAdminDashboardAs = (signedInRole: UserRole, extraRows: UserAc
     { hoscode: '06422', hosname: 'รพ.สต. จำลอง', is_active: true },
     { hoscode: '06499', hosname: 'รพ.สต. ปิดแล้ว', is_active: false },
   ]);
+  vi.mocked(fetchBackupStatus).mockResolvedValue({ state: 'none' });
   const auth = { user: self } as unknown as React.ContextType<typeof AuthContext>;
   const router = createMemoryRouter([{ path: '/', element: <AdminDashboard /> }]);
   render(

@@ -66,7 +66,7 @@ In a new staging database, sign in with that address before anyone else register
 
 When HDC Data Exchange changes its ZIP password, every Import of a ZIP is refused with the reason that the stored password does not open it. Run the wizard again to replace `HDC_ZIP_PASSWORD`; no deployment is needed. Until then, administrators can unpack a ZIP themselves and upload the file in it.
 
-Use one Google OAuth client (type **Web application**) per environment. Its only authorized redirect address is `$APP_URL/api/auth/google/callback`.
+Use one Google OAuth client (type **Web application**) per environment. Its only authorized redirect address is `$APP_URL/api/auth/google/callback`. The wizard asks whether it is saved, and lists it at the end if it is not.
 
 ## Move the data from Google Sheets
 
@@ -111,6 +111,8 @@ Run the wizard again on a database that has data to repeat only the comparison. 
 1. Check on staging that the current `main` works.
 2. Start **Deploy Production** on `main` from the Actions tab, or run `gh workflow run deploy-production.yml --repo 9GotStory/epi-coverage --ref main`.
 3. When the Verification Gate has passed, GitHub asks for approval. Check the commit, then approve.
+
+After the first deployment of an environment, open its sign-in page and select the Google sign-in once: the health check does not cover it. If Google answers `redirect_uri_mismatch`, the OAuth client does not have the [redirect address](#worker-secrets) of that environment. Add it exactly, under **Authorized redirect URIs** and not under **Authorized JavaScript origins**. Google can take from some minutes to some hours to apply it, and no new deployment is needed.
 
 Both workflows run the same steps and stop at the first failure: the Verification Gate, a build for that environment, D1 migrations, the deployment, and a health check that `/api/health` reports this commit, the right environment and a connected database.
 
@@ -183,7 +185,7 @@ The Audit Log has one `backup_database` event for each run, by `Cron`:
 | `success` | `file` was written. `rows` counts the rows of each table. `too_long` is normally 0; it counts rows that the file has but D1 cannot import, because one statement may have only 100,000 bytes. Put those in [with bound values](https://developers.cloudflare.com/d1/best-practices/import-export-data/#resolve-statement-too-long-error). |
 | `failure` | `step` says where: `read_database`, `write_file` or `delete_old_backups`. Older backups are kept, and after `delete_old_backups` the new one is there too. The cause is in the logs of the Worker.                                                                                                                                        |
 
-No event on a Sunday also means that there is no backup. Nobody is notified, so look at the Audit Log from time to time.
+No event on a Sunday also means that there is no backup. Nobody is notified, but a `superadmin` sees a warning on `/admin` when the latest run failed or when there has been no new backup for more than 8 days. The tab **ประวัติการใช้งาน** shows when the last one was made. An `admin` sees neither, only the events in the Audit Log.
 
 ### Restore a backup
 
